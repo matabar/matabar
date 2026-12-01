@@ -1,6 +1,6 @@
 # infra
 
-OpenTofu and Terragrunt configuration for the `matabar.online` stack. Terragrunt runs from this directory's parent (the repository root) with `--working-dir infra/live/...`; paths below that start with `infra/` are relative to the repository root.
+OpenTofu and Terragrunt configuration for the `matabar.online` stack. Terragrunt runs through Nx (`nx run infra:tg`, from this directory, with `--working-dir live/...`) or, in CI, through `infra:plan` and `infra:apply`; paths below that start with `infra/` are relative to the repository root.
 
 This directory creates the GCP project, the remote state
 bucket, Cloud DNS for `matabar.online`, and the GitHub settings of this very
@@ -93,12 +93,12 @@ Inside an organization the identity also needs
 is not required. If Google says `matabar-online-prod` is taken, change
 `project_id` in `env.hcl` only.
 
-From the repo root, with user credentials (not Workload Identity):
+Manual Terragrunt commands run through Nx: `infra:tg` passes its arguments to `terragrunt` and refuses to run when `CI=true`. Run them from the `infra/` directory (so mise resolves the tools), with unit paths relative to `infra/`, using user credentials (not Workload Identity):
 
 ```bash
-terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/project apply
-terragrunt --working-dir infra/live/prod/gcp/europe-west3/bootstrap/tfstate apply
-terragrunt --working-dir infra/live/prod/gcp/europe-west3/bootstrap/github-wif apply
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/project apply
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/bootstrap/tfstate apply
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/bootstrap/github-wif apply
 ```
 
 The first three units keep **local** state. Back up these gitignored files:
@@ -115,8 +115,8 @@ empty `default.tfstate`, and the read-only plan identity cannot write, so the
 first Deploy plan fails with `storage.objects.create` denied until this runs:
 
 ```bash
-terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online init
-terragrunt --working-dir infra/live/prod/github/repos init
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online init
+bun --bun nx run infra:tg -- --working-dir live/prod/github/repos init
 ```
 
 Copy the `github-wif` outputs into repository variables on `matabar/matabar`:
@@ -142,7 +142,7 @@ To apply the GitHub unit locally instead, export the token for that shell only:
 
 ```bash
 export GITHUB_TOKEN=...   # not a TF_VAR; it is not written to state
-terragrunt --working-dir infra/live/prod/github/repos apply
+bun --bun nx run infra:tg -- --working-dir live/prod/github/repos apply
 ```
 
 The run workflow still accepts GitHub App secrets (`GH_APP_ID`,
@@ -158,8 +158,8 @@ certificate exists.
 Then publish the zone:
 
 ```bash
-terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online apply
-terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online output name_servers
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online apply
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online output name_servers
 ```
 
 In Namecheap, open the domain, set Nameservers to **Custom DNS**, and enter
@@ -181,7 +181,7 @@ dig SOA matabar.online @1.1.1.1
 The NS answers should be the Google name servers. Then:
 
 ```bash
-terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online output dnssec_ds_records
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online output dnssec_ds_records
 ```
 
 At Namecheap, add one DS record using the `sha256` digest: key tag, algorithm
@@ -197,7 +197,7 @@ record, then apply the zone (or re-run Deploy):
 ```bash
 gh variable set PAGES_CHALLENGE --repo matabar/matabar --body 'the-value-from-github'
 export PAGES_CHALLENGE='the-value-from-github'
-terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online apply
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online apply
 ```
 
 `pages_https_enforced` is `true` in `infra/live/prod/github/repos/terragrunt.hcl`. The
@@ -335,6 +335,7 @@ lock. `plan` uses Workload Identity and does not lock state.
 - A change to CI tooling (`.github/scripts/`, the workflows) or to `infra/.tool-versions` selects no unit either, so a tool bump PR shows an empty plan. This is deliberate: the `validate` job runs on every unit when an infra tool version changes (Nx marks `infra` affected, and only `infra`; it checks the configuration with `-backend=false`, it is not a plan), and the daily drift plan plans every unit and opens an issue if a tool or workflow change altered a plan. Run the Deploy or Drift workflow from the Actions tab for an immediate full plan.
 - A unit deleted in the range is **not** planned or applied: Terragrunt excludes it unless `--filter-allow-destroy` is given, and CI never passes that flag. Destroying a removed unit stays a deliberate manual step.
 - The three bootstrap units exclude themselves when `CI=true` (local state). The GitHub unit excludes itself when `GITHUB_TOKEN` is empty, which is the case when neither the GitHub App nor `GH_ADMIN_TOKEN` is configured; the workflow sets `GITHUB_TOKEN` to the App token or the PAT.
+- `plan` and `apply` are Nx targets (`infra:plan`, `infra:apply`, uncached). Each checks the Workload Identity settings (`require-workload-identity.sh`), then runs `terragrunt-ci.sh`. The reusable workflow `terragrunt-run.yml` installs tools and Nx (`setup-nx` with `set_shas: "false"`) before authenticating, then makes one call, `bun --bun nx run infra:<mode> --skip-nx-cache --loadDotEnvFiles=false`, with `NX_NO_CLOUD`, `NX_DAEMON=false` and `NX_LOAD_DOT_ENV_FILES=false`. Order of its steps: checkout, fetch main, setup tools and Nx, Google auth, App token, `nx run`, upload log. The rules for Nx in a credentialed job are in [AGENTS.md](../AGENTS.md#ci-workflows). Run locally with `TG_FILTER=... PROVIDER=x SERVICE_ACCOUNT=y bun --bun nx run infra:plan` (it writes `.github/ci-out/plan.md`; a failing unit exits non-zero).
 - `terragrunt-ci.sh` is the only custom code left. It runs `terragrunt run --all`, sets the `changes` output by searching the log for `Plan: N to ...`, and renders `plan.md`. The run report has per-unit results but no "has changes" field, and `-detailed-exitcode` cannot be used: the aggregate exit code is 2 even when another unit failed with 1, which would hide the failure.
 
 A separate `plan-comment` job, which has no cloud
@@ -342,7 +343,7 @@ credentials, posts the log on the pull request with `marocchino/sticky-pull-requ
 The project, state bucket, and GitHub identity units exclude themselves from CI
 plan and apply.
 
-Tool versions are pinned in `infra/.tool-versions` (opentofu, terragrunt, tflint, trivy; bun comes from the root `.tool-versions`). To bump one, edit its line there. CI installs them with `jdx/mise-action` and `working_directory: infra`. The `plan` check stays red until
+Tool versions are pinned in `infra/.tool-versions` (opentofu, terragrunt, tflint, trivy; bun comes from the root `.tool-versions`). To bump one, edit its line there. CI installs them with `jdx/mise-action` and `working_directory: infra` (through `setup-nx`). The `plan` check stays red until
 the `WIF_PLAN_PROVIDER` and `WIF_PLAN_SERVICE_ACCOUNT` repository variables
 exist.
 
