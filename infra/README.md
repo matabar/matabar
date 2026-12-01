@@ -325,7 +325,7 @@ means importing the pool and service accounts.
 ## Plan, deploy and drift
 
 The infra jobs `fmt`, `validate`, `tflint`, `trivy`, and `plan / terragrunt`
-run only when `infra` is affected (Nx decides: see the root README; the four checks are `infra` targets in `infra/project.json`, run with `npx nx run infra:<target>`). Otherwise they report as skipped, which
+run only when `infra` is affected (Nx decides: see the root README; the four checks are `infra` targets in `infra/project.json`, run with `bun --bun nx run infra:<target>`). Otherwise they report as skipped, which
 counts as passing. Validate uses `-backend=false` and the committed provider
 lock. `plan` uses Workload Identity and does not lock state.
 
@@ -342,7 +342,7 @@ credentials, posts the log on the pull request with `marocchino/sticky-pull-requ
 The project, state bucket, and GitHub identity units exclude themselves from CI
 plan and apply.
 
-Tool versions are pinned in `infra/.tool-versions` (opentofu, terragrunt, tflint, trivy; node comes from the root `.tool-versions`). To bump one, edit its line there. CI installs them with `jdx/mise-action` and `working_directory: infra`. The `plan` check stays red until
+Tool versions are pinned in `infra/.tool-versions` (opentofu, terragrunt, tflint, trivy; bun comes from the root `.tool-versions`). To bump one, edit its line there. CI installs them with `jdx/mise-action` and `working_directory: infra`. The `plan` check stays red until
 the `WIF_PLAN_PROVIDER` and `WIF_PLAN_SERVICE_ACCOUNT` repository variables
 exist.
 
