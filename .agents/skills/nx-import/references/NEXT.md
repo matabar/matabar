@@ -90,7 +90,7 @@ nx import /path/to/source apps/web --ref=main --source=. --no-interactive
 
 ### TypeScript: No Changes Needed
 
-Non-Nx Next.js projects have self-contained tsconfigs with `noEmit: true`, their own `lib`, `module`, `moduleResolution`, and `jsx` settings. Since `next build` handles type checking internally, no tsconfig modifications are needed. The project does NOT need to extend `tsconfig.base.json`.
+Non-Nx Next.js projects have self-contained tsconfigs with `noEmit: true`, their own `lib`, `module`, `moduleResolution`, and `jsx` settings. Since `next build` handles type checking internally, no tsconfig modifications are needed. The project does NOT need to extend `tsconfig.common.json`.
 
 **Gotcha**: The `@nx/js/typescript` plugin won't create a `typecheck` target because there's no `tsconfig.lib.json`. This is fine — use `next:build` for type checking.
 
@@ -99,7 +99,7 @@ Non-Nx Next.js projects have self-contained tsconfigs with `noEmit: true`, their
 Non-Nx Next.js projects use `noEmit: true`, which conflicts with Nx's TS solution setup (`composite: true`). If the dest workspace uses project references and you want the Next.js app to participate:
 
 1. Remove `noEmit: true`, add `composite: true`, `emitDeclarationOnly: true`
-2. Add `extends: "../../tsconfig.base.json"`
+2. Add `extends: "../../tsconfig.common.json"`
 3. Add `outDir` and `tsBuildInfoFile`
 
 **However**, this is optional for standalone Next.js apps that don't export types consumed by other workspace projects.
@@ -124,7 +124,7 @@ Vite standalone projects (imported as whole-repo) have self-contained tsconfigs 
 
 **Fix**:
 
-1. Add `extends: "../../tsconfig.base.json"` to the root project tsconfig
+1. Add `extends: "../../tsconfig.common.json"` to the root project tsconfig
 2. Add `composite: true`, `declaration: true`, `declarationMap: true`, `tsBuildInfoFile` to `tsconfig.app.json` and `tsconfig.spec.json`
 3. Set `moduleResolution: "bundler"` (replace `"node"`)
 4. Add source files to `tsconfig.spec.json` `include` — specs import app code, and `composite` mode requires all files to be listed
@@ -210,5 +210,5 @@ No naming conflicts between frameworks.
   4. ESLint 8 vs 9 conflict — `@nx/eslint` peer on ESLint 8 resolved wrong version. Fixed with `pnpm.overrides`
   5. Vite tsconfigs missing `composite: true`, `declaration: true` — needed for `tsc --build --emitDeclarationOnly`
   6. Vite `tsconfig.spec.json` `include` missing source files — specs import app code
-  7. Vite tsconfig `moduleResolution: "node"` → `"bundler"`, added `extends: "../../tsconfig.base.json"`
+  7. Vite tsconfig `moduleResolution: "node"` → `"bundler"`, added `extends: "../../tsconfig.common.json"`
 - All targets green: typecheck, build, test, lint for both projects

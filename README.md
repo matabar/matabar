@@ -8,7 +8,7 @@ commit personal data.
 
 ## Layout
 
-The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `CODEOWNERS`, `.tool-versions` (bun only), `mise.toml`, `package.json`, `bun.lock`, `nx.json`, `CLAUDE.md`, `.gitignore`, `.env.example`). Each project lives in its own directory and keeps its own README; this file stays a map.
+The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `CODEOWNERS`, `.tool-versions` (bun only), `mise.toml`, `package.json`, `bun.lock`, `nx.json`, `CLAUDE.md`, `tsconfig.common.json`, `eslint.config.mjs`, `.gitignore`, `.env.example`). Each project lives in its own directory and keeps its own README; this file stays a map.
 
 | Path | Project | Docs |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ Future deployables go under `apps/<name>` and shared code under `packages/<name>
 | `home` | `html`, `links`, `links-external` (advisory, needs the network); `build` (stages the Pages artifact) | `type:app`, `scope:home` |
 | `ui` | `lint`, `typecheck` | `type:package`, `scope:ui` |
 
-**Affected detection.** A project is affected when a changed file is in its root, or is a shared input: the root `.tool-versions` (bun), `.github/workflows`, `.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and (for `home`) `package.json`. A change to `bun.lock` affects every project (Nx treats any lockfile change that way). JavaScript projects also take the root `tsconfig.base.json` and `eslint.config.mjs`. Other paths, such as the root docs, affect none. Each project pins its own tools inside its root (`infra/.tool-versions`, `apps/home/.tool-versions`), so bumping an infra tool affects only `infra`, a home tool only `home`, and bun (root pin) both.
+**Affected detection.** A project is affected when a changed file is in its root, or is a shared input: the root `.tool-versions` (bun), `.github/workflows`, `.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and (for `home`) `package.json`. A change to `bun.lock` affects every project (Nx treats any lockfile change that way). JavaScript projects also take the root `tsconfig.common.json` and `eslint.config.mjs`. Other paths, such as the root docs, affect none. Each project pins its own tools inside its root (`infra/.tool-versions`, `apps/home/.tool-versions`), so bumping an infra tool affects only `infra`, a home tool only `home`, and bun (root pin) both.
 
 Every pull request, and every push that is not to `main`, starts with a `changes` job: it runs `nx show projects --affected` and the other jobs read the result. `nrwl/nx-set-shas` supplies the base: on a pull request the merge base with the target branch; on a branch push `origin/main` (this workflow never runs on `main`, so there is no earlier successful run to find). Each check is its own job (`fmt`, `validate`, `tflint`, `trivy`, `html`, `links`, `lint`, `typecheck`) running `nx affected -t <target>`, so a failure shows under its own name and unaffected jobs are skipped. A final `ci` job always runs (`re-actors/alls-green`). It fails when any job that ran failed or was cancelled, and passes when the listed jobs were skipped. It is the one check to require: a new check job is added to its `needs`.
 

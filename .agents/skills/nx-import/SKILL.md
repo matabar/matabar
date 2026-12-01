@@ -29,8 +29,8 @@ Read the nx docs if you have the tools for it.
 **Whole repo** (`nx import <source> imported --source=.`):
 
 - **Only for non-monorepo sources** (single-project repos)
-- For monorepos, creates messy nested config (`imported/nx.json`, `imported/tsconfig.base.json`, etc.)
-- If you must: keep imported `tsconfig.base.json` (projects extend it), prefix workspace globs and executor paths
+- For monorepos, creates messy nested config (`imported/nx.json`, `imported/tsconfig.common.json`, etc.)
+- If you must: keep imported `tsconfig.common.json` (projects extend it), prefix workspace globs and executor paths
 
 ### Directory Conventions
 
@@ -100,7 +100,7 @@ Whole-repo import brings ALL source root files into the dest subdirectory. Clean
 - `nx.json` — source Nx config; dest has its own
 - `README.md` — optional; keep or remove
 
-**Don't blindly delete** `tsconfig.base.json` — imported projects may extend it via relative paths.
+**Don't blindly delete** `tsconfig.common.json` — imported projects may extend it via relative paths.
 
 ### Root ESLint Config Missing (Subdirectory Import)
 
@@ -146,14 +146,14 @@ The TS preset creates `packages/.gitkeep`. Remove it and commit before importing
 
 ### Frontend tsconfig Base Settings (Critical)
 
-The TS preset defaults (`module: "nodenext"`, `moduleResolution: "nodenext"`, `lib: ["es2022"]`) are incompatible with frontend frameworks (React, Next.js, Vue, Vite). After importing frontend projects, verify the dest root `tsconfig.base.json`:
+The TS preset defaults (`module: "nodenext"`, `moduleResolution: "nodenext"`, `lib: ["es2022"]`) are incompatible with frontend frameworks (React, Next.js, Vue, Vite). After importing frontend projects, verify the dest root `tsconfig.common.json`:
 
 - **`moduleResolution`**: Must be `"bundler"` (not `"nodenext"`)
 - **`module`**: Must be `"esnext"` (not `"nodenext"`)
 - **`lib`**: Must include `"dom"` and `"dom.iterable"` (frontend projects need these)
 - **`jsx`**: `"react-jsx"` for React-only workspaces, per-project for mixed frameworks
 
-For **subdirectory imports**, the dest root tsconfig is authoritative — update it. For **whole-repo imports**, imported projects may extend their own nested `tsconfig.base.json`, making this less critical.
+For **subdirectory imports**, the dest root tsconfig is authoritative — update it. For **whole-repo imports**, imported projects may extend their own nested `tsconfig.common.json`, making this less critical.
 
 If the dest also has backend projects needing `nodenext`, use per-project overrides instead of changing the root.
 
@@ -206,7 +206,7 @@ Plain TS projects use `"noEmit": true`, incompatible with Nx project references.
 1. Remove `"noEmit": true`. If inherited via extends chain, set `"noEmit": false` explicitly.
 2. Add `"composite": true`, `"emitDeclarationOnly": true`, `"declarationMap": true`
 3. Add `"outDir": "dist"` and `"tsBuildInfoFile": "dist/tsconfig.tsbuildinfo"`
-4. Add `"extends": "../../tsconfig.base.json"` if missing. Remove settings now inherited from base.
+4. Add `"extends": "../../tsconfig.common.json"` if missing. Remove settings now inherited from base.
 
 ### Stale node_modules and Lockfiles
 

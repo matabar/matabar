@@ -8,13 +8,13 @@ An app lists `"@workspace/ui": "workspace:*"` in its `package.json` and imports 
 
 ## Add a component
 
-Run the shadcn CLI from `packages/ui` through Bun (never Node): `bunx --bun shadcn@latest add <component>`. Commit the generated file under `src/components`. The CLI is a development tool and is not pinned in the lockfile.
+Run the shadcn CLI from `packages/ui` through Bun (never Node): `bunx --bun shadcn@latest add <component>`. Commit the generated file under `src/components`. The lockfile pins the `shadcn` package (the theme imports `shadcn/tailwind.css`), but `bunx shadcn@latest` fetches the CLI itself fresh, so review what it generates.
 
 ## Checks
 
 Targets (`packages/ui/project.json`), run as `bun --bun nx run ui:<target>` and by the `lint` and `typecheck` jobs of the PR checks:
 
 - `lint` runs ESLint with the shared root `eslint.config.mjs`.
-- `typecheck` runs `tsc --noEmit` against the shared root `tsconfig.base.json`.
+- `typecheck` runs `tsc --noEmit` against the shared root `tsconfig.common.json`.
 
 TypeScript stays on 6.x until typescript-eslint supports 7 (Dependabot ignores the major bump). Dependencies come from the root `bun.lock`; Dependabot covers this workspace.

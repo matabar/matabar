@@ -31,7 +31,7 @@ Non-Nx tsconfigs may not declare all needed types. Ensure Vite projects include 
 See SKILL.md for the generic noEmit→composite fix. Vite-specific additions:
 
 - Non-Nx Vite projects often have **both** `tsconfig.app.json` and `tsconfig.node.json` with `noEmit` — fix both
-- Solution-style tsconfigs (`"files": [], "references": [...]`) may lack `extends`. Add `extends` pointing to the dest root `tsconfig.base.json` so base settings (`moduleResolution`, `lib`) apply.
+- Solution-style tsconfigs (`"files": [], "references": [...]`) may lack `extends`. Add `extends` pointing to the dest root `tsconfig.common.json` so base settings (`moduleResolution`, `lib`) apply.
 - This is safe — Vite/Vitest ignore TypeScript emit settings.
 
 ### Dependency Version Conflicts
@@ -120,7 +120,7 @@ These are not covered by `dist` or `build`.
 
 ### React TypeScript Configuration
 
-Add `"jsx": "react-jsx"` — in `tsconfig.base.json` for single-framework workspaces, per-project for mixed (see Mixed section).
+Add `"jsx": "react-jsx"` — in `tsconfig.common.json` for single-framework workspaces, per-project for mixed (see Mixed section).
 
 ### React ESLint Config
 
@@ -155,7 +155,7 @@ If source used Jest: change import to `@testing-library/jest-dom/vitest` in test
 
 ### Vue TypeScript Configuration
 
-Add to `tsconfig.base.json` (single-framework) or per-project (mixed):
+Add to `tsconfig.common.json` (single-framework) or per-project (mixed):
 
 ```json
 { "jsx": "preserve", "jsxImportSource": "vue", "resolveJsonModule": true }
@@ -389,7 +389,7 @@ See SKILL.md for generic multi-import (name collisions, dep refs). Vite-specific
 - Post-import fixes:
   1. Removed stale `node_modules/`, `package-lock.json`, `.gitignore` from each package
   2. Removed Nx-rewritten scripts from `board-games-nextjs/package.json` (had `"build": "nx next:build"`, etc.)
-  3. Updated root `tsconfig.base.json`: `nodenext` → `bundler`, added `dom`/`dom.iterable` to lib, added `jsx: react-jsx`
+  3. Updated root `tsconfig.common.json`: `nodenext` → `bundler`, added `dom`/`dom.iterable` to lib, added `jsx: react-jsx`
   4. Added `build` to dest root `.gitignore` (CRA and React Router 7 output there)
   5. Fixed `noEmit` → `composite + emitDeclarationOnly` in: `board-games-vite/tsconfig.app.json`, `board-games-vite/tsconfig.node.json`, `board-games-react-router/tsconfig.json`, `board-games-tanstack/tsconfig.json`
   6. Fixed `tsBuildInfoFile` paths from `./node_modules/.tmp/...` to `./dist/...`
