@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Fail when nx.json could run extra code or reach a remote service. A plugin
+# runs inside every Nx call, including the ones that hold cloud credentials;
+# a custom task runner or Nx Cloud id adds a cache or service outside the
+# repo. This check does not call Nx, because it guards Nx's own configuration.
+set -euo pipefail
+
+file="${1:-nx.json}"
+bad=$(jq -r 'keys | map(select(IN("plugins", "tasksRunnerOptions", "nxCloudId", "nxCloudAccessToken"))) | join(", ")' "$file")
+if [ -n "$bad" ]; then
+  echo "$file must not set: $bad (see AGENTS.md, PR Checks)." >&2
+  exit 1
+fi
+echo "$file has no plugins, tasksRunnerOptions, nxCloudId or nxCloudAccessToken."
