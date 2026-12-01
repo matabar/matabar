@@ -50,6 +50,14 @@
           "runtime": "lychee --version"
         }
       ]
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "../../.github/scripts/stage-site.sh"
+      }
     }
   }
 }
