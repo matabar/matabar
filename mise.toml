@@ -1,5 +1,5 @@
 # Tool versions live next to the project that uses them (infra/.tool-versions,
-# apps/site/.tool-versions); node is pinned in the root .tool-versions. This
+# apps/site/.tool-versions); bun is pinned in the root .tool-versions. This
 # file defines tasks.
 # Checks are Nx targets (see nx.json and each project.json); these tasks call Nx.
 
@@ -12,20 +12,20 @@ set -e
 """
 
 [tasks.install]
-description = "Install every pinned tool, then the Node tooling (Nx, html-validate) from the lockfile"
+description = "Install every pinned tool, then the JavaScript tooling (Nx, html-validate) from the lockfile"
 depends = ["install:tools"]
-run = "npm ci --ignore-scripts"
+run = "bun install --frozen-lockfile --ignore-scripts"
 
 # mise resolves tools from the directory a command runs in (and its parents),
 # so each project's checks run from that project's directory via `mise exec`;
-# the root config alone only provides node.
+# the root config alone only provides bun.
 [tasks.check]
 description = "Run the pull request checks locally on the projects affected by your changes"
 depends = ["install"]
 run = """
 set -e
-(cd infra && mise exec -- npx nx affected -t fmt validate tflint trivy)
-(cd apps/site && mise exec -- npx nx affected -t html links)
+(cd infra && mise exec -- bun --bun nx affected -t fmt validate tflint trivy)
+(cd apps/site && mise exec -- bun --bun nx affected -t html links)
 """
 
 [tasks."check:all"]
@@ -33,8 +33,8 @@ description = "Run every check on every project, ignoring what changed"
 depends = ["install"]
 run = """
 set -e
-(cd infra && mise exec -- npx nx run-many -p infra -t fmt validate tflint trivy)
-(cd apps/site && mise exec -- npx nx run-many -p site -t html links)
+(cd infra && mise exec -- bun --bun nx run-many -p infra -t fmt validate tflint trivy)
+(cd apps/site && mise exec -- bun --bun nx run-many -p site -t html links)
 """
 
 [tasks.pre-commit]

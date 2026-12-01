@@ -3,5 +3,5 @@
 # (stdout when unset), for job-level decisions in workflows. Uses NX_BASE and
 # NX_HEAD, which nrwl/nx-set-shas exports.
 set -euo pipefail
-projects=$(npx nx show projects --affected --json | tr -d '[:space:]')
+projects=$(bun --bun nx show projects --affected --json | tr -d '[:space:]')
 echo "projects=${projects}" >> "${GITHUB_OUTPUT:-/dev/stdout}"

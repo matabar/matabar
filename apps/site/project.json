@@ -12,7 +12,7 @@
       "cache": true,
       "inputs": [
         "default",
-        "nodeTooling",
+        "jsTooling",
         {
           "externalDependencies": [
             "html-validate"

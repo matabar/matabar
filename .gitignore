@@ -34,7 +34,7 @@ terragrunt-debug.tfvars
 .DS_Store
 Thumbs.db
 
-# Site check tooling (npm ci)
+# Site check tooling (bun install)
 node_modules/
 
 # Nx
