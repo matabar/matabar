@@ -13,7 +13,7 @@ The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `CODE
 | Path | Project | Docs |
 | --- | --- | --- |
 | `infra/` | GCP project, state bucket, DNS, GitHub settings (OpenTofu + Terragrunt) | [infra/README.md](infra/README.md) |
-| `apps/site/` | Static site at `matabar.online`, published to GitHub Pages | [apps/site/README.md](apps/site/README.md) |
+| `apps/home/` | Static site at `matabar.online` (project `home`), published to GitHub Pages | [apps/home/README.md](apps/home/README.md) |
 
 CI lives in `.github/workflows/`: `pr-checks`, `deploy`, `drift` and `terragrunt-run` serve infra (see its README); `pages` publishes the site.
 
@@ -22,7 +22,7 @@ Future deployables go under `apps/<name>` and shared code under `packages/<name>
 ## Contributing
 
 - **Branches**: work on `feature/<name>`; never commit directly to `main`. One concern per pull request. Stack dependent work on the previous branch.
-- **Commits**: Conventional Commits. The scope is optional; if present it is one of `infra`, `site`, `ci`, `deps`, `repo`, or a new `apps/<name>` or `packages/<name>` directory name. The full list is in [AGENTS.md](AGENTS.md) and is enforced on the pull request title by the `title` job of the PR checks workflow, which feeds `ci`. Pull requests are squash-merged only, so the title becomes the commit subject on `main`.
+- **Commits**: Conventional Commits. The scope is optional; if present it is one of `infra`, `home`, `ci`, `deps`, `repo`, or a new `apps/<name>` or `packages/<name>` directory name. The full list is in [AGENTS.md](AGENTS.md) and is enforced on the pull request title by the `title` job of the PR checks workflow, which feeds `ci`. Pull requests are squash-merged only, so the title becomes the commit subject on `main`.
 - **Documentation**: each project documents itself in its own README. Update the README of the project you change, and keep this file and `AGENTS.md` in sync.
 
 ## Nx and pull request checks
@@ -32,15 +32,15 @@ Future deployables go under `apps/<name>` and shared code under `packages/<name>
 | Project | Targets | Tags |
 | --- | --- | --- |
 | `infra` | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only) | `type:infra`, `scope:platform` |
-| `site` | `html`, `links`, `links-external` (advisory, needs the network); `build` (stages the Pages artifact) | `type:app`, `scope:site` |
+| `home` | `html`, `links`, `links-external` (advisory, needs the network); `build` (stages the Pages artifact) | `type:app`, `scope:home` |
 
-**Affected detection.** A project is affected when a changed file is in its root, or is a shared input: the root `.tool-versions` (bun), `.github/workflows`, `.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and (for `site`) `package.json`. A change to `bun.lock` affects every project (Nx treats any lockfile change that way). Other paths, such as the root docs, affect none. Each project pins its own tools inside its root (`infra/.tool-versions`, `apps/site/.tool-versions`), so bumping an infra tool affects only `infra`, a site tool only `site`, and bun (root pin) both.
+**Affected detection.** A project is affected when a changed file is in its root, or is a shared input: the root `.tool-versions` (bun), `.github/workflows`, `.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and (for `home`) `package.json`. A change to `bun.lock` affects every project (Nx treats any lockfile change that way). Other paths, such as the root docs, affect none. Each project pins its own tools inside its root (`infra/.tool-versions`, `apps/home/.tool-versions`), so bumping an infra tool affects only `infra`, a home tool only `home`, and bun (root pin) both.
 
 Every pull request, and every push that is not to `main`, starts with a `changes` job: it runs `nx show projects --affected` and the other jobs read the result. `nrwl/nx-set-shas` supplies the base: on a pull request the merge base with the target branch; on a branch push `origin/main` (this workflow never runs on `main`, so there is no earlier successful run to find). Each check is its own job (`fmt`, `validate`, `tflint`, `trivy`, `html`, `links`) running `nx affected -t <target>`, so a failure shows under its own name and unaffected jobs are skipped. A final `ci` job always runs (`re-actors/alls-green`). It fails when any job that ran failed or was cancelled, and passes when the listed jobs were skipped. It is the one check to require: a new check job is added to its `needs`.
 
 **Every task through Nx.** Checks, plan, apply, formatting, manual Terragrunt and the site build are Nx targets. Plan and apply run in jobs that hold cloud credentials, so those jobs follow the rules in [AGENTS.md](AGENTS.md#ci-workflows) ("Nx in credentialed jobs"): install Nx before authentication, run one `nx run infra:<mode>` after it, no `affected`/`show`/`graph`, no Nx Cloud, daemon, cache or dotenv loading, and an `nx-config` job that rejects `plugins` in `nx.json`. Outside Nx stay only published actions, toolchain install/bootstrap, the glue scripts `nx-affected-projects.sh` and `find-open-issue.sh`, the `nx.json` check, and the `main` guard in the pre-commit hook.
 
-The infra jobs (and `plan / terragrunt`) are described in [infra/README.md](infra/README.md#plan-deploy-and-drift), the site jobs in [apps/site/README.md](apps/site/README.md#checks).
+The infra jobs (and `plan / terragrunt`) are described in [infra/README.md](infra/README.md#plan-deploy-and-drift), the site jobs in [apps/home/README.md](apps/home/README.md#checks).
 
 Run the checks locally, before pushing:
 
@@ -53,7 +53,7 @@ bun --bun nx run infra:fmt-fix                       # format HCL and Terraform 
 bun --bun nx graph --file=graph.html                 # project graph
 ```
 
-mise resolves tools from the directory a command runs in, so the `mise run` tasks run each project's checks from its own directory with `mise exec`; to run Nx by hand (`bun --bun nx ...`, never `npx`: the `--bun` flag keeps Nx on Bun even when `node` is installed), do it from the project directory (or activate mise there). A missing tool fails its target with "command not found"; `mise run install` installs them all (mise reads the config of the directory it runs in and its parents, so a plain `mise install` at the root installs bun only; `cd infra && mise install` installs bun and the infra tools). `tflint --init` downloads a ruleset from the GitHub API; set `GITHUB_TOKEN` if you hit its rate limit. CI installs the tools with `jdx/mise-action` (`working_directory` set to the project, so it installs exactly what that directory and the root pin) and Nx with `bun install --frozen-lockfile --ignore-scripts`. Tool versions: bun in the root `.tool-versions`, opentofu, terragrunt, tflint and trivy in `infra/.tool-versions`, lychee in `apps/site/.tool-versions`; to bump one, edit its line and nothing else; Nx and html-validate are pinned by `bun.lock`, and Dependabot (`bun` ecosystem) bumps them; bun itself is bumped by hand in the root `.tool-versions`. Node is still used only by GitHub's runtime for JavaScript actions and by the generated Nx agent files (see `AGENTS.md`).
+mise resolves tools from the directory a command runs in, so the `mise run` tasks run each project's checks from its own directory with `mise exec`; to run Nx by hand (`bun --bun nx ...`, never `npx`: the `--bun` flag keeps Nx on Bun even when `node` is installed), do it from the project directory (or activate mise there). A missing tool fails its target with "command not found"; `mise run install` installs them all (mise reads the config of the directory it runs in and its parents, so a plain `mise install` at the root installs bun only; `cd infra && mise install` installs bun and the infra tools). `tflint --init` downloads a ruleset from the GitHub API; set `GITHUB_TOKEN` if you hit its rate limit. CI installs the tools with `jdx/mise-action` (`working_directory` set to the project, so it installs exactly what that directory and the root pin) and Nx with `bun install --frozen-lockfile --ignore-scripts`. Tool versions: bun in the root `.tool-versions`, opentofu, terragrunt, tflint and trivy in `infra/.tool-versions`, lychee in `apps/home/.tool-versions`; to bump one, edit its line and nothing else; Nx and html-validate are pinned by `bun.lock`, and Dependabot (`bun` ecosystem) bumps them; bun itself is bumped by hand in the root `.tool-versions`. Node is still used only by GitHub's runtime for JavaScript actions and by the generated Nx agent files (see `AGENTS.md`).
 
 ## Adding a project
 
