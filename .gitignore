@@ -44,5 +44,5 @@ node_modules/
 
 .claude/worktrees
 .claude/settings.local.json
-# Site build output (nx run site:build)
+# Site build output (nx run home:build)
 apps/home/dist/

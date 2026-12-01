@@ -32,7 +32,7 @@ Future deployables go under `apps/<name>` and shared code under `packages/<name>
 | Project | Targets | Tags |
 | --- | --- | --- |
 | `infra` | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only) | `type:infra`, `scope:platform` |
-| `home` | `html`, `links`, `links-external` (advisory, needs the network); `build` (stages the Pages artifact) | `type:app`, `scope:site` |
+| `home` | `html`, `links`, `links-external` (advisory, needs the network); `build` (stages the Pages artifact) | `type:app`, `scope:home` |
 
 **Affected detection.** A project is affected when a changed file is in its root, or is a shared input: the root `.tool-versions` (bun), `.github/workflows`, `.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and (for `home`) `package.json`. A change to `bun.lock` affects every project (Nx treats any lockfile change that way). Other paths, such as the root docs, affect none. Each project pins its own tools inside its root (`infra/.tool-versions`, `apps/home/.tool-versions`), so bumping an infra tool affects only `infra`, a home tool only `home`, and bun (root pin) both.
 
