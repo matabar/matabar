@@ -1,27 +1,46 @@
 # home
 
-The static site served at `https://matabar.online`. It is a single hand-written page, `index.html`, with inline CSS and no build step.
+The site for `matabar.online`: a Next.js app built with shadcn/ui (`@workspace/ui`) and run by Bun in a container, with no Node anywhere. Commit scope: `home`.
 
-## Edit
+`matabar.online` is **still served from GitHub Pages** until phase 2 of [#64](https://github.com/matabar/matabar/issues/64). Until then this app is a build and a container image only; the Cloud Run service and the `home.matabar.online` preview address arrive with the infrastructure pull requests of [#65](https://github.com/matabar/matabar/issues/65).
 
-Change `apps/home/index.html` on a `feature/<name>` branch and open a pull request. Use the commit scope `home`. Open the file in a browser to preview it; nothing needs to be installed.
+## Layout
+
+- `app/`: the App Router routes and `globals.css` (the shadcn theme tokens set to the page's terminal colours).
+- `tests/`: `bun test` tests.
+- `next.config.ts`: `output: "standalone"`, `@workspace/ui` transpiled, image optimisation off (it needs `sharp`, a native module, and the page has no images).
+- `Dockerfile`: two Bun stages (`oven/bun:1.4.0-slim`, the same Bun as the root `.tool-versions`); the build context is the repository root. The image listens on `PORT` (8080) and runs as the non-root `bun` user.
+- `legacy/index.html`: the frozen static page that GitHub Pages still serves. Phase 2 deletes it, the `pages` workflow and the `build-pages` target.
+- `scripts/image-smoke.sh`: what the `image` target runs.
+
+## Develop
+
+From the repository root, after `bun install --frozen-lockfile --ignore-scripts`:
+
+```bash
+bun --bun nx run home:build        # production build
+cd apps/home && bun --bun run next dev
+```
+
+Always run Next.js with `bun --bun` (or through Nx): without `--bun` the `#!/usr/bin/env node` shebang would look for a real Node.
 
 ## Checks
 
-The `home` project is affected by changes under `apps/home/`, the shared CI and tooling files, the root `.tool-versions` (bun), and the root `package.json` and lockfile. See the root [README](../../README.md#nx-and-pull-request-checks) for affected detection and the aggregate `ci` check.
+Nx targets (`apps/home/project.json`), run in jobs with read-only permissions and no cloud credentials. See the root [README](../../README.md#nx-and-pull-request-checks) for affected detection and the aggregate `ci` check.
 
-Its Nx targets (`apps/home/project.json`) run in jobs with read-only permissions and no cloud credentials:
+| Target | Job | What it does |
+| --- | --- | --- |
+| `lint` | `lint` | ESLint with the shared root config and the Next.js rules |
+| `typecheck` | `typecheck` | `next typegen`, then `tsc --noEmit` |
+| `test` | `test` | `bun test`: the page renders, every internal link points to an existing route |
+| `build` | `build` | `next build` (standalone output) |
+| `image` | `image` | builds the container, starts it, requests `/`, and fails if the image holds a `node` that is not the symlink to Bun (needs Docker) |
+| `links-external` | `links` (advisory) | lychee over the prerendered HTML; never fails the job |
 
-- `html` (job `html`) validates the HTML with [html-validate](https://html-validate.org) (`html-validate:recommended`, config in `apps/home/.htmlvalidate.json`).
-- `links` (job `links`) runs [lychee](https://lychee.cli.rs). Internal links and fragments are checked offline and strictly; a broken one fails the check.
-- `links-external` checks external links with retries and a 20 s timeout (403 and 429 count as reachable). It is advisory: a `continue-on-error` step in the `links` job, so it shows as failed but never fails the job, and an outage of a third-party site cannot block a merge.
+These replace the old `html` and `links` targets: the HTML is now generated, so html-validate has nothing hand-written to check, and internal links are covered by `test`. Lychee is pinned in `apps/home/.tool-versions` (install with `mise run install`); bun is the root pin. The base image tag in `Dockerfile` is bumped by Dependabot (`docker` ecosystem); bump `.tool-versions` with it.
 
-Lychee is pinned in `apps/home/.tool-versions` and bun in the root `.tool-versions` (installed in CI by `jdx/mise-action` with `working_directory: apps/home`). Bumping lychee affects only `home`; bumping bun affects both projects. html-validate and Nx are pinned with their dependencies by the root `bun.lock`, installed with `bun install --frozen-lockfile --ignore-scripts`; Dependabot bumps them through the `bun` ecosystem. Dependabot cannot track lychee or bun, so bump them by hand. Run the checks locally with `bun --bun nx run site:html`, `site:links` or `site:links-external`; `html` and `links` are also part of `mise run check`.
+Why no Node, and what was proven: Next.js 16 builds and serves in production mode on Bun 1.4 in this image. The only `node` in the image is the symlink to `bun` that the official Bun image ships for scripts with a node shebang. The `image` job keeps proving it.
 
-## Publish
+## Legacy page on GitHub Pages
 
-The `pages` workflow (`.github/workflows/pages.yml`) publishes the site to GitHub Pages on every push to `main` that changes `apps/home/**` or the workflow itself, and on manual dispatch from the Actions tab. It runs `nx run home:build`, which stages only the publishable files (`index.html`) into `apps/home/dist/` (gitignored), and uploads that directory as the Pages artifact and deploys it in the `github-pages` environment. One deployment runs at a time; a newer push waits instead of cancelling a deployment that is publishing.
-
-## Custom domain
-
-The domain `matabar.online` is not configured in this directory. The Pages custom domain and HTTPS setting are managed by the GitHub unit, and the DNS records by the DNS unit, both under [`infra/`](../../infra/README.md) (see "GitHub repositories" and "DNS" there).
+The `pages` workflow (`.github/workflows/pages.yml`) publishes `apps/home/legacy/` to GitHub Pages on every push to `main` that changes it or the workflow, and on manual dispatch. It runs `nx run home:build-pages` and uploads `apps/home/dist`. The custom domain and HTTPS setting are managed by the GitHub unit and the DNS records by the DNS unit, both under [`infra/`](../../infra/README.md).

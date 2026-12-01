@@ -2,56 +2,64 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "name": "home",
   "projectType": "application",
-  "tags": [
-    "type:app",
-    "scope:home"
-  ],
+  "tags": ["type:app", "scope:home"],
+  "implicitDependencies": ["ui"],
   "targets": {
-    "html": {
+    "lint": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": [
-        "default",
-        "jsTooling",
-        {
-          "externalDependencies": [
-            "html-validate"
-          ]
-        }
-      ],
+      "inputs": ["default", "^default", "jsTooling", "jsConfig"],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "html-validate --config .htmlvalidate.json ."
+        "command": "bun --bun run eslint ."
       }
     },
-    "links": {
+    "typecheck": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": [
-        "default",
-        {
-          "runtime": "lychee --version"
-        }
-      ],
+      "inputs": ["default", "^default", "jsTooling", "jsConfig"],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "lychee --offline --include-fragments --no-progress --root-dir \"$PWD\" '**/*.html'"
+        "command": "bun --bun run next typegen && bun --bun run tsc --noEmit"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default", "jsTooling"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "bun test"
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default", "jsTooling"],
+      "outputs": ["{projectRoot}/.next"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "bun --bun run next build"
+      }
+    },
+    "image": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "apps/home/scripts/image-smoke.sh"
       }
     },
     "links-external": {
       "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "inputs": ["default", { "runtime": "lychee --version" }],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "lychee --max-retries 3 --retry-wait-time 5 --timeout 20 --accept '200..=299,403,429' --no-progress --root-dir \"$PWD\" '**/*.html'"
-      },
-      "inputs": [
-        "default",
-        {
-          "runtime": "lychee --version"
-        }
-      ]
+        "command": "lychee --max-retries 3 --retry-wait-time 5 --timeout 20 --accept '200..=299,403,429' --no-progress --root-dir \"$PWD/.next/server/app\" --exclude /_next/ --scheme http --scheme https '.next/server/app/**/*.html'"
+      }
     },
-    "build": {
+    "build-pages": {
       "executor": "nx:run-commands",
       "cache": false,
       "options": {

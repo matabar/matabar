@@ -153,12 +153,12 @@ jobs:
       - name: nx affected trivy
         run: bun --bun nx affected -t trivy
 
-  html:
-    name: html
+  test:
+    name: test
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.projects), 'home')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: read
@@ -171,15 +171,57 @@ jobs:
         uses: ./.github/actions/setup-nx
         with:
           working_directory: apps/home
-      - name: nx affected html
-        run: bun --bun nx affected -t html
+      - name: nx affected test
+        run: bun --bun nx affected -t test
+
+  build:
+    name: build
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.projects), 'home')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Setup Nx
+        uses: ./.github/actions/setup-nx
+        with:
+          working_directory: apps/home
+      - name: nx affected build
+        run: bun --bun nx affected -t build
+
+  image:
+    name: image
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.projects), 'home')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Setup Nx
+        uses: ./.github/actions/setup-nx
+        with:
+          working_directory: apps/home
+      - name: nx affected image
+        run: bun --bun nx affected -t image
 
   links:
     name: links
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.projects), 'home')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: read
@@ -192,10 +234,9 @@ jobs:
         uses: ./.github/actions/setup-nx
         with:
           working_directory: apps/home
-      - name: nx affected links
-        run: bun --bun nx affected -t links
       # Advisory: external sites can be down or rate-limit CI. Retries are
-      # enabled and a failure never fails the job (it shows on the step).
+      # enabled and a failure never fails the job (it shows on the step). The
+      # target builds the app first and checks the prerendered HTML.
       - name: External links (advisory)
         continue-on-error: true
         run: bun --bun nx affected -t links-external
@@ -203,7 +244,7 @@ jobs:
   lint:
     name: lint
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'ui')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -222,7 +263,7 @@ jobs:
   typecheck:
     name: typecheck
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'ui')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -343,7 +384,7 @@ jobs:
   # ran failed or was cancelled. Skipped jobs are fine. Add new jobs to needs.
   ci:
     name: ci
-    needs: [changes, title, nx-config, fmt, validate, tflint, trivy, html, links, lint, typecheck, plan, plan-comment]
+    needs: [changes, title, nx-config, fmt, validate, tflint, trivy, test, build, image, links, lint, typecheck, plan, plan-comment]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -355,4 +396,4 @@ jobs:
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: title, fmt, validate, tflint, trivy, html, links, lint, typecheck, plan, plan-comment
+          allowed-skips: title, fmt, validate, tflint, trivy, test, build, image, links, lint, typecheck, plan, plan-comment
