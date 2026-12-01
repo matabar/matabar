@@ -49,6 +49,22 @@ jobs:
         id: affected
         run: .github/scripts/nx-affected-projects.sh
 
+  # Guards the Nx configuration itself, so it does not call Nx and runs on
+  # every change.
+  nx-config:
+    name: nx-config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require a plugin-free nx.json
+        run: .github/scripts/check-nx-config.sh
+
   fmt:
     name: fmt
     needs: changes
@@ -287,7 +303,7 @@ jobs:
   # ran failed or was cancelled. Skipped jobs are fine. Add new jobs to needs.
   ci:
     name: ci
-    needs: [changes, title, fmt, validate, tflint, trivy, html, links, plan, plan-comment]
+    needs: [changes, title, nx-config, fmt, validate, tflint, trivy, html, links, plan, plan-comment]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
