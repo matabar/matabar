@@ -7,7 +7,7 @@ bucket, Cloud DNS for `matabar.online`, and the GitHub settings of this very
 repository (branch rules, the `production` environment, Pages). It does
 not run a virtual machine. It replaces the former `matabar/personal-infra` and
 `matabar/matabar.online` repositories. The static site lives in
-[`apps/site`](../apps/site/README.md).
+[`apps/home`](../apps/home/README.md).
 
 This repository is public. Its history was rewritten on 2026-11-27 to drop
 author email addresses and the retired VM stack's SSH allowlist IPs. The
@@ -22,7 +22,7 @@ former repositories, including the private archive, have been deleted.
   - `infra/modules/gcp/dns-zone`: Public Cloud DNS zone, DNSSEC, and record sets
   - `infra/modules/gcp/github-wif`: Workload Identity Federation for GitHub Actions
   - `infra/modules/github/repos`: This repository: Pages, vulnerability alerts, branch rules, and the production environment
-- `.github/workflows/`: `pr-checks` (Nx-driven fmt, validate, tflint, trivy, plus plan), `deploy` (plan and gated apply on `main`), `drift` (daily plan), and `terragrunt-run` (shared plan/apply). The `pages` workflow belongs to the site; see [`apps/site/README.md`](../apps/site/README.md).
+- `.github/workflows/`: `pr-checks` (Nx-driven fmt, validate, tflint, trivy, plus plan), `deploy` (plan and gated apply on `main`), `drift` (daily plan), and `terragrunt-run` (shared plan/apply). The `pages` workflow belongs to the site; see [`apps/home/README.md`](../apps/home/README.md).
 - `infra/live/`: Live infrastructure configurations.
   - `infra/live/terragrunt.hcl`: Global Terragrunt settings
   - `infra/live/prod/env.hcl`: Project id, billing account, and organization parent

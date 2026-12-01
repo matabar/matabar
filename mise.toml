@@ -1,5 +1,5 @@
 # Tool versions live next to the project that uses them (infra/.tool-versions,
-# apps/site/.tool-versions); bun is pinned in the root .tool-versions. This
+# apps/home/.tool-versions); bun is pinned in the root .tool-versions. This
 # file defines tasks.
 # Checks and formatting are Nx targets (see nx.json and each project.json); these tasks call Nx.
 
@@ -8,7 +8,7 @@ description = "Install every pinned tool: mise reads the config of the directory
 run = """
 set -e
 (cd infra && mise install)
-(cd apps/site && mise install)
+(cd apps/home && mise install)
 """
 
 [tasks.install]
@@ -25,7 +25,7 @@ depends = ["install"]
 run = """
 set -e
 (cd infra && mise exec -- bun --bun nx affected -t fmt validate tflint trivy)
-(cd apps/site && mise exec -- bun --bun nx affected -t html links)
+(cd apps/home && mise exec -- bun --bun nx affected -t html links)
 """
 
 [tasks."check:all"]
@@ -34,7 +34,7 @@ depends = ["install"]
 run = """
 set -e
 (cd infra && mise exec -- bun --bun nx run-many -p infra -t fmt validate tflint trivy)
-(cd apps/site && mise exec -- bun --bun nx run-many -p site -t html links)
+(cd apps/home && mise exec -- bun --bun nx run-many -p home -t html links)
 """
 
 [tasks.pre-commit]

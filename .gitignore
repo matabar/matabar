@@ -45,4 +45,4 @@ node_modules/
 .claude/worktrees
 .claude/settings.local.json
 # Site build output (nx run site:build)
-apps/site/dist/
+apps/home/dist/

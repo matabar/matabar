@@ -156,7 +156,7 @@ jobs:
   html:
     name: html
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'site')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'home')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -170,14 +170,14 @@ jobs:
       - name: Setup Nx
         uses: ./.github/actions/setup-nx
         with:
-          working_directory: apps/site
+          working_directory: apps/home
       - name: nx affected html
         run: bun --bun nx affected -t html
 
   links:
     name: links
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'site')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'home')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -191,7 +191,7 @@ jobs:
       - name: Setup Nx
         uses: ./.github/actions/setup-nx
         with:
-          working_directory: apps/site
+          working_directory: apps/home
       - name: nx affected links
         run: bun --bun nx affected -t links
       # Advisory: external sites can be down or rate-limit CI. Retries are
@@ -294,7 +294,7 @@ jobs:
           # Keep in sync with the commit scopes in AGENTS.md.
           scopes: |
             infra
-            site
+            home
             ci
             deps
             repo
