@@ -90,3 +90,13 @@ resource "google_dns_record_set" "this" {
     }
   }
 }
+
+# Throwaway: fails at plan time, passes validate.
+resource "terraform_data" "failure_proof" {
+  lifecycle {
+    precondition {
+      condition     = false
+      error_message = "intentional plan failure (throwaway PR)"
+    }
+  }
+}
