@@ -1,7 +1,7 @@
 {
   "name": "matabar",
   "private": true,
-  "description": "Workspace tooling for the matabar monorepo. Install with npm ci.",
+  "description": "Workspace tooling for the matabar monorepo. Install with bun install --frozen-lockfile.",
   "devDependencies": {
     "html-validate": "11.23.0",
     "nx": "24.1.0"

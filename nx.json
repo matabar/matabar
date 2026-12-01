@@ -16,9 +16,9 @@
       "ciConfig",
       "{workspaceRoot}/nx.json"
     ],
-    "nodeTooling": [
+    "jsTooling": [
       "{workspaceRoot}/package.json",
-      "{workspaceRoot}/package-lock.json"
+      "{workspaceRoot}/bun.lock"
     ]
   },
   "targetDefaults": {

@@ -8,7 +8,7 @@ inputs:
   working_directory:
     description: >-
       Directory whose pins to install: the project that uses the tools. mise
-      also reads the parents, so the root pin (node) is always included.
+      also reads the parents, so the root pin (bun) is always included.
     required: false
     default: .
 runs:
@@ -23,7 +23,7 @@ runs:
         cache: false
     - name: Install Nx
       shell: bash
-      run: npm ci --ignore-scripts --no-audit --no-fund
+      run: bun install --frozen-lockfile --ignore-scripts
     # Pull requests: the merge base with the base branch. Branch pushes: this
     # workflow never runs on main, so the action finds no earlier run and falls
     # back to origin/main (Nx diffs against the merge base).

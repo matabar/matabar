@@ -15,6 +15,9 @@ permissions:
 env:
   # Local caching only: never connect to Nx Cloud.
   NX_NO_CLOUD: "true"
+  # Run Nx and html-validate on Bun even though the runner has node on PATH.
+  # Commands also pass `bun --bun`, which this variable does not replace.
+  BUN_OPTIONS: "--bun"
 
 concurrency:
   group: pr-checks-${{ github.ref }}
@@ -65,7 +68,7 @@ jobs:
         with:
           working_directory: infra
       - name: nx affected fmt
-        run: npx nx affected -t fmt
+        run: bun --bun nx affected -t fmt
 
   validate:
     name: validate
@@ -86,7 +89,7 @@ jobs:
         with:
           working_directory: infra
       - name: nx affected validate
-        run: npx nx affected -t validate
+        run: bun --bun nx affected -t validate
 
   tflint:
     name: tflint
@@ -111,7 +114,7 @@ jobs:
           # tflint --init downloads the google ruleset from the GitHub API.
           # Unauthenticated calls share a per-IP limit on hosted runners.
           GITHUB_TOKEN: ${{ github.token }}
-        run: npx nx affected -t tflint
+        run: bun --bun nx affected -t tflint
 
   trivy:
     name: trivy
@@ -132,7 +135,7 @@ jobs:
         with:
           working_directory: infra
       - name: nx affected trivy
-        run: npx nx affected -t trivy
+        run: bun --bun nx affected -t trivy
 
   html:
     name: html
@@ -153,7 +156,7 @@ jobs:
         with:
           working_directory: apps/site
       - name: nx affected html
-        run: npx nx affected -t html
+        run: bun --bun nx affected -t html
 
   links:
     name: links
@@ -174,12 +177,12 @@ jobs:
         with:
           working_directory: apps/site
       - name: nx affected links
-        run: npx nx affected -t links
+        run: bun --bun nx affected -t links
       # Advisory: external sites can be down or rate-limit CI. Retries are
       # enabled and a failure never fails the job (it shows on the step).
       - name: External links (advisory)
         continue-on-error: true
-        run: npx nx affected -t links-external
+        run: bun --bun nx affected -t links-external
 
   plan:
     name: plan
