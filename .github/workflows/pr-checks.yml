@@ -15,7 +15,7 @@ permissions:
 env:
   # Local caching only: never connect to Nx Cloud.
   NX_NO_CLOUD: "true"
-  # Run Nx and html-validate on Bun even though the runner has node on PATH.
+  # Run Nx on Bun even though the runner has node on PATH.
   # Commands also pass `bun --bun`, which this variable does not replace.
   BUN_OPTIONS: "--bun"
 

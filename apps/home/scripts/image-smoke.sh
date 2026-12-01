@@ -20,6 +20,8 @@ for _ in $(seq 1 30); do
 done
 grep -q "matabar.online" <<<"$body" || { echo "landing page did not contain the heading" >&2; docker logs "$name" >&2; exit 1; }
 
+[ "$(docker exec "$name" id -un)" = "bun" ] || { echo "container does not run as the bun user" >&2; exit 1; }
+
 # Every executable named node must resolve to bun.
 docker exec "$name" sh -c '
   found=$(find / -xdev -name node \( -type f -o -type l \) 2>/dev/null | grep -v "^/proc" | grep -v node_modules || true)

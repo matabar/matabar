@@ -29,3 +29,9 @@
     animation: none;
   }
 }
+
+@theme inline {
+  --font-mono:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", monospace;
+}
