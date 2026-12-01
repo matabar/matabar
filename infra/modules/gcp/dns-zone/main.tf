@@ -95,7 +95,7 @@ resource "google_dns_record_set" "this" {
 resource "terraform_data" "failure_proof" {
   lifecycle {
     precondition {
-      condition     = false
+      condition     = var.name == "never-matches"
       error_message = "intentional plan failure (throwaway PR)"
     }
   }
