@@ -31,5 +31,6 @@
     "apply": {
       "cache": false
     }
-  }
+  },
+  "plugins": []
 }
