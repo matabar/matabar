@@ -1,7 +1,7 @@
 # Tool versions live next to the project that uses them (infra/.tool-versions,
 # apps/site/.tool-versions); bun is pinned in the root .tool-versions. This
 # file defines tasks.
-# Checks are Nx targets (see nx.json and each project.json); these tasks call Nx.
+# Checks and formatting are Nx targets (see nx.json and each project.json); these tasks call Nx.
 
 [tasks."install:tools"]
 description = "Install every pinned tool: mise reads the config of the directory it runs in and its parents, so run it in each project"
@@ -38,16 +38,18 @@ set -e
 """
 
 [tasks.pre-commit]
-description = "Git pre-commit hook: refuse commits on main, format staged HCL and Terraform files. Install with: mise generate git-pre-commit --write --task=pre-commit"
+description = "Git pre-commit hook: refuse commits on main, format staged HCL and Terraform files through Nx (infra:fmt-fix). Install with: mise generate git-pre-commit --write --task=pre-commit"
 run = """
 [ "$(git branch --show-current)" != main ] || { echo "Commits on main are blocked: use a feature branch." >&2; exit 1; }
+files=""
 for f in $STAGED; do
   [ -f "$f" ] || continue
   case "$f" in
-    *.tf) (cd infra && mise exec -- tofu fmt "${f#infra/}") ;;
-    *.hcl) (cd infra && mise exec -- terragrunt hcl format --file "${f#infra/}") ;;
-    *) continue ;;
+    infra/*.tf | infra/*.hcl) files="${files:+$files,}$f" ;;
   esac
-  git add -- "$f"
 done
+[ -n "$files" ] || exit 0
+(cd infra && mise exec -- bun --bun nx run infra:fmt-fix --files="$files")
+IFS=, read -r -a staged <<< "$files"
+git add -- "${staged[@]}"
 """
