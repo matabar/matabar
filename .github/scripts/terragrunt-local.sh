@@ -3,7 +3,7 @@
 # infra/). CI uses infra:plan and infra:apply, never this, so it refuses there.
 set -euo pipefail
 
-if [ "${CI:-}" = true ]; then
+if [ -n "${CI:-}" ] && [ "${CI}" != false ]; then
   echo "infra:tg is for local use. CI runs infra:plan and infra:apply." >&2
   exit 1
 fi

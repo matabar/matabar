@@ -80,6 +80,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # Nx and repo scripts run in this job: leave no token in .git/config.
+          persist-credentials: false
 
       - name: Fetch main
         run: git fetch origin main

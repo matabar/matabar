@@ -50,6 +50,5 @@ for f in $STAGED; do
 done
 [ -n "$files" ] || exit 0
 (cd infra && mise exec -- bun --bun nx run infra:fmt-fix --files="$files")
-IFS=, read -r -a staged <<< "$files"
-git add -- "${staged[@]}"
+git add -- $(echo "$files" | tr , " ")
 """

@@ -202,7 +202,8 @@ jobs:
 
   plan:
     name: plan
-    needs: [changes, fmt, validate, tflint, trivy]
+    needs: [changes, nx-config, fmt, validate, tflint, trivy]
+    # nx-config gates this job: nx.json must be checked before Nx runs with credentials.
     # The called workflow skips its job when infra is not affected, so the
     # "plan / terragrunt" check still reports. Skipped lint jobs must not block it.
     if: >-

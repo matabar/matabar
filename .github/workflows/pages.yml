@@ -6,6 +6,11 @@ on:
       - main
     paths:
       - apps/site/**
+      - .github/scripts/stage-site.sh
+      - .github/actions/setup-nx/**
+      - nx.json
+      - package.json
+      - bun.lock
       - .github/workflows/pages.yml
   workflow_dispatch:
 
