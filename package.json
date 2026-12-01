@@ -2,8 +2,18 @@
   "name": "matabar",
   "private": true,
   "description": "Workspace tooling for the matabar monorepo. Install with bun install --frozen-lockfile.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
     "html-validate": "11.23.0",
-    "nx": "24.1.0"
+    "nx": "24.1.0",
+    "typescript": "^6.0.0",
+    "typescript-eslint": "^8.74.0"
   }
 }

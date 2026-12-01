@@ -26,6 +26,7 @@ run = """
 set -e
 (cd infra && mise exec -- bun --bun nx affected -t fmt validate tflint trivy)
 (cd apps/home && mise exec -- bun --bun nx affected -t html links)
+bun --bun nx affected -t lint typecheck
 """
 
 [tasks."check:all"]
@@ -35,6 +36,7 @@ run = """
 set -e
 (cd infra && mise exec -- bun --bun nx run-many -p infra -t fmt validate tflint trivy)
 (cd apps/home && mise exec -- bun --bun nx run-many -p home -t html links)
+bun --bun nx run-many -p ui -t lint typecheck
 """
 
 [tasks.pre-commit]
