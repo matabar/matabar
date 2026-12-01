@@ -20,7 +20,7 @@ Lychee is pinned in `apps/site/.tool-versions` and bun in the root `.tool-versio
 
 ## Publish
 
-The `pages` workflow (`.github/workflows/pages.yml`) publishes `apps/site/` to GitHub Pages on every push to `main` that changes `apps/site/**` or the workflow itself, and on manual dispatch from the Actions tab. It uploads the directory as the Pages artifact and deploys it in the `github-pages` environment. One deployment runs at a time; a newer push waits instead of cancelling a deployment that is publishing.
+The `pages` workflow (`.github/workflows/pages.yml`) publishes the site to GitHub Pages on every push to `main` that changes `apps/site/**` or the workflow itself, and on manual dispatch from the Actions tab. It runs `nx run site:build`, which stages only the publishable files (`index.html`) into `apps/site/dist/` (gitignored), and uploads that directory as the Pages artifact and deploys it in the `github-pages` environment. One deployment runs at a time; a newer push waits instead of cancelling a deployment that is publishing.
 
 ## Custom domain
 

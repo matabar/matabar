@@ -24,6 +24,12 @@
   "targetDefaults": {
     "*": {
       "cache": false
+    },
+    "plan": {
+      "cache": false
+    },
+    "apply": {
+      "cache": false
     }
   }
 }

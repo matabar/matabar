@@ -2,19 +2,29 @@
   "$schema": "../node_modules/nx/schemas/project-schema.json",
   "name": "infra",
   "projectType": "application",
-  "tags": ["type:infra", "scope:platform"],
+  "tags": [
+    "type:infra",
+    "scope:platform"
+  ],
   "targets": {
     "fmt": {
       "executor": "nx:run-commands",
       "cache": true,
       "inputs": [
         "default",
-        { "runtime": "tofu --version" },
-        { "runtime": "terragrunt --version" }
+        {
+          "runtime": "tofu --version"
+        },
+        {
+          "runtime": "terragrunt --version"
+        }
       ],
       "options": {
         "cwd": "{projectRoot}",
-        "commands": ["tofu fmt -check -recursive .", "terragrunt hcl format --check"],
+        "commands": [
+          "tofu fmt -check -recursive .",
+          "terragrunt hcl format --check"
+        ],
         "parallel": false
       }
     },
@@ -33,7 +43,10 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "{projectRoot}",
-        "commands": ["tflint --init", "tflint --recursive --config \"$PWD/.tflint.hcl\""],
+        "commands": [
+          "tflint --init",
+          "tflint --recursive --config \"$PWD/.tflint.hcl\""
+        ],
         "parallel": false
       }
     },
@@ -42,6 +55,57 @@
       "options": {
         "cwd": "{workspaceRoot}",
         "command": "trivy config --config infra/trivy.yaml ."
+      }
+    },
+    "plan": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "commands": [
+          ".github/scripts/require-workload-identity.sh",
+          ".github/scripts/terragrunt-ci.sh"
+        ],
+        "env": {
+          "MODE": "plan"
+        },
+        "parallel": false,
+        "forwardAllArgs": false,
+        "loadDotEnvFiles": false
+      }
+    },
+    "apply": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "commands": [
+          ".github/scripts/require-workload-identity.sh",
+          ".github/scripts/terragrunt-ci.sh"
+        ],
+        "env": {
+          "MODE": "apply"
+        },
+        "parallel": false,
+        "forwardAllArgs": false,
+        "loadDotEnvFiles": false
+      }
+    },
+    "fmt-fix": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": ".github/scripts/fmt-fix.sh {args.files}",
+        "forwardAllArgs": false
+      }
+    },
+    "tg": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "../.github/scripts/terragrunt-local.sh"
       }
     }
   }

@@ -69,28 +69,31 @@ jobs:
     env:
       # The secrets context is not available in step conditions.
       HAS_APP_KEY: ${{ secrets.GH_APP_PRIVATE_KEY != '' }}
+      # Nx runs here with cloud credentials: no Nx Cloud, no daemon, no
+      # dotenv files. AGENTS.md (PR Checks) has the full rule. Run Nx on Bun.
+      NX_NO_CLOUD: "true"
+      NX_DAEMON: "false"
+      NX_LOAD_DOT_ENV_FILES: "false"
+      BUN_OPTIONS: "--bun"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # Nx and repo scripts run in this job: leave no token in .git/config.
+          persist-credentials: false
 
       - name: Fetch main
         run: git fetch origin main
 
-      - name: Require Workload Identity settings
-        env:
-          PROVIDER: ${{ inputs.workload_identity_provider }}
-          SERVICE_ACCOUNT: ${{ inputs.service_account }}
-        run: .github/scripts/require-workload-identity.sh
-
-      - name: Setup tools
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      # Before authentication: tools and Nx are installed with no credentials
+      # in the job. Nothing installs or updates Nx after this step. No
+      # nx-set-shas: only `nx run` runs in this job, never `nx affected`.
+      - name: Setup tools and Nx
+        uses: ./.github/actions/setup-nx
         with:
-          version: 2026.11.14
           working_directory: infra
-          # These tools run with cloud credentials in some jobs: no shared cache.
-          cache: false
+          set_shas: "false"
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
@@ -107,10 +110,14 @@ jobs:
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
 
-      - name: Terragrunt
+      # The only Nx call in this job. infra:plan and infra:apply check the
+      # Workload Identity settings, then run .github/scripts/terragrunt-ci.sh.
+      - name: Nx run infra target
         id: tg
         env:
-          MODE: ${{ inputs.mode }}
+          NX_TARGET: ${{ inputs.mode }}
+          PROVIDER: ${{ inputs.workload_identity_provider }}
+          SERVICE_ACCOUNT: ${{ inputs.service_account }}
           # Terragrunt's own configuration. TG_FILTER selects the units that
           # changed since the base revision, plus their dependents; empty runs
           # every unit. Pull requests diff against their base SHA, other events
@@ -124,7 +131,7 @@ jobs:
           # the variable is empty and the GitHub unit excludes itself.
           GITHUB_TOKEN: ${{ steps.app.outputs.token || secrets.GH_ADMIN_TOKEN }}
           PAGES_CHALLENGE: ${{ inputs.github_pages_challenge }}
-        run: .github/scripts/terragrunt-ci.sh
+        run: bun --bun nx run "infra:${NX_TARGET}" --skip-nx-cache --loadDotEnvFiles=false
 
       - name: Upload plan log
         if: always()

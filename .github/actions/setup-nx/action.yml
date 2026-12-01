@@ -2,8 +2,9 @@ name: Setup Nx
 description: >-
   Installs the tools pinned in a directory (and its parents)
   with mise, installs Nx from the lockfile and sets
-  NX_BASE and NX_HEAD for `nx affected`. Run actions/checkout with
-  fetch-depth: 0 first. Callers need `actions: read` for branch pushes.
+  NX_BASE and NX_HEAD for `nx affected` (unless set_shas is false). Run
+  actions/checkout with fetch-depth: 0 first. Callers that set shas need
+  `actions: read` for branch pushes.
 inputs:
   working_directory:
     description: >-
@@ -11,6 +12,13 @@ inputs:
       also reads the parents, so the root pin (bun) is always included.
     required: false
     default: .
+  set_shas:
+    description: >-
+      Set NX_BASE and NX_HEAD for `nx affected`. Jobs that hold cloud
+      credentials pass false: they only run `nx run`, and the action calls the
+      GitHub API and exports variables that Nx would read.
+    required: false
+    default: "true"
 runs:
   using: composite
   steps:
@@ -28,6 +36,7 @@ runs:
     # workflow never runs on main, so the action finds no earlier run and falls
     # back to origin/main (Nx diffs against the merge base).
     - name: Set Nx base and head
+      if: inputs.set_shas == 'true'
       uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
       with:
         fallback-sha: origin/main

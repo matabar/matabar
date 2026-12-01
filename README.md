@@ -31,12 +31,14 @@ Future deployables go under `apps/<name>` and shared code under `packages/<name>
 
 | Project | Targets | Tags |
 | --- | --- | --- |
-| `infra` | `fmt`, `validate`, `tflint`, `trivy` | `type:infra`, `scope:platform` |
-| `site` | `html`, `links`, `links-external` (advisory, needs the network) | `type:app`, `scope:site` |
+| `infra` | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only) | `type:infra`, `scope:platform` |
+| `site` | `html`, `links`, `links-external` (advisory, needs the network); `build` (stages the Pages artifact) | `type:app`, `scope:site` |
 
 **Affected detection.** A project is affected when a changed file is in its root, or is a shared input: the root `.tool-versions` (bun), `.github/workflows`, `.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and (for `site`) `package.json`. A change to `bun.lock` affects every project (Nx treats any lockfile change that way). Other paths, such as the root docs, affect none. Each project pins its own tools inside its root (`infra/.tool-versions`, `apps/site/.tool-versions`), so bumping an infra tool affects only `infra`, a site tool only `site`, and bun (root pin) both.
 
 Every pull request, and every push that is not to `main`, starts with a `changes` job: it runs `nx show projects --affected` and the other jobs read the result. `nrwl/nx-set-shas` supplies the base: on a pull request the merge base with the target branch; on a branch push `origin/main` (this workflow never runs on `main`, so there is no earlier successful run to find). Each check is its own job (`fmt`, `validate`, `tflint`, `trivy`, `html`, `links`) running `nx affected -t <target>`, so a failure shows under its own name and unaffected jobs are skipped. A final `ci` job always runs (`re-actors/alls-green`). It fails when any job that ran failed or was cancelled, and passes when the listed jobs were skipped. It is the one check to require: a new check job is added to its `needs`.
+
+**Every task through Nx.** Checks, plan, apply, formatting, manual Terragrunt and the site build are Nx targets. Plan and apply run in jobs that hold cloud credentials, so those jobs follow the rules in [AGENTS.md](AGENTS.md#ci-workflows) ("Nx in credentialed jobs"): install Nx before authentication, run one `nx run infra:<mode>` after it, no `affected`/`show`/`graph`, no Nx Cloud, daemon, cache or dotenv loading, and an `nx-config` job that rejects `plugins` in `nx.json`. Outside Nx stay only published actions, toolchain install/bootstrap, the glue scripts `nx-affected-projects.sh` and `find-open-issue.sh`, the `nx.json` check, and the `main` guard in the pre-commit hook.
 
 The infra jobs (and `plan / terragrunt`) are described in [infra/README.md](infra/README.md#plan-deploy-and-drift), the site jobs in [apps/site/README.md](apps/site/README.md#checks).
 
@@ -47,6 +49,7 @@ mise run install                               # every pinned tool (mise install
 mise run check                                 # affected projects only (nx affected)
 mise run check:all                             # every check on every project
 bun --bun nx run infra:fmt                           # one target
+bun --bun nx run infra:fmt-fix                       # format HCL and Terraform in place (--files=a,b for some)
 bun --bun nx graph --file=graph.html                 # project graph
 ```
 
@@ -56,14 +59,14 @@ mise resolves tools from the directory a command runs in, so the `mise run` task
 
 1. Create `apps/<name>` (deployable) or `packages/<name>` (shared code) with a `project.json`: `name`, `projectType`, `tags` (`type:app` or `type:package`, plus `scope:<name>`), and a target per check with `inputs` (start from `default`; add `{ "runtime": "<tool> --version" }` for tool versions). Mark deterministic targets `"cache": true`; the default is off. Use `nx:run-commands` for the commands.
 2. Pin the tools it needs in its own `.tool-versions` (the root one holds bun only), give it a README, and add a commit scope (its directory name) to `AGENTS.md` and to the `scopes` input of the `title` job in `.github/workflows/pr-checks.yml`.
-3. If it adds a check target that no job runs, add a job to `pr-checks.yml` that runs `nx affected -t <target>`, and list it in `ci`'s `needs` and `allowed-skips`. Targets that already have a job (for example `fmt`) run for the new project with no workflow change.
+3. If it adds a task that touches the repo's files (build, deploy, format), make it a target too. If it adds a check target that no job runs, add a job to `pr-checks.yml` that runs `nx affected -t <target>`, and list it in `ci`'s `needs` and `allowed-skips`. Targets that already have a job (for example `fmt`) run for the new project with no workflow change.
 4. `nx show projects` should list it; `nx graph` should show it.
 
 Boundary rules: tags are in place, but enforcement is deferred. Nx enforces tag constraints with the `@nx/enforce-module-boundaries` ESLint rule (JavaScript and TypeScript imports only) or the Conformance plugin (needs an Nx Enterprise licence). Neither fits a repo with no JavaScript projects. The intended rule: `type:app` may depend on `type:package`; `type:package` only on `type:package`; `type:infra` on none. Wire it when the first `packages/` project exists.
 
 ## Git hook
 
-One optional pre-commit hook, generated by mise from the `pre-commit` task in `mise.toml`: it refuses commits on `main` and formats (and re-stages) staged HCL and Terraform files. Install it once per clone (it is written to `.git/hooks`; nothing hand-written lives in the repo):
+One optional pre-commit hook, generated by mise from the `pre-commit` task in `mise.toml`: it refuses commits on `main` and formats (through `nx run infra:fmt-fix --files=...`) and re-stages staged HCL and Terraform files. Install it once per clone (it is written to `.git/hooks`; nothing hand-written lives in the repo):
 
 ```bash
 mise generate git-pre-commit --write --task=pre-commit
