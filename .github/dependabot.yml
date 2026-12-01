@@ -30,8 +30,15 @@ updates:
   # infra tools are pinned in .tool-versions files, which no Dependabot
   # ecosystem reads: bump them by hand.
   - package-ecosystem: bun
-    directory: /
+    directories:
+      - /
+      - /packages/*
     schedule:
       interval: weekly
     labels:
       - dependencies
+    ignore:
+      # typescript-eslint does not support TypeScript 7 yet.
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major

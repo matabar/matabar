@@ -8,11 +8,12 @@ commit personal data.
 
 ## Layout
 
-The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `CODEOWNERS`, `.tool-versions` (bun only), `mise.toml`, `package.json`, `bun.lock`, `nx.json`, `CLAUDE.md`, `.gitignore`, `.env.example`). Each project lives in its own directory and keeps its own README; this file stays a map.
+The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `CODEOWNERS`, `.tool-versions` (bun only), `mise.toml`, `package.json`, `bun.lock`, `nx.json`, `CLAUDE.md`, `tsconfig.common.json`, `eslint.config.mjs`, `.gitignore`, `.env.example`). Each project lives in its own directory and keeps its own README; this file stays a map.
 
 | Path | Project | Docs |
 | --- | --- | --- |
 | `infra/` | GCP project, state bucket, DNS, GitHub settings (OpenTofu + Terragrunt) | [infra/README.md](infra/README.md) |
+| `packages/ui/` | shadcn/ui components shared by the apps (`@workspace/ui`) | [packages/ui/README.md](packages/ui/README.md) |
 | `apps/home/` | Static site at `matabar.online` (project `home`), published to GitHub Pages | [apps/home/README.md](apps/home/README.md) |
 
 CI lives in `.github/workflows/`: `pr-checks`, `deploy`, `drift` and `terragrunt-run` serve infra (see its README); `pages` publishes the site.
@@ -22,7 +23,7 @@ Future deployables go under `apps/<name>` and shared code under `packages/<name>
 ## Contributing
 
 - **Branches**: work on `feature/<name>`; never commit directly to `main`. One concern per pull request. Stack dependent work on the previous branch.
-- **Commits**: Conventional Commits. The scope is optional; if present it is one of `infra`, `home`, `ci`, `deps`, `repo`, or a new `apps/<name>` or `packages/<name>` directory name. The full list is in [AGENTS.md](AGENTS.md) and is enforced on the pull request title by the `title` job of the PR checks workflow, which feeds `ci`. Pull requests are squash-merged only, so the title becomes the commit subject on `main`.
+- **Commits**: Conventional Commits. The scope is optional; if present it is one of `infra`, `home`, `ui`, `ci`, `deps`, `repo`, or a new `apps/<name>` or `packages/<name>` directory name. The full list is in [AGENTS.md](AGENTS.md) and is enforced on the pull request title by the `title` job of the PR checks workflow, which feeds `ci`. Pull requests are squash-merged only, so the title becomes the commit subject on `main`.
 - **Documentation**: each project documents itself in its own README. Update the README of the project you change, and keep this file and `AGENTS.md` in sync.
 
 ## Nx and pull request checks
@@ -33,10 +34,11 @@ Future deployables go under `apps/<name>` and shared code under `packages/<name>
 | --- | --- | --- |
 | `infra` | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only) | `type:infra`, `scope:platform` |
 | `home` | `html`, `links`, `links-external` (advisory, needs the network); `build` (stages the Pages artifact) | `type:app`, `scope:home` |
+| `ui` | `lint`, `typecheck` | `type:package`, `scope:ui` |
 
-**Affected detection.** A project is affected when a changed file is in its root, or is a shared input: the root `.tool-versions` (bun), `.github/workflows`, `.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and (for `home`) `package.json`. A change to `bun.lock` affects every project (Nx treats any lockfile change that way). Other paths, such as the root docs, affect none. Each project pins its own tools inside its root (`infra/.tool-versions`, `apps/home/.tool-versions`), so bumping an infra tool affects only `infra`, a home tool only `home`, and bun (root pin) both.
+**Affected detection.** A project is affected when a changed file is in its root, or is a shared input: the root `.tool-versions` (bun), `.github/workflows`, `.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and (for `home`) `package.json`. A change to `bun.lock` affects every project (Nx treats any lockfile change that way). JavaScript projects also take the root `tsconfig.common.json` and `eslint.config.mjs`. Other paths, such as the root docs, affect none. Each project pins its own tools inside its root (`infra/.tool-versions`, `apps/home/.tool-versions`), so bumping an infra tool affects only `infra`, a home tool only `home`, and bun (root pin) both.
 
-Every pull request, and every push that is not to `main`, starts with a `changes` job: it runs `nx show projects --affected` and the other jobs read the result. `nrwl/nx-set-shas` supplies the base: on a pull request the merge base with the target branch; on a branch push `origin/main` (this workflow never runs on `main`, so there is no earlier successful run to find). Each check is its own job (`fmt`, `validate`, `tflint`, `trivy`, `html`, `links`) running `nx affected -t <target>`, so a failure shows under its own name and unaffected jobs are skipped. A final `ci` job always runs (`re-actors/alls-green`). It fails when any job that ran failed or was cancelled, and passes when the listed jobs were skipped. It is the one check to require: a new check job is added to its `needs`.
+Every pull request, and every push that is not to `main`, starts with a `changes` job: it runs `nx show projects --affected` and the other jobs read the result. `nrwl/nx-set-shas` supplies the base: on a pull request the merge base with the target branch; on a branch push `origin/main` (this workflow never runs on `main`, so there is no earlier successful run to find). Each check is its own job (`fmt`, `validate`, `tflint`, `trivy`, `html`, `links`, `lint`, `typecheck`) running `nx affected -t <target>`, so a failure shows under its own name and unaffected jobs are skipped. A final `ci` job always runs (`re-actors/alls-green`). It fails when any job that ran failed or was cancelled, and passes when the listed jobs were skipped. It is the one check to require: a new check job is added to its `needs`.
 
 **Every task through Nx.** Checks, plan, apply, formatting, manual Terragrunt and the site build are Nx targets. Plan and apply run in jobs that hold cloud credentials, so those jobs follow the rules in [AGENTS.md](AGENTS.md#ci-workflows) ("Nx in credentialed jobs"): install Nx before authentication, run one `nx run infra:<mode>` after it, no `affected`/`show`/`graph`, no Nx Cloud, daemon, cache or dotenv loading, and an `nx-config` job that rejects `plugins` in `nx.json`. Outside Nx stay only published actions, toolchain install/bootstrap, the glue scripts `nx-affected-projects.sh` and `find-open-issue.sh`, the `nx.json` check, and the `main` guard in the pre-commit hook.
 

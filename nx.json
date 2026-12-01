@@ -19,6 +19,10 @@
     "jsTooling": [
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/bun.lock"
+    ],
+    "jsConfig": [
+      "{workspaceRoot}/tsconfig.common.json",
+      "{workspaceRoot}/eslint.config.mjs"
     ]
   },
   "targetDefaults": {

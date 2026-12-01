@@ -200,6 +200,44 @@ jobs:
         continue-on-error: true
         run: bun --bun nx affected -t links-external
 
+  lint:
+    name: lint
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.projects), 'ui')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Setup Nx
+        uses: ./.github/actions/setup-nx
+      - name: nx affected lint
+        run: bun --bun nx affected -t lint
+
+  typecheck:
+    name: typecheck
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.projects), 'ui')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Setup Nx
+        uses: ./.github/actions/setup-nx
+      - name: nx affected typecheck
+        run: bun --bun nx affected -t typecheck
+
   plan:
     name: plan
     needs: [changes, nx-config, fmt, validate, tflint, trivy]
@@ -295,6 +333,7 @@ jobs:
           scopes: |
             infra
             home
+            ui
             ci
             deps
             repo
@@ -304,7 +343,7 @@ jobs:
   # ran failed or was cancelled. Skipped jobs are fine. Add new jobs to needs.
   ci:
     name: ci
-    needs: [changes, title, nx-config, fmt, validate, tflint, trivy, html, links, plan, plan-comment]
+    needs: [changes, title, nx-config, fmt, validate, tflint, trivy, html, links, lint, typecheck, plan, plan-comment]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -316,4 +355,4 @@ jobs:
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: title, fmt, validate, tflint, trivy, html, links, plan, plan-comment
+          allowed-skips: title, fmt, validate, tflint, trivy, html, links, lint, typecheck, plan, plan-comment

@@ -17,19 +17,19 @@ These are not code libraries. They distribute config via Node module resolution 
 
 **Before doing any config merging, check whether the destination workspace uses shared root configuration.** This decides how to handle the config packages.
 
-- If the workspace has a root `tsconfig.base.json` and/or root `eslint.config.mjs` that projects extend, merge the config packages into these root configs (see steps below).
+- If the workspace has a root `tsconfig.common.json` and/or root `eslint.config.mjs` that projects extend, merge the config packages into these root configs (see steps below).
 - If the workspace does NOT have root config files — each project manages its own configuration independently (similar to Turborepo). In this case, **do not create root config files or merge into them**. Just remove turbo-specific parts (`turbo.json`, `eslint-plugin-turbo`) and leave the config packages in place, or ask the user how they want to handle them.
 
-If unclear, check for the presence of `tsconfig.base.json` at the root or ask the user.
+If unclear, check for the presence of `tsconfig.common.json` at the root or ask the user.
 
-## Merging TypeScript Config (Only When Root tsconfig.base.json Exists)
+## Merging TypeScript Config (Only When Root tsconfig.common.json Exists)
 
 The config package contains a hierarchy of tsconfig files. Each project extends one via package name.
 
 1. **Read the config package** — trace the full inheritance chain (e.g., `nextjs.json` extends `base.json`).
-2. **Update root `tsconfig.base.json`** — absorb `compilerOptions` from the base config. Add Nx `paths` for cross-project imports (Turborepo doesn't use path aliases, Nx relies on them).
+2. **Update root `tsconfig.common.json`** — absorb `compilerOptions` from the base config. Add Nx `paths` for cross-project imports (Turborepo doesn't use path aliases, Nx relies on them).
 3. **Update each project's `tsconfig.json`**:
-   - Change `"extends"` from `"@repo/typescript-config/<variant>.json"` to the relative path to root `tsconfig.base.json`.
+   - Change `"extends"` from `"@repo/typescript-config/<variant>.json"` to the relative path to root `tsconfig.common.json`.
    - Inline variant-specific overrides from the intermediate config (e.g., Next.js: `"module": "ESNext"`, `"moduleResolution": "Bundler"`, `"jsx": "preserve"`, `"noEmit": true`; React library: `"jsx": "react-jsx"`).
    - Preserve project-specific settings (`outDir`, `include`, `exclude`, etc.).
 4. **Delete the config package** and remove it from all `devDependencies`.
@@ -54,7 +54,7 @@ The config package centralizes ESLint plugin dependencies and exports composable
 ## Key Pitfalls
 
 - **Trace the full inheritance chain** before inlining — check what each variant inherits from the base.
-- **Module resolution changes** — from Node package resolution (`@repo/...`) to relative paths (`../../tsconfig.base.json`).
+- **Module resolution changes** — from Node package resolution (`@repo/...`) to relative paths (`../../tsconfig.common.json`).
 - **ESLint configs are JavaScript, not JSON** — handle JS imports, array spreading, and plugin objects when merging.
 
 Helpful docs:
