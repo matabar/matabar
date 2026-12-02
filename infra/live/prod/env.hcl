@@ -18,4 +18,10 @@ locals {
 
   github_owner = "matabar"
   domain       = "matabar.online"
+
+  # Service accounts of the home app, created by the bootstrap-tier github-wif
+  # unit. Units refer to them by these fixed addresses, never by its outputs
+  # (the unit has local state, so CI cannot read them).
+  home_runtime_service_account = "home-run@${local.project_id}.iam.gserviceaccount.com"
+  home_deploy_service_account  = "github-deploy-home@${local.project_id}.iam.gserviceaccount.com"
 }
