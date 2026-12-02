@@ -15,3 +15,18 @@ resource "google_project_service" "services" {
   service            = each.key
   disable_on_destroy = false
 }
+
+# Firebase on the project. Identity Platform's initializeAuth added it
+# (#67), and the Firebase Hosting default site serves the sign-in handler.
+# The unit adopts it with an import. The API cannot remove Firebase from a
+# project, so it must never be destroyed.
+resource "google_firebase_project" "this" {
+  count    = var.firebase_enabled ? 1 : 0
+  provider = google-beta
+
+  project = google_project.project.project_id
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}

@@ -17,7 +17,7 @@ former repositories, including the private archive, have been deleted.
 
 - `infra/root.hcl`: Root configuration. Generates the remote state backend (GCS).
 - `infra/modules/`: Reusable OpenTofu modules, organized by cloud provider.
-  - `infra/modules/gcp/project`: GCP project and API enablement
+  - `infra/modules/gcp/project`: GCP project, API enablement, and Firebase on the project
   - `infra/modules/gcp/storage-bucket`: Versioned GCS bucket (used for Terraform state)
   - `infra/modules/gcp/dns-zone`: Public Cloud DNS zone, DNSSEC, and record sets
   - `infra/modules/gcp/github-wif`: Workload Identity Federation for GitHub Actions
@@ -69,6 +69,23 @@ taken, change `project_id` in `env.hcl` and apply again. `org_id` and
 `folder_id` stay null so the project is created with no organization parent.
 Set exactly one of them when the Google account belongs to Cloud Identity or
 Workspace.
+
+The project unit lists every enabled API: its `enabled_services` plus the
+module's `bootstrap_services` equal the live set (23 APIs).
+`servicemanagement`, `storage-api` and `storage-component` were turned on by
+Google and Firebase as dependencies and are adopted with `import` blocks that
+the unit generates into `imports.tf`. `google_project_service` is not
+authoritative: an API enabled outside code does not show in a plan.
+
+Firebase is on the project: Identity Platform's `initializeAuth` added it
+([#67](https://github.com/matabar/matabar/issues/67)). The unit adopts it as
+`google_firebase_project` (only in the `google-beta` provider, pinned like
+`google`; `firebase_enabled = true`) with an `import` block and
+`prevent_destroy`, since the API cannot remove Firebase from a project. The
+apply identity has no `firebase.projects.update`, which is one reason this
+lives in the bootstrap tier. Expected owner plan for that change
+([#100](https://github.com/matabar/matabar/issues/100)): 4 to import, 0 to
+add, change or destroy.
 
 Linking billing requires `roles/billing.user` on billing account
 `01840C-61ACE5-5FE73D`. Creating the project with no organization uses the
