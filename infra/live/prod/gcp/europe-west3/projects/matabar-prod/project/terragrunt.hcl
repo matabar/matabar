@@ -52,5 +52,18 @@ inputs = {
     "identitytoolkit.googleapis.com",
     "secretmanager.googleapis.com",
     "apikeys.googleapis.com",
+    # Platform APIs that were turned on outside this unit (#95). Listing them
+    # keeps a cleanup from disabling them. Cloud Run needs logging and
+    # telemetry; monitoring holds its metrics.
+    "logging.googleapis.com",
+    "monitoring.googleapis.com",
+    "telemetry.googleapis.com",
+    # Sign-in: token refresh, Firebase on the project, and the Firebase
+    # Hosting site that serves /__/auth/* (apps/home proxies it).
+    "securetoken.googleapis.com",
+    "firebase.googleapis.com",
+    "firebasehosting.googleapis.com",
+    # Domain verification for the Cloud Run domain mappings.
+    "siteverification.googleapis.com",
   ]
 }
