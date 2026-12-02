@@ -3,7 +3,7 @@
   "name": "home",
   "projectType": "application",
   "tags": ["type:app", "scope:home"],
-  "implicitDependencies": ["ui"],
+  "implicitDependencies": ["ui", "auth"],
   "targets": {
     "lint": {
       "executor": "nx:run-commands",

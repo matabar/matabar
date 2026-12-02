@@ -1,0 +1,251 @@
+import { beforeAll, describe, expect, test } from "bun:test"
+import { createAuth, SESSION_COOKIE_NAME, type KeyResolver } from "@workspace/auth"
+import { generateKeyPair, SignJWT, type CryptoKey } from "jose"
+
+import { devUser } from "../lib/server"
+import { identityToolkit, IdentityToolkitError, type IdentityToolkit } from "../lib/identity-toolkit"
+import { createSession, logout, me, SIGN_IN_MAX_AGE_SECONDS, type SessionDeps } from "../lib/session"
+
+const projectId = "matabar-online-prod"
+const domain = "matabar.online"
+const origin = "https://matabar.online"
+const NOW = new Date("2026-12-03T12:00:00Z")
+const nowSeconds = Math.floor(NOW.getTime() / 1000)
+
+let privateKey: CryptoKey
+let keys: KeyResolver
+
+beforeAll(async () => {
+  const pair = await generateKeyPair("RS256")
+  privateKey = pair.privateKey
+  keys = async ({ kid }) => (kid === "k" ? pair.publicKey : undefined)
+})
+
+/** A session cookie as Identity Platform would issue it, signed with the test key. */
+function sessionCookieFor(authTime: number, uid = "uid-1") {
+  return new SignJWT({ auth_time: authTime, name: "Test Person", email: "person@example.com" })
+    .setProtectedHeader({ alg: "RS256", kid: "k" })
+    .setIssuer(`https://session.firebase.google.com/${projectId}`)
+    .setAudience(projectId)
+    .setSubject(uid)
+    .setIssuedAt(nowSeconds)
+    .setExpirationTime(nowSeconds + 14 * 24 * 3600)
+    .sign(privateKey)
+}
+
+interface FakeToolkit extends IdentityToolkit {
+  created: string[]
+  revoked: string[]
+}
+
+function fakeToolkit(issue: () => Promise<string>): FakeToolkit {
+  const toolkit: FakeToolkit = {
+    created: [],
+    revoked: [],
+    async createSessionCookie(idToken) {
+      toolkit.created.push(idToken)
+      return issue()
+    },
+    async revokeSessions(uid) {
+      toolkit.revoked.push(uid)
+    },
+  }
+  return toolkit
+}
+
+function deps(toolkit: IdentityToolkit, logs: string[] = []): SessionDeps {
+  return {
+    origin,
+    domain,
+    projectId,
+    keys,
+    auth: createAuth({ keys, currentDate: () => NOW }),
+    toolkit,
+    now: () => NOW,
+    log: (message) => logs.push(message),
+  }
+}
+
+const post = (body: unknown, headers: Record<string, string> = {}) =>
+  new Request(`${origin}/api/session`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json", ...headers },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  })
+
+describe("POST /api/session", () => {
+  test("sets the 14-day domain cookie from a recent sign-in", async () => {
+    const cookie = await sessionCookieFor(nowSeconds - 10)
+    const toolkit = fakeToolkit(async () => cookie)
+    const response = await createSession(post({ idToken: "id-token" }), deps(toolkit))
+
+    expect(response.status).toBe(204)
+    expect(toolkit.created).toEqual(["id-token"])
+    const setCookie = response.headers.get("set-cookie") ?? ""
+    expect(setCookie).toStartWith(`${SESSION_COOKIE_NAME}=`)
+    for (const part of ["Domain=matabar.online", "Path=/", "Max-Age=1209600", "HttpOnly", "Secure", "SameSite=Lax"]) {
+      expect(setCookie).toContain(part)
+    }
+    expect(response.headers.get("cache-control")).toBe("no-store")
+  })
+
+  test("rejects a cross-site or origin-less request before calling Google", async () => {
+    const toolkit = fakeToolkit(async () => "unused")
+    for (const headers of [{ origin: "https://evil.example" }, { origin: "https://app.matabar.online" }, { origin: "" }]) {
+      const response = await createSession(post({ idToken: "t" }, headers), deps(toolkit))
+      expect(response.status).toBe(403)
+    }
+    const noOrigin = new Request(`${origin}/api/session`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ idToken: "t" }),
+    })
+    expect((await createSession(noOrigin, deps(toolkit))).status).toBe(403)
+    expect(toolkit.created).toEqual([])
+  })
+
+  test("rejects a body that is not JSON with an ID token", async () => {
+    const toolkit = fakeToolkit(async () => "unused")
+    expect((await createSession(post("idToken=t", { "content-type": "application/x-www-form-urlencoded" }), deps(toolkit))).status).toBe(415)
+    expect((await createSession(post("{not json"), deps(toolkit))).status).toBe(400)
+    expect((await createSession(post({}), deps(toolkit))).status).toBe(400)
+    expect((await createSession(post({ idToken: "x".repeat(10_000) }), deps(toolkit))).status).toBe(400)
+    expect(toolkit.created).toEqual([])
+  })
+
+  test("refuses a session from an old sign-in", async () => {
+    const cookie = await sessionCookieFor(nowSeconds - SIGN_IN_MAX_AGE_SECONDS - 1)
+    const response = await createSession(post({ idToken: "t" }), deps(fakeToolkit(async () => cookie)))
+    expect(response.status).toBe(401)
+    expect(response.headers.get("set-cookie")).toBeNull()
+  })
+
+  test("maps an ID token Google refuses to 401, and other failures to 502, without logging the token", async () => {
+    const logs: string[] = []
+    const refused = fakeToolkit(async () => {
+      throw new IdentityToolkitError("createSessionCookie", 400)
+    })
+    expect((await createSession(post({ idToken: "secret-id-token" }), deps(refused, logs))).status).toBe(401)
+
+    const down = fakeToolkit(async () => {
+      throw new IdentityToolkitError("createSessionCookie", 503)
+    })
+    expect((await createSession(post({ idToken: "secret-id-token" }), deps(down, logs))).status).toBe(502)
+
+    const forged = fakeToolkit(async () => "not-a-session-cookie")
+    expect((await createSession(post({ idToken: "secret-id-token" }), deps(forged, logs))).status).toBe(502)
+
+    expect(logs.length).toBe(3)
+    expect(logs.join("\n")).not.toContain("secret-id-token")
+  })
+})
+
+const logoutRequest = (fields: Record<string, string>, headers: Record<string, string> = {}) =>
+  new Request(`${origin}/api/logout`, {
+    method: "POST",
+    headers: { origin, ...headers },
+    body: new URLSearchParams(fields),
+  })
+
+describe("POST /api/logout", () => {
+  test("revokes the user's sessions, clears the cookie and returns to a checked address", async () => {
+    const cookie = await sessionCookieFor(nowSeconds - 60, "uid-9")
+    const toolkit = fakeToolkit(async () => "unused")
+    const response = await logout(
+      logoutRequest({ return: "https://app.matabar.online/x" }, { cookie: `${SESSION_COOKIE_NAME}=${cookie}` }),
+      deps(toolkit)
+    )
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe("https://app.matabar.online/x")
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=0")
+    expect(response.headers.get("set-cookie")).toContain("Domain=matabar.online")
+    expect(toolkit.revoked).toEqual(["uid-9"])
+  })
+
+  test("never redirects to another domain", async () => {
+    for (const target of ["https://evil.example/", "//evil.example", "https://matabar.online.evil.example/"]) {
+      const response = await logout(logoutRequest({ return: target }), deps(fakeToolkit(async () => "unused")))
+      expect(response.headers.get("location")).toBe("https://matabar.online/")
+    }
+  })
+
+  test("rejects a cross-site request and keeps the session", async () => {
+    const toolkit = fakeToolkit(async () => "unused")
+    const response = await logout(logoutRequest({}, { origin: "https://evil.example" }), deps(toolkit))
+    expect(response.status).toBe(403)
+    expect(response.headers.get("set-cookie")).toBeNull()
+    expect(toolkit.revoked).toEqual([])
+  })
+
+  test("still clears the cookie when revocation fails", async () => {
+    const cookie = await sessionCookieFor(nowSeconds - 60)
+    const toolkit = fakeToolkit(async () => "unused")
+    toolkit.revokeSessions = async () => {
+      throw new IdentityToolkitError("revokeSessions", 503)
+    }
+    const response = await logout(logoutRequest({}, { cookie: `${SESSION_COOKIE_NAME}=${cookie}` }), deps(toolkit, []))
+    expect(response.status).toBe(303)
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=0")
+  })
+})
+
+describe("GET /api/me", () => {
+  test("returns the public profile for a valid cookie, and null otherwise", async () => {
+    const cookie = await sessionCookieFor(nowSeconds - 60)
+    const d = deps(fakeToolkit(async () => "unused"))
+    const signedIn = await me(new Request(`${origin}/api/me`, { headers: { cookie: `${SESSION_COOKIE_NAME}=${cookie}` } }), d)
+    expect(await signedIn.json()).toEqual({
+      user: { uid: "uid-1", name: "Test Person", email: "person@example.com" },
+    })
+    expect(signedIn.headers.get("cache-control")).toBe("no-store")
+    expect(signedIn.headers.get("vary")).toBe("Cookie")
+
+    const anonymous = await me(new Request(`${origin}/api/me`), d)
+    expect(await anonymous.json()).toEqual({ user: null })
+  })
+})
+
+describe("identity toolkit client", () => {
+  test("uses a metadata-server token and the documented admin endpoints", async () => {
+    const calls: { url: string; init?: RequestInit }[] = []
+    const fetcher = async (url: string, init?: RequestInit) => {
+      calls.push({ url, init })
+      if (url.includes("metadata.google.internal")) return Response.json({ access_token: "at", expires_in: 3600 })
+      if (url.endsWith(":createSessionCookie")) return Response.json({ sessionCookie: "cookie" })
+      return Response.json({})
+    }
+    const toolkit = identityToolkit({ projectId, fetch: fetcher, now: () => NOW.getTime() })
+
+    expect(await toolkit.createSessionCookie("id", 1209600)).toBe("cookie")
+    await toolkit.revokeSessions("uid-1")
+
+    const [token, create, revoke] = calls
+    expect(token?.init?.headers).toEqual({ "Metadata-Flavor": "Google" })
+    expect(create?.url).toBe(`https://identitytoolkit.googleapis.com/v1/projects/${projectId}:createSessionCookie`)
+    expect(JSON.parse(String(create?.init?.body))).toEqual({ idToken: "id", validDuration: "1209600" })
+    expect(revoke?.url).toBe(`https://identitytoolkit.googleapis.com/v1/projects/${projectId}/accounts:update`)
+    expect(JSON.parse(String(revoke?.init?.body))).toEqual({ localId: "uid-1", validSince: String(nowSeconds) })
+    expect(calls.length).toBe(3) // the token is cached
+  })
+
+  test("reports only the status of a failed call", async () => {
+    const toolkit = identityToolkit({
+      projectId,
+      fetch: async (url) =>
+        url.includes("metadata") ? Response.json({ access_token: "at", expires_in: 3600 }) : new Response("echo id-token", { status: 400 }),
+    })
+    const error = await toolkit.createSessionCookie("id-token", 60).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(IdentityToolkitError)
+    expect((error as IdentityToolkitError).status).toBe(400)
+    expect((error as Error).message).not.toContain("id-token")
+  })
+})
+
+describe("development user", () => {
+  test("applies only under next dev with HOME_DEV_USER set", () => {
+    expect(devUser({ NODE_ENV: "development", HOME_DEV_USER: "Ada" })?.name).toBe("Ada")
+    expect(devUser({ NODE_ENV: "production", HOME_DEV_USER: "Ada" })).toBeNull()
+    expect(devUser({ NODE_ENV: "test", HOME_DEV_USER: "Ada" })).toBeNull()
+    expect(devUser({ NODE_ENV: "development" })).toBeNull()
+  })
+})

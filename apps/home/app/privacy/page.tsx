@@ -53,7 +53,7 @@ export default function Privacy() {
         Signing in sets one cookie, <code>__Secure-matabar-session</code>, for matabar.online and its subdomains. It is a
         signed token that contains your account id, email address, name and picture address; scripts on the pages cannot
         read it. It lasts 14 days, is removed when you log out, and is needed for sign-in to work. While you sign in,
-        Google&apos;s sign-in window may keep temporary state in your browser. There are no other cookies and no
+        the sign-in window may keep temporary state in this site&apos;s browser storage. There are no other cookies and no
         tracking.
       </p>
 

@@ -29,11 +29,11 @@ export async function privatePage(request: Request): Promise<Response> {
 }
 ```
 
-A `User` has `uid`, `email`, `emailVerified`, `name`, `picture`, `authTime`, `issuedAt` and `expiresAt`. Missing, malformed, expired, tampered or foreign cookies all give `null`. To sign out, send the visitor to `https://matabar.online/logout`.
+A `User` has `uid`, `email`, `emailVerified`, `name`, `picture`, `authTime`, `issuedAt` and `expiresAt`. Missing, malformed, expired, tampered or foreign cookies all give `null`. To sign out, send the visitor to `https://matabar.online/logout?return=<url>` (a confirmation page; logging out is a form POST checked for its origin). `GET https://matabar.online/api/me` returns the same profile as JSON for pages on `matabar.online` itself.
 
 ## What it does not do
 
-- **Revocation.** Local verification cannot see that a session was revoked (by logging out elsewhere or by deleting the account) until the cookie expires. Before a sensitive action, check revocation server-side with the Admin SDK (`verifySessionCookie(cookie, true)`). `apps/home` is planned to do this before deleting an account ([#67](https://github.com/matabar/matabar/issues/67)), with an IAM grant on its runtime account that comes with the infrastructure part of #67.
+- **Revocation.** Local verification cannot see that a session was revoked (by logging out elsewhere or by deleting the account) until the cookie expires. Logging out revokes all of the user's sessions (`validSince`), but other apps keep accepting their cookies until they expire. Before a sensitive action, check revocation server-side: look the user up (Identity Platform `accounts:lookup`, or the Admin SDK's `verifySessionCookie(cookie, true)`) and reject a cookie whose `auth_time` is before the user's `validSince`. `apps/home` will do this before deleting an account (the account page of [#67](https://github.com/matabar/matabar/issues/67)); its runtime account has the custom role `homeAuthUsers` for it.
 - **Cookie tossing.** Any host under `matabar.online` can set a cookie with the same name for the whole domain. Browsers send the more specific one first, and this package reads the first. Only run trusted apps on subdomains; a subdomain served by someone else could plant a session it controls.
 - **Creating cookies.** Only `apps/home` creates and clears them. The `sessionCookie` and `clearedSessionCookie` helpers here produce the `Set-Cookie` values, so the attributes are defined once.
 
