@@ -24,6 +24,7 @@ former repositories, including the private archive, have been deleted.
   - `infra/modules/gcp/artifact-registry`: Docker repository with cleanup policies and writer members
   - `infra/modules/gcp/cloud-run-service`: Cloud Run v2 service that scales to zero, optionally public
   - `infra/modules/gcp/cloud-run-domain-mapping`: Cloud Run domain mapping (preview feature)
+  - `infra/modules/gcp/project-checks`: read-only `check` blocks for project settings no CI unit manages (today the enabled API set)
   - `infra/modules/gcp/identity-platform`: Identity Platform (Google sign-in only), the OAuth client secret container, and the browser API key
   - `infra/modules/github/repos`: This repository: vulnerability alerts, branch rules, and the production environment
 - `.github/workflows/`: `pr-checks` (Nx-driven fmt, validate, tflint, trivy, plus plan), `deploy` (plan and gated apply on `main`), `drift` (daily plan), and `terragrunt-run` (shared plan/apply).
@@ -35,6 +36,7 @@ former repositories, including the private archive, have been deleted.
   - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/project/`: GCP project (local backend, bootstrap tier)
   - `infra/live/prod/gcp/europe-west3/bootstrap/github-wif/`: GitHub Actions identities (plan, apply, app deploy; local backend)
   - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online/`: `matabar.online` zone
+  - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/project-checks/`: drift check of the enabled APIs (no resources)
   - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/identity-platform/`: sign-in for `matabar.online` (Identity Platform is global; the unit sits with the other project-wide units)
   - `infra/live/prod/gcp/europe-west4/region.hcl`: region of the Cloud Run units (Cloud Run domain mappings are not offered in `europe-west3`)
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/artifact-registry/`: Docker repository `home`
@@ -70,12 +72,15 @@ taken, change `project_id` in `env.hcl` and apply again. `org_id` and
 Set exactly one of them when the Google account belongs to Cloud Identity or
 Workspace.
 
-The project unit lists every enabled API: its `enabled_services` plus the
-module's `bootstrap_services` equal the live set (23 APIs).
+The project unit enables every API in `project_bootstrap_services` and
+`project_services` in `infra/live/prod/env.hcl`; together they equal the live
+set (23 APIs). Add or remove an API there only.
 `servicemanagement`, `storage-api` and `storage-component` were turned on by
 Google and Firebase as dependencies and are adopted with `import` blocks that
 the unit generates into `imports.tf`. `google_project_service` is not
-authoritative: an API enabled outside code does not show in a plan.
+authoritative: an API enabled outside code does not show in a plan, and CI
+never plans this bootstrap unit. The CI unit `project-checks` covers that (see
+"Plan, deploy and drift").
 
 Firebase is on the project: Identity Platform's `initializeAuth` added it
 ([#67](https://github.com/matabar/matabar/issues/67)). The unit adopts it as
@@ -580,6 +585,29 @@ skips the apply. A manual run from the Actions tab (`workflow_dispatch`) has no
 base revision and plans every unit. The concurrency group
 `production-apply` does not cancel an
 apply that is already running.
+
+**Project checks.** The CI unit `europe-west3/projects/matabar-prod/project-checks`
+has no resources, only a `check` block: it lists the project's enabled APIs
+through the Service Usage API (`data "http"` with the plan identity's token,
+which is sensitive and redacted in plan output; `serviceusage.services.list`
+comes from `planRunReader`) and compares them with `project_bootstrap_services`
+plus `project_services` in `env.hcl`. A difference, in either direction, is a
+`Check block assertion failed` warning that names the extra and the missing
+APIs (an HTTP error status, such as a 403, fails it too; a network error
+fails the plan). `terragrunt-ci.sh` counts a failed check as a change, so the daily drift plan opens the
+drift issue and a Deploy plan asks for the `production` approval. **The unit
+is never applied** (an `exclude` on `apply`): an apply would store the data
+sources, including the applying identity's access token, in remote state,
+which the plan identity can read. Never apply it by hand either, not even
+with `infra:tg` (a single-unit apply ignores the `exclude`): that would store
+the owner's token there. A failing check names the differing APIs in the
+plan, which lands in public pull-request comments and the drift issue; that
+is not secret. Fix the project or the list,
+never the check. The unit lists `project` and `github-wif` in `dependencies`
+for ordering only. Like every new CI unit, its remote state is seeded once
+with `bun --bun nx run infra:tg -- --working-dir
+live/prod/gcp/europe-west3/projects/matabar-prod/project-checks init` (see
+"Owner step, once per new unit").
 
 A daily plan, also available from the Actions tab, plans every CI-managed
 unit. Drift opens or updates an issue titled `Drift detected in matabar`

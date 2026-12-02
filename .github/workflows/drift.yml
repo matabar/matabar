@@ -60,7 +60,7 @@ jobs:
 
       # plan.md is rendered by terragrunt-ci.sh: the plan log in a code block,
       # cut at the size limit. `changes` is true when the plan adds, changes,
-      # destroys or imports anything.
+      # destroys or imports anything, or a check block fails.
       - name: Open or update the drift issue
         if: needs.plan.outputs.changes == 'true'
         uses: peter-evans/create-issue-from-file@fca9117c27cdc29c6c4db3b86c48e4115a786710 # v6.0.0

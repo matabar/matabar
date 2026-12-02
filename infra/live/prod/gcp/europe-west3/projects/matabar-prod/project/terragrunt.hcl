@@ -50,39 +50,11 @@ inputs = {
   billing_account = local.env.billing_account
   org_id          = local.env.org_id
   folder_id       = local.env.folder_id
-  enabled_services = [
-    "storage.googleapis.com",
-    "iam.googleapis.com",
-    "iamcredentials.googleapis.com",
-    "sts.googleapis.com",
-    "dns.googleapis.com",
-    "run.googleapis.com",
-    "artifactregistry.googleapis.com",
-    # Sign-in (#67): Identity Platform, the OAuth client secret, and the
-    # browser API key the sign-in page uses.
-    "identitytoolkit.googleapis.com",
-    "secretmanager.googleapis.com",
-    "apikeys.googleapis.com",
-    # Platform APIs that were turned on outside this unit (#95). Listing them
-    # keeps a cleanup from disabling them. Cloud Run needs logging and
-    # telemetry; monitoring holds its metrics.
-    "logging.googleapis.com",
-    "monitoring.googleapis.com",
-    "telemetry.googleapis.com",
-    # Sign-in: token refresh, Firebase on the project, and the Firebase
-    # Hosting site that serves /__/auth/* (apps/home proxies it).
-    "securetoken.googleapis.com",
-    "firebase.googleapis.com",
-    "firebasehosting.googleapis.com",
-    # Domain verification for the Cloud Run domain mappings.
-    "siteverification.googleapis.com",
-    # Turned on by Google and Firebase as dependencies of the APIs above
-    # (#95 says to leave them on). Adopted by the imports below (#100), so
-    # code equals the live set.
-    "servicemanagement.googleapis.com",
-    "storage-api.googleapis.com",
-    "storage-component.googleapis.com",
-  ]
+  # Every enabled API is listed in env.hcl, shared with the drift check in
+  # project-checks (#100). The module's own default bootstrap list is the same
+  # three APIs as project_bootstrap_services.
+  bootstrap_services = local.env.project_bootstrap_services
+  enabled_services   = local.env.project_services
 
   # Firebase was added to the project by initializeAuth (#67); adopted below.
   firebase_enabled = true
