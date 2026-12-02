@@ -56,3 +56,9 @@ variable "api_key_services" {
     "securetoken.googleapis.com",
   ]
 }
+
+variable "hosting_site_id" {
+  type        = string
+  description = "Firebase Hosting default site to adopt (its id equals the project id). It serves the sign-in handler (/__/auth/*) that apps/home proxies. Null before adoption leaves it unmanaged; once it is in state, stop managing it with a removed block (null would plan a destroy, which prevent_destroy rejects)."
+  default     = null
+}
