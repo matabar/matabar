@@ -64,7 +64,7 @@ mise resolves tools from the directory a command runs in, so the `mise run` task
 3. If it adds a task that touches the repo's files (build, deploy, format), make it a target too. If it adds a check target that no job runs, add a job to `pr-checks.yml` that runs `nx affected -t <target>`, and list it in `ci`'s `needs` and `allowed-skips`. Targets that already have a job (for example `fmt`) run for the new project with no workflow change.
 4. `nx show projects` should list it; `nx graph` should show it.
 
-Boundary rules: tags are in place, but enforcement is deferred. Nx enforces tag constraints with the `@nx/enforce-module-boundaries` ESLint rule (JavaScript and TypeScript imports only) or the Conformance plugin (needs an Nx Enterprise licence). Neither fits a repo with no JavaScript projects. The intended rule: `type:app` may depend on `type:package`; `type:package` only on `type:package`; `type:infra` on none. Wire it when the first `packages/` project exists.
+Boundary rules: the `@nx/enforce-module-boundaries` ESLint rule in the root `eslint.config.mjs` enforces the tags through each project's `lint` target (and so the `lint` job of `ci`): `type:app` may depend on `type:package`; `type:package` only on `type:package`; `type:infra` on none. A new JavaScript project needs no extra setup beyond its tags and a `lint` target that uses the shared config; a new tag combination is added to `depConstraints` there. The rule checks JavaScript and TypeScript imports only. A project must import its own files relatively (`../lib/utils`), not through its package name, or the rule fails.
 
 ## Git hook
 
