@@ -1,0 +1,27 @@
+import { expect, test } from "bun:test"
+import { existsSync } from "node:fs"
+import { join } from "node:path"
+import { renderToStaticMarkup } from "react-dom/server"
+
+import Privacy from "../app/privacy/page"
+import Terms from "../app/terms/page"
+
+const pages = { "/privacy": renderToStaticMarkup(<Privacy />), "/terms": renderToStaticMarkup(<Terms />) }
+
+test("the privacy page says what is stored and how to delete it, with no contact address", () => {
+  const html = pages["/privacy"]
+  for (const text of ["email address", "name and profile picture", "Delete account", "14 days"]) {
+    expect(html).toContain(text)
+  }
+  expect(html).not.toMatch(/mailto:|@[a-z0-9-]+\.[a-z]/i)
+})
+
+test("every internal link on the text pages points to an existing route", () => {
+  for (const html of Object.values(pages)) {
+    const hrefs = [...html.matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1] ?? "/")
+    for (const href of hrefs) {
+      const dir = join(import.meta.dir, "../app", href)
+      expect(existsSync(join(dir, "page.tsx"))).toBe(true)
+    }
+  }
+})

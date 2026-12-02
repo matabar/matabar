@@ -10,9 +10,14 @@ test("the landing page shows the domain as its heading", () => {
   expect(html).toContain("matabar.online")
 })
 
-// The page has no links yet. When it gets some, every internal one must point
-// to a route that exists, so this list and the app directory must agree.
-const routes = new Set(["/"])
+// Every internal link must point to a route that exists, so this list and the
+// app directory must agree.
+const routes = new Set(["/", "/privacy", "/terms"])
+
+test("the landing page links to the privacy and terms pages", () => {
+  expect(html).toContain('href="/privacy"')
+  expect(html).toContain('href="/terms"')
+})
 
 test("every internal link points to an existing route", () => {
   const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1] ?? "")
