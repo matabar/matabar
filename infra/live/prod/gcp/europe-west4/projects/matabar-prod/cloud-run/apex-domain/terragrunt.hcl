@@ -15,12 +15,11 @@ locals {
   region = read_terragrunt_config(find_in_parent_folders("region.hcl")).locals.region
 }
 
-# Ordering only: the service must exist, and the DNS record is published by the
-# zone unit. Phase 2 of #64 removes this unit and the preview address.
+# Ordering only: the service must exist. The mapping answers nothing useful
+# until the DNS unit points the name at Google (phase 2 of #64, cutover PR).
 dependencies {
   paths = [
     "../home",
-    "../../../../../europe-west3/projects/matabar-prod/dns/matabar-online",
   ]
 }
 
@@ -28,6 +27,6 @@ inputs = {
   gcp_region   = local.region
   project_id   = local.env.project_id
   location     = local.region
-  domain       = "home.${local.env.domain}"
+  domain       = "${local.env.domain}"
   service_name = "home"
 }

@@ -14,16 +14,17 @@ The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `CODE
 | --- | --- | --- |
 | `infra/` | GCP project, state bucket, DNS, GitHub settings (OpenTofu + Terragrunt) | [infra/README.md](infra/README.md) |
 | `packages/ui/` | shadcn/ui components shared by the apps (`@workspace/ui`) | [packages/ui/README.md](packages/ui/README.md) |
-| `apps/home/` | The site (project `home`): a Next.js app on Bun, built as a container for Cloud Run; `matabar.online` is still served from GitHub Pages by its frozen `legacy/` page | [apps/home/README.md](apps/home/README.md) |
+| `packages/auth/` | Session cookie verification for apps on `matabar.online` (`@workspace/auth`) | [packages/auth/README.md](packages/auth/README.md) |
+| `apps/home/` | The site (project `home`): a Next.js app on Bun, built as a container for Cloud Run and serves `matabar.online` | [apps/home/README.md](apps/home/README.md) |
 
-CI lives in `.github/workflows/`: `pr-checks`, `deploy`, `drift` and `terragrunt-run` serve infra (see its README); `pages` publishes the legacy page and `deploy-home` deploys `apps/home` to Cloud Run (see its README).
+CI lives in `.github/workflows/`: `pr-checks`, `deploy`, `drift` and `terragrunt-run` serve infra (see its README); `deploy-home` deploys `apps/home` to Cloud Run (see its README).
 
 Future deployables go under `apps/<name>` and shared code under `packages/<name>`. A new project adds a directory; nothing existing moves (see [Adding a project](#adding-a-project)).
 
 ## Contributing
 
 - **Branches**: work on `feature/<name>`; never commit directly to `main`. One concern per pull request. Stack dependent work on the previous branch.
-- **Commits**: Conventional Commits. The scope is optional; if present it is one of `infra`, `home`, `ui`, `ci`, `deps`, `repo`, or a new `apps/<name>` or `packages/<name>` directory name. The full list is in [AGENTS.md](AGENTS.md) and is enforced on the pull request title by the `title` job of the PR checks workflow, which feeds `ci`. Pull requests are squash-merged only, so the title becomes the commit subject on `main`.
+- **Commits**: Conventional Commits. The scope is optional; if present it is one of `infra`, `home`, `ui`, `auth`, `ci`, `deps`, `repo`, or a new `apps/<name>` or `packages/<name>` directory name. The full list is in [AGENTS.md](AGENTS.md) and is enforced on the pull request title by the `title` job of the PR checks workflow, which feeds `ci`. Pull requests are squash-merged only, so the title becomes the commit subject on `main`.
 - **Documentation**: each project documents itself in its own README. Update the README of the project you change, and keep this file and `AGENTS.md` in sync.
 
 ## Nx and pull request checks
@@ -33,8 +34,9 @@ Future deployables go under `apps/<name>` and shared code under `packages/<name>
 | Project | Targets | Tags |
 | --- | --- | --- |
 | `infra` | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only) | `type:infra`, `scope:platform` |
-| `home` | `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network); `build-pages` (stages the legacy page for GitHub Pages) | `type:app`, `scope:home` |
+| `home` | `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network) | `type:app`, `scope:home` |
 | `ui` | `lint`, `typecheck` | `type:package`, `scope:ui` |
+| `auth` | `lint`, `typecheck`, `test` | `type:package`, `scope:auth` |
 
 **Affected detection.** A project is affected when a changed file is in its root, or is a shared input: the root `.tool-versions` (bun), `.github/workflows`, `.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and (for `home`) `package.json`. A change to `bun.lock` affects every project (Nx treats any lockfile change that way). JavaScript projects also take the root `tsconfig.common.json` and `eslint.config.mjs`. Other paths, such as the root docs, affect none. Each project pins its own tools inside its root (`infra/.tool-versions`, `apps/home/.tool-versions`), so bumping an infra tool affects only `infra`, a home tool only `home`, and bun (root pin) both.
 

@@ -44,5 +44,5 @@ export default tseslint.config(
       ],
     },
   },
-  { ignores: ["apps/home/legacy/**", "apps/home/next-env.d.ts"] }
+  { ignores: ["apps/home/next-env.d.ts"] }
 )

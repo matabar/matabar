@@ -4,7 +4,7 @@ OpenTofu and Terragrunt configuration for the `matabar.online` stack. Terragrunt
 
 This directory creates the GCP project, the remote state
 bucket, Cloud DNS for `matabar.online`, and the GitHub settings of this very
-repository (branch rules, the `production` environment, Pages). It does
+repository (branch rules, the `production` environment). It does
 not run a virtual machine. It replaces the former `matabar/personal-infra` and
 `matabar/matabar.online` repositories. The static site lives in
 [`apps/home`](../apps/home/README.md).
@@ -24,8 +24,8 @@ former repositories, including the private archive, have been deleted.
   - `infra/modules/gcp/artifact-registry`: Docker repository with cleanup policies and writer members
   - `infra/modules/gcp/cloud-run-service`: Cloud Run v2 service that scales to zero, optionally public
   - `infra/modules/gcp/cloud-run-domain-mapping`: Cloud Run domain mapping (preview feature)
-  - `infra/modules/github/repos`: This repository: Pages, vulnerability alerts, branch rules, and the production environment
-- `.github/workflows/`: `pr-checks` (Nx-driven fmt, validate, tflint, trivy, plus plan), `deploy` (plan and gated apply on `main`), `drift` (daily plan), and `terragrunt-run` (shared plan/apply). The `pages` workflow belongs to the site; see [`apps/home/README.md`](../apps/home/README.md).
+  - `infra/modules/github/repos`: This repository: vulnerability alerts, branch rules, and the production environment
+- `.github/workflows/`: `pr-checks` (Nx-driven fmt, validate, tflint, trivy, plus plan), `deploy` (plan and gated apply on `main`), `drift` (daily plan), and `terragrunt-run` (shared plan/apply).
 - `infra/live/`: Live infrastructure configurations.
   - `infra/live/terragrunt.hcl`: Global Terragrunt settings
   - `infra/live/prod/env.hcl`: Project id, billing account, and organization parent
@@ -38,8 +38,8 @@ former repositories, including the private archive, have been deleted.
   - `infra/live/prod/gcp/europe-west4/region.hcl`: region of the Cloud Run units (Cloud Run domain mappings are not offered in `europe-west3`)
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/artifact-registry/`: Docker repository `home`
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home/`: Cloud Run service `home`
-  - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home-domain/`: domain mapping for `home.matabar.online`
-  - `infra/live/prod/github/repos/`: this repository's settings, Pages, branch rules, production environment
+  - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/apex-domain/` and `www-domain/`: domain mappings for `matabar.online` and `www.matabar.online`
+  - `infra/live/prod/github/repos/`: this repository's settings, branch rules, production environment
 
 ## State Backend
 
@@ -157,10 +157,8 @@ The run workflow still accepts GitHub App secrets (`GH_APP_ID`,
 only works once `matabar.online` exists.
 
 The GitHub unit imports `matabar/matabar` and its vulnerability alerts, turns
-on Actions-based Pages for `matabar.online`, protects `main`, and creates the
+protects `main`, and creates the
 `production` environment with `matabar` as the required reviewer.
-`pages_https_enforced` was false on the first apply; it is `true` now that the
-certificate exists.
 
 Then publish the zone:
 
@@ -196,22 +194,6 @@ At Namecheap, add one DS record using the `sha256` digest: key tag, algorithm
 after the Google name servers answer. A DS published while Namecheap is still
 authoritative makes validating resolvers treat the domain as bogus.
 
-After the Pages custom domain exists, GitHub shows a TXT value for
-`_github-pages-challenge-matabar`. Set it as the `PAGES_CHALLENGE` repository
-variable (Actions variables cannot start with `GITHUB_`) so CI keeps the
-record, then apply the zone (or re-run Deploy):
-
-```bash
-gh variable set PAGES_CHALLENGE --repo matabar/matabar --body 'the-value-from-github'
-export PAGES_CHALLENGE='the-value-from-github'
-bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online apply
-```
-
-`pages_https_enforced` is `true` in `infra/live/prod/github/repos/terragrunt.hcl`. The
-first apply of a fresh setup cannot enforce HTTPS because GitHub rejects it
-until the certificate exists, so set it to `false` there, and switch it to
-`true` once GitHub reports the Pages certificate as issued.
-
 Check DNSSEC with `dig +dnssec SOA matabar.online @1.1.1.1` and
 [dnsviz.net](https://dnsviz.net). Re-run the failed Deploy workflow and approve
 its `apply` job in the `production` environment after reading the `plan` job.
@@ -224,9 +206,7 @@ its `apply` job in the `production` environment after reading the `plan` job.
 - Creating the fine-grained PAT and storing it as `GH_ADMIN_TOKEN`
 - The Namecheap nameserver change
 - The Namecheap DS record
-- The Pages verification string, until GitHub displays it
 - Approving the `production` deployment
-- The second apply that turns on HTTPS, after the certificate is issued
 - An ImprovMX account, if email forwarding is wanted
 - Deleting the old `matabar/personal-infra` and `matabar/matabar.online` repositories (done 2026-11-27)
 
@@ -248,21 +228,8 @@ the `GITHUB_TOKEN` environment variable. Use a fine-grained PAT owned by
 personal account, so it can manage `matabar.online` only after it exists. The
 token is not a Terraform variable and is not written to state.
 
-The unit imports `matabar/matabar` (public, so rulesets, environment
-reviewers and GitHub Pages work on GitHub Free). Pages uses the GitHub Actions build type and the custom domain
-`matabar.online`. `pages_https_enforced` is `true`. GitHub will not enforce
-HTTPS until the certificate is issued, which happens only after DNS delegates
-to GitHub, so a fresh setup starts with `false` and flips it to `true` once
-`dig matabar.online` answers from GitHub and the Pages certificate is issued.
-While it is `false`, the module passes `https_enforced` as null.
-
-Provider 6.13.0 drops the custom domain on Pages writes (it sends
-`"cname": null` when only another field changes, and ignores `cname` on
-create; see integrations/terraform-provider-github#3450), and GitHub discards
-the certificate with it. A `terraform_data` helper in the module restores the
-domain through the API after every Pages create or change and fails the apply
-if the API does not report it. It needs `curl` and the `GITHUB_TOKEN` already
-set for the unit. Drop it when a provider release always sends `cname`.
+The unit imports `matabar/matabar` (public, so rulesets and environment
+reviewers work on GitHub Free).
 
 Dependabot vulnerability alerts for `matabar` are a
 `github_repository_vulnerability_alerts` resource with `enabled = true`. An
@@ -278,29 +245,24 @@ environment requires the GitHub user `matabar` to approve a deployment.
 they started. Deployments are limited to the protected default branch.
 
 Migration from the two-repository layout: the former `personal-infra` and
-`matabar.online` resources (repositories, alerts, rulesets, environment, Pages)
+`matabar.online` resources (repositories, alerts, rulesets, environment)
 were forgotten from state with `removed` blocks (`destroy = false`), then the
 old repositories were deleted by hand (2026-11-27). The blocks are gone now.
 Do not recreate those repositories or reuse their resource addresses.
 
 Fine-grained PAT: resource owner `matabar`, **All repositories**, with
 repository permissions Administration (read and write), Environments (read and
-write), Pages (read and write), Contents (read and write, needed for
+write), Contents (read and write, needed for
 `auto_init`), and Metadata (read). Administration write on all repositories is
-what lets the token create `matabar.online` and turn on vulnerability alerts.
+what lets the token create `matabar.online` and turn on vulnerability alerts. An existing token may still carry the permission the retired static hosting needed; it can be dropped.
 
 ## DNS
 
 `dns/matabar-online` publishes a public zone for `matabar.online` with DNSSEC
-(ECDSA P-256, NSEC3). The record map points the apex at the four GitHub Pages
-A and AAAA addresses and points `www` at `matabar.github.io.`.
-
-The `_github-pages-challenge-matabar` TXT record is omitted until
-`PAGES_CHALLENGE` is set to the value GitHub shows after the custom
-domain is saved. Set the same value as a GitHub repository variable before CI
-applies the zone, or a later apply will not keep the record.
-
-The `home` CNAME is the Cloud Run preview address (see "Preview address" under "Cloud Run service"); phase 2 of #64 removes it.
+(ECDSA P-256, NSEC3). The record map points the apex at the four Cloud Run
+A and AAAA addresses (the `resource_records` of the `cloud-run/apex-domain` mapping)
+and `www` at `ghs.googlehosted.com.` (`cloud-run/www-domain`). Since the
+cutover of [#66](https://github.com/matabar/matabar/issues/66) both names are served by Cloud Run.
 
 `enable_email_forwarding` is `false`. Set it to `true` to publish ImprovMX MX
 records (`10 mx1.improvmx.com.`, `20 mx2.improvmx.com.`) and SPF
@@ -391,15 +353,27 @@ terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/
 terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home init
 ```
 
-The domain mapping unit needs the same step:
+The domain mapping units (`apex-domain`, `www-domain`) need the same step:
 
 ```bash
-terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home-domain init
+terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/apex-domain init
+terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/www-domain init
 ```
 
-### Preview address `home.matabar.online`
+### Production addresses `matabar.online` and `www.matabar.online`
 
-`cloud-run/home-domain` maps `home.matabar.online` to the service, and the DNS unit publishes `home` as a CNAME to `ghs.googlehosted.com.` (the address Cloud Run domain mappings answer on). This is the temporary preview address of phase 1 of [#64](https://github.com/matabar/matabar/issues/64); `matabar.online` itself stays on GitHub Pages. Phase 2 removes both. Creating the mapping needs the apply service account to be a verified owner of `matabar.online` in Search Console (owner steps under "Cloud Run foundation"); until then the apply of this unit fails with a domain-ownership error. Google issues the managed certificate once the record resolves, which can take minutes to an hour; `https://home.matabar.online` answers after that. Check the record Google expects with the unit's `resource_records` output: if it differs from the CNAME in the DNS unit, change the DNS unit. The units refer to the runtime and deploy service accounts by their fixed addresses in `infra/live/prod/env.hcl`, never by `github-wif` outputs (that unit has local state). They list the bootstrap units in `dependencies` for ordering only.
+Phase 2 of [#64](https://github.com/matabar/matabar/issues/64) ([#66](https://github.com/matabar/matabar/issues/66)). `cloud-run/apex-domain` and `cloud-run/www-domain` map the apex and `www` to the service `home`. They need the same owner steps as the preview mapping: the apply service account is already a verified owner of `matabar.online`, and each new unit needs a one-time `init` to seed its remote state:
+
+```bash
+terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/apex-domain init
+terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/www-domain init
+```
+
+The mappings were created before the cutover, while DNS still pointed at the old host. Their `resource_records` list the records the DNS unit publishes; the cutover copied them. Google issues each managed certificate only after DNS points at it, so HTTPS on the apex fails for roughly 15 to 40 minutes after the cutover apply (plus resolver caching of the old records, TTL 3600). `www` is served by the same app, which redirects it to the apex (see `apps/home/README.md`).
+
+### Retired: the static host and the preview address
+
+Phase 2 of [#64](https://github.com/matabar/matabar/issues/64) ([#66](https://github.com/matabar/matabar/issues/66)) retired the former static hosting of the site and the temporary preview address `home.matabar.online`. The DNS unit lost the `home` CNAME and the challenge TXT record, the GitHub unit lost its static-hosting resources and the `terraform_data` helper, and the `cloud-run/home-domain` unit was deleted. CI never destroys a removed unit, so the mapping was destroyed by hand with `terragrunt destroy` before the unit was deleted. The apply service account was already a verified owner of `matabar.online`, which is what the apex and `www` mappings need. The units refer to the runtime and deploy service accounts by their fixed addresses in `infra/live/prod/env.hcl`, never by `github-wif` outputs (that unit has local state), and list the bootstrap units in `dependencies` for ordering only.
 
 ## Plan, deploy and drift
 
