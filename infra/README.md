@@ -50,7 +50,8 @@ access, uses uniform bucket-level access, and keeps object versions. Two
 lifecycle rules prune them: a noncurrent version is deleted once 10 newer
 versions exist, and every noncurrent version is deleted 90 days after it
 became noncurrent (the only rule that removes the history of a deleted object,
-such as the state of a removed unit).
+such as the state of a removed unit). The bucket's 7-day soft delete still
+lets a version deleted by these rules be restored for a week.
 Two bootstrap-tier units keep their state **local** to avoid a chicken-and-egg
 dependency on the bucket:
 
