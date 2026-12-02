@@ -1,0 +1,44 @@
+include "root" {
+  path = find_in_parent_folders("root.hcl")
+}
+
+include "provider" {
+  path = "${get_repo_root()}/infra/live/prod/gcp/provider.hcl"
+}
+
+terraform {
+  source = "${get_repo_root()}/infra/modules/gcp/identity-platform"
+}
+
+locals {
+  env = read_terragrunt_config(find_in_parent_folders("env.hcl")).locals
+}
+
+# Ordering only: the project unit enables identitytoolkit, secretmanager and
+# apikeys, and github-wif grants the plan and apply roles. Both are
+# bootstrap-tier with local state; shared values come from env.hcl.
+dependencies {
+  paths = [
+    "../project",
+    "../../../bootstrap/github-wif",
+  ]
+}
+
+inputs = {
+  project_id = local.env.project_id
+  labels = {
+    environment = local.env.environment
+    managed_by  = "terragrunt"
+  }
+
+  # The sign-in page runs on the apex only.
+  authorized_domains = [local.env.domain]
+  api_key_referrers  = ["https://${local.env.domain}/*"]
+
+  # The plan identity reads the secret when the Google provider is on.
+  secret_accessor_members = ["serviceAccount:${local.env.ci_plan_service_account}"]
+
+  # Google OAuth web client (public). Null until the owner has created the
+  # client and added the secret value (infra/README.md, "Sign-in").
+  google_client_id = null
+}

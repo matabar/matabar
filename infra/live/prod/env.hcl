@@ -24,4 +24,7 @@ locals {
   # (the unit has local state, so CI cannot read them).
   home_runtime_service_account = "home-run@${local.project_id}.iam.gserviceaccount.com"
   home_deploy_service_account  = "github-deploy-home@${local.project_id}.iam.gserviceaccount.com"
+
+  # Plan identity of CI (github-wif), for grants made by CI-applied units.
+  ci_plan_service_account = "github-tf-plan@${local.project_id}.iam.gserviceaccount.com"
 }

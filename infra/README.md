@@ -24,6 +24,7 @@ former repositories, including the private archive, have been deleted.
   - `infra/modules/gcp/artifact-registry`: Docker repository with cleanup policies and writer members
   - `infra/modules/gcp/cloud-run-service`: Cloud Run v2 service that scales to zero, optionally public
   - `infra/modules/gcp/cloud-run-domain-mapping`: Cloud Run domain mapping (preview feature)
+  - `infra/modules/gcp/identity-platform`: Identity Platform (Google sign-in only), the OAuth client secret container, and the browser API key
   - `infra/modules/github/repos`: This repository: vulnerability alerts, branch rules, and the production environment
 - `.github/workflows/`: `pr-checks` (Nx-driven fmt, validate, tflint, trivy, plus plan), `deploy` (plan and gated apply on `main`), `drift` (daily plan), and `terragrunt-run` (shared plan/apply).
 - `infra/live/`: Live infrastructure configurations.
@@ -35,6 +36,7 @@ former repositories, including the private archive, have been deleted.
   - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/project/`: GCP project (local backend, bootstrap tier)
   - `infra/live/prod/gcp/europe-west3/bootstrap/github-wif/`: GitHub Actions identities (plan, apply, app deploy; local backend)
   - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online/`: `matabar.online` zone
+  - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/identity-platform/`: sign-in for `matabar.online` (Identity Platform is global; the unit sits with the other project-wide units)
   - `infra/live/prod/gcp/europe-west4/region.hcl`: region of the Cloud Run units (Cloud Run domain mappings are not offered in `europe-west3`)
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/artifact-registry/`: Docker repository `home`
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home/`: Cloud Run service `home`
@@ -403,6 +405,37 @@ The mappings were created before the cutover, while DNS still pointed at the old
 ### Retired: the static host and the preview address
 
 Phase 2 of [#64](https://github.com/matabar/matabar/issues/64) ([#66](https://github.com/matabar/matabar/issues/66)) retired the former static hosting of the site and the temporary preview address `home.matabar.online`. The DNS unit lost the `home` CNAME and the challenge TXT record, the GitHub unit lost its static-hosting resources and the `terraform_data` helper, and the `cloud-run/home-domain` unit was deleted. CI never destroys a removed unit, so the mapping was destroyed by hand with `terragrunt destroy` before the unit was deleted. The apply service account was already a verified owner of `matabar.online`, which is what the apex and `www` mappings need. The units refer to the runtime and deploy service accounts by their fixed addresses in `infra/live/prod/env.hcl`, never by `github-wif` outputs (that unit has local state), and list the bootstrap units in `dependencies` for ordering only.
+
+## Sign-in (`identity-platform`)
+
+Phase 3 of [#64](https://github.com/matabar/matabar/issues/64) ([#67](https://github.com/matabar/matabar/issues/67)). The CI-applied unit `europe-west3/projects/matabar-prod/identity-platform` manages:
+
+- **Identity Platform** (`google_identity_platform_config`). Creating it initializes Identity Platform for the project through `initializeAuth`, with no console step. If the apply ever reports that Identity Platform is not enabled, enable it once in the console (Identity Platform, Enable) and re-run the Deploy. The configuration can never be deleted. The only authorized domain is `matabar.online`. Email, phone and anonymous sign-in are off, so Google is the only method.
+- **The OAuth client secret's container**, Secret Manager secret `google-oauth-client-secret`, with automatic replication. OpenTofu never sets its value. The plan identity gets `roles/secretmanager.secretAccessor` on this secret only, because it reads the value while planning the Google provider. The apply identity reads it through the custom role `secretContainersAdmin`. The app never reads it. The plan identity can therefore read the secret (here and through `firebaseauth.configs.getSecret`), so any pull-request branch in this repository could print it through a modified plan. Fork pull requests get no credentials; this is accepted for this low-value secret.
+- **The Google provider** (`google.com`), configured with the public client ID (`google_client_id` in the unit) and the secret from Secret Manager. It stays off while `google_client_id` is null. **The secret is stored in state**: provider 8.12.0 has no write-only `client_secret` for this resource, and the ephemeral secret-version resource cannot feed a normal attribute. The state bucket is private and the owner accepted this. Plans show the value as sensitive.
+- **A browser API key** `home-web` for the client SDK on the sign-in page. It may call only `identitytoolkit` and `securetoken`, and only from `https://matabar.online/*`. It is public by design and is committed in `apps/home`. Read it with `gcloud services api-keys get-key-string "$(terragrunt output -raw api_key_name)"`.
+
+Prerequisites: the bootstrap change in "Sign-in foundation", applied by the owner.
+
+The authorized domains and the API key's referrers replace Identity Platform's defaults (`localhost`, `<project>.firebaseapp.com`, `<project>.web.app`). Sign-in against the real project therefore works only from `https://matabar.online`; local development of `apps/home` runs without real credentials.
+
+**After the first apply, check for a second API key.** Initializing Identity Platform may create a project key of its own (the configuration exposes `client.api_key`). Run `gcloud services api-keys list --project matabar-online-prod`. If there is a key besides `home-web`, restrict it to the same two APIs and referrer, or delete it if nothing uses it, and record the result here.
+
+Owner steps, in order (the unit stops at each one that needs the owner):
+
+1. **Seed the unit's state** once, on the pull request branch that adds it, so CI can plan it: `terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/identity-platform init`.
+2. **Google Auth Platform** (console, project `matabar-online-prod`):
+   - **Branding**: app name `matabar.online`; user support email (your Google account email or a Google Group you manage; it is shown to people signing in and is never committed); developer contact email; home page `https://matabar.online/`; privacy policy `https://matabar.online/privacy`; terms `https://matabar.online/terms`; authorized domain `matabar.online`.
+   - **Audience**: External.
+   - **Data access**: only `openid`, `email` and `profile`.
+   - **Clients**: create a Web application client with JavaScript origin `https://matabar.online` and redirect URI `https://matabar.online/__/auth/handler`. `apps/home` serves `/__/auth/*` by proxying it to `matabar-online-prod.firebaseapp.com`, so Google shows `matabar.online` and sign-in works in browsers that block third-party storage.
+   - The client ID is public: put it in the unit's `google_client_id` in a pull request.
+3. **Add the secret value** after the unit's first apply, without echoing it or leaving it in shell history:
+   ```bash
+   read -rs S && printf %s "$S" | gcloud secrets versions add google-oauth-client-secret --project matabar-online-prod --data-file=- ; unset S
+   ```
+   To rotate the secret, add a new version the same way, then re-run the Deploy; the data source reads the latest version.
+4. **Publish** the app (Google Auth Platform, Audience, Publish app) once the privacy and terms pages are live. With only basic scopes no review is required. Without brand verification Google shows the domain instead of the app name. Brand verification is optional and needs the owner's own Search Console ownership of `matabar.online`; the existing ownership belongs to the apply service account.
 
 ## Plan, deploy and drift
 
