@@ -56,7 +56,8 @@ dependencies {
 }
 
 # Adopt the Firebase Admin SDK service account (#100). After the first apply
-# this is a no-op.
+# this is a no-op. Remove it together with firebase_admin_sdk_service_account_id
+# if the account is ever deleted (an import needs its target in the config).
 generate "imports" {
   path      = "imports.tf"
   if_exists = "overwrite_terragrunt"
