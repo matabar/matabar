@@ -8,7 +8,7 @@ An app lists `"@workspace/ui": "workspace:*"` in its `package.json` and imports 
 
 ## Add a component
 
-Run the shadcn CLI from `packages/ui` through Bun (never Node): `bunx --bun shadcn@latest add <component>`. Commit the generated file under `src/components`. The lockfile pins the `shadcn` package (the theme imports `shadcn/tailwind.css`), but `bunx shadcn@latest` fetches the CLI itself fresh, so review what it generates.
+Run the shadcn CLI from `packages/ui` through Bun (never Node): `bunx --bun shadcn@latest add <component>`. Commit the generated file under `src/components`. The CLI writes imports such as `@workspace/ui/lib/utils`; change them to relative paths (`../lib/utils`), because the `@nx/enforce-module-boundaries` lint rule forbids a project importing itself by package name. The lockfile pins the `shadcn` package (the theme imports `shadcn/tailwind.css`), but `bunx shadcn@latest` fetches the CLI itself fresh, so review what it generates.
 
 ## Checks
 
