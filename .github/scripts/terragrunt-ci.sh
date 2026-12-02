@@ -38,12 +38,11 @@ echo "Terragrunt filter: ${TG_FILTER:-<all units>}" | tee -a "$log"
 terragrunt run --all -- "$mode" 2>&1 | tee -a "$log"
 
 # Not reached when terragrunt fails: pipefail and set -e exit with its code.
-# A failed `check` block (project-checks) is drift too: it is only a warning,
-# so the plan itself would report no changes. OpenTofu prints the second
-# pattern both for a failed assertion and for a failed scoped data source (for
-# example a network error), so a check that could not run is not "no drift".
+# A failed `check` assertion (project-checks) is drift too: it is only a
+# warning, so the plan itself would report no changes. (A check whose request
+# fails cannot pass silently: that data source is top-level, so the plan fails.)
 changes=false
-if [ "$mode" = plan ] && grep -Eq 'Plan: .*\b[1-9][0-9]* to (import|add|change|destroy)|Check block assertion failed|to verify a check block' "$log"; then
+if [ "$mode" = plan ] && grep -Eq 'Plan: .*\b[1-9][0-9]* to (import|add|change|destroy)|Check block assertion failed' "$log"; then
   changes=true
 fi
 echo "changes=${changes}" >> "${GITHUB_OUTPUT:-/dev/null}"

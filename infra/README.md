@@ -592,14 +592,16 @@ which is sensitive and redacted in plan output; `serviceusage.services.list`
 comes from `planRunReader`) and compares them with `project_bootstrap_services`
 plus `project_services` in `env.hcl`. A difference, in either direction, is a
 `Check block assertion failed` warning that names the extra and the missing
-APIs (an HTTP error, such as a 403, fails it too). `terragrunt-ci.sh` counts
-a failed or unrunnable check as a change, so the daily drift plan opens the
+APIs (an HTTP error status, such as a 403, fails it too; a network error
+fails the plan). `terragrunt-ci.sh` counts a failed check as a change, so the daily drift plan opens the
 drift issue and a Deploy plan asks for the `production` approval. **The unit
 is never applied** (an `exclude` on `apply`): an apply would store the data
 sources, including the applying identity's access token, in remote state,
-which the plan identity can read. A failing check prints the API list and the
-project number in the plan, which lands in public pull-request comments and
-the drift issue; neither is secret. Fix the project or the list,
+which the plan identity can read. Never apply it by hand either, not even
+with `infra:tg` (a single-unit apply ignores the `exclude`): that would store
+the owner's token there. A failing check names the differing APIs in the
+plan, which lands in public pull-request comments and the drift issue; that
+is not secret. Fix the project or the list,
 never the check. The unit lists `project` and `github-wif` in `dependencies`
 for ordering only. Like every new CI unit, its remote state is seeded once
 with `bun --bun nx run infra:tg -- --working-dir
