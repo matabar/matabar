@@ -114,25 +114,36 @@ bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/bootstrap/
 bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/bootstrap/github-wif apply
 ```
 
-The first three units keep **local** state. Back up these gitignored files:
+The first three units keep **local** state in these gitignored files:
 
 - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/project/terraform.tfstate`
 - `infra/live/prod/gcp/europe-west3/bootstrap/tfstate/terraform.tfstate`
 - `infra/live/prod/gcp/europe-west3/bootstrap/github-wif/terraform.tfstate`
 
-**Refresh the backup in the state bucket after every bootstrap apply.** A copy of each of these files lives under the `bootstrap-backup/` prefix of `gs://matabar-prod-tfstate`. It goes stale when it is not refreshed, so after any apply of a bootstrap unit, from the repository root:
+**The backup is automatic.** Each of the three units has a Terragrunt
+`after_hook` (`backup_state`) that copies its `terraform.tfstate` to the same
+path under the `bootstrap-backup/` prefix of `gs://matabar-prod-tfstate`
+(for example `bootstrap-backup/bootstrap/github-wif/terraform.tfstate`) after
+every `apply`, `destroy` and `import`, also when the command failed part-way
+(`run_on_error`). It runs `gcloud storage cp`, which uses the `gcloud auth
+login` account, not the Application Default Credentials OpenTofu uses: both
+logins are needed. `state` commands do not trigger it (it would also fire on
+read-only `state list`); after a `state rm` or `state mv`, run
+`apply -refresh-only` on the unit to refresh the copy. The bucket keeps older
+versions (see "State Backend"), so a bad copy can be rolled back, but only
+while fewer than 10 newer versions exist and for 90 days: restore promptly.
+Two consequences:
 
-```bash
-gcloud storage cp infra/live/prod/gcp/europe-west3/projects/matabar-prod/project/terraform.tfstate gs://matabar-prod-tfstate/bootstrap-backup/projects/matabar-prod/project/terraform.tfstate
-```
-
-```bash
-gcloud storage cp infra/live/prod/gcp/europe-west3/bootstrap/tfstate/terraform.tfstate gs://matabar-prod-tfstate/bootstrap-backup/bootstrap/tfstate/terraform.tfstate
-```
-
-```bash
-gcloud storage cp infra/live/prod/gcp/europe-west3/bootstrap/github-wif/terraform.tfstate gs://matabar-prod-tfstate/bootstrap-backup/bootstrap/github-wif/terraform.tfstate
-```
+- On a rebuild from nothing, the project unit's first apply runs before the
+  bucket exists, so its hook fails after a good apply. Once `bootstrap/tfstate`
+  is applied, run `bun --bun nx run infra:tg -- --working-dir
+  live/prod/gcp/europe-west3/projects/matabar-prod/project apply -refresh-only`;
+  its hook then backs the state up. A future `run --all` over the three units
+  would stop at that first failure.
+- Run these units only from the machine that holds their state. An apply from
+  a fresh clone without the state file would try to create everything, fail,
+  and overwrite the backup with a near-empty state (restore the previous
+  object version from the bucket).
 
 If these files predate the `infra/` layout, move them by hand from the old `live/...` unit directories to the matching `infra/live/...` directories. Git does not move untracked files.
 
@@ -326,8 +337,9 @@ After apply, copy the outputs into GitHub repository variables
 `WIF_APPLY_SERVICE_ACCOUNT`; the app deploy identity adds `WIF_DEPLOY_PROVIDER` and
 `WIF_DEPLOY_SERVICE_ACCOUNT`.
 
-Back up `bootstrap/github-wif/terraform.tfstate`. It is gitignored. Losing it
-means importing the pool and service accounts.
+`bootstrap/github-wif/terraform.tfstate` is gitignored and copied to
+`bootstrap-backup/` by the unit's `after_hook` (see "Bootstrap and cutover").
+Losing both copies means importing the pool and service accounts.
 
 ## Cloud Run foundation (owner steps, bootstrap tier)
 
@@ -363,7 +375,7 @@ Owner steps, in order:
    **Alternative to steps 3 and 4 (used for `matabar.online`): the Site Verification API.** It verifies the domain for the service account itself, so no Search Console sign-in is needed for it. `siteverification.googleapis.com` must be enabled on the project (the project unit enables it; it was first enabled by hand), then, as the apply service account (impersonated, with the OAuth scope `https://www.googleapis.com/auth/siteverification`), request a token for the domain (`getToken` with `verificationMethod: DNS_TXT`, site type `INET_DOMAIN`), publish the returned value in the DNS unit's apex TXT record set, and call `webResource.insert` for the same site. The service account is then a verified owner. The token is tied to the verifying identity, so this TXT value differs from the one Search Console shows the owner; both can sit at the apex, and the owner's Search Console verification is not needed for CI.
 
    **Keep the apex TXT record.** It is the proof of ownership; deleting it can end the verification, and the next apply of a mapping would fail. It was first added by hand (2026-12-02) and is now the `apex_txt` record set of the DNS unit, adopted with an `import` block ([#100](https://github.com/matabar/matabar/issues/100)). Never remove its value from `site_verification_txt`. `siteverification.googleapis.com` was enabled by hand and is now listed in the project unit's `enabled_services` ([#95](https://github.com/matabar/matabar/issues/95)).
-5. Tell the orchestrating session or the pull request that this is done. Back up the updated `github-wif/terraform.tfstate` and refresh its copy under `bootstrap-backup/` (see "Bootstrap and cutover").
+5. Tell the orchestrating session or the pull request that this is done. The apply refreshes the copy of `github-wif/terraform.tfstate` under `bootstrap-backup/` by itself (see "Bootstrap and cutover").
 
 Cloud Run domain mappings are a preview feature; `europe-west4` is a supported region.
 
@@ -394,7 +406,7 @@ Owner steps, in order:
    - The project unit adds three services.
    - `github-wif` adds three project role members (one apply, two plan) and three custom roles with their members (`homeAuthUsers`, `identityPlatformConfigAdmin`, `secretContainersAdmin`). It updates `planRunReader` in place (two more permissions, new description) and the runtime account's description.
    - Nothing is destroyed.
-2. Back up the updated `github-wif/terraform.tfstate` and tell the orchestrating session or the pull request that this is done.
+2. Tell the orchestrating session or the pull request that this is done (the apply refreshes the `bootstrap-backup/` copy of the state by itself).
 
 ## Cloud Run service (`home`)
 
