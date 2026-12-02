@@ -57,6 +57,12 @@ inputs = {
     # custom role for what these two lack (domain mappings, repository IAM).
     "roles/run.viewer",
     "roles/artifactregistry.reader",
+    # identity-platform unit (#67): secret metadata and IAM policy, and the
+    # browser API key. Reading the Identity Platform configuration (with the
+    # provider's client secret) comes from the planRunReader custom role;
+    # reading the secret payload is granted on that one secret by the unit.
+    "roles/secretmanager.viewer",
+    "roles/serviceusage.apiKeysViewer",
   ]
   apply_project_roles = [
     "roles/browser",
@@ -67,5 +73,9 @@ inputs = {
     # role: CI must not be able to change its own or another identity's trust.
     "roles/artifactregistry.admin",
     "roles/run.admin",
+    # identity-platform unit (#67): the browser API key. The Identity Platform
+    # configuration and the secret container come from custom roles in the
+    # module (no access to users, no writing secret values).
+    "roles/serviceusage.apiKeysAdmin",
   ]
 }

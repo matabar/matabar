@@ -191,13 +191,13 @@ resource "google_service_account_iam_member" "deploy_wif" {
 }
 
 # Runtime identity of the app (the Cloud Run service runs as it). It is created
-# here, with no roles, so the apply and deploy identities can be allowed to act
+# here, holding only the homeAuthUsers role below, so the apply and deploy identities can be allowed to act
 # as this one account only instead of every service account in the project.
 resource "google_service_account" "runtime" {
   project      = var.project_id
   account_id   = var.runtime_service_account_id
   display_name = "Cloud Run runtime of the home app"
-  description  = "The identity the home Cloud Run service runs as. Holds no roles in this phase."
+  description  = "The identity the home Cloud Run service runs as. Holds only the homeAuthUsers custom role."
 }
 
 resource "google_service_account_iam_member" "runtime_user_apply" {
@@ -212,14 +212,15 @@ resource "google_service_account_iam_member" "runtime_user_deploy" {
   member             = "serviceAccount:${google_service_account.deploy.email}"
 }
 
-# Read-only counterpart for pull-request and drift plans of the Cloud Run
-# units: refreshing a domain mapping or a repository IAM policy needs
-# permissions the predefined viewer roles do not include.
+# Read-only counterpart for pull-request and drift plans: refreshing a domain
+# mapping, a repository IAM policy or the Identity Platform configuration (with
+# its provider's client secret) needs permissions the predefined viewer roles
+# do not include. The role id and title are kept to avoid recreating the role.
 resource "google_project_iam_custom_role" "plan_run_reader" {
   project     = var.project_id
   role_id     = "planRunReader"
   title       = "Plan reader for Cloud Run units"
-  description = "Read-only permissions for plans that the predefined viewer roles lack. Granted to the plan service account only."
+  description = "Read-only permissions for plans that the predefined viewer roles lack (Cloud Run, Artifact Registry, Identity Platform configuration). Granted to the plan service account only."
   permissions = var.plan_extra_permissions
 }
 
@@ -227,4 +228,55 @@ resource "google_project_iam_member" "plan_run_reader" {
   project = var.project_id
   role    = google_project_iam_custom_role.plan_run_reader.id
   member  = "serviceAccount:${google_service_account.plan.email}"
+}
+
+# Sign-in (#67): the app creates Identity Platform session cookies, checks them
+# for revocation, revokes sessions and deletes users, with the Cloud Run
+# metadata credentials (no key, no secret). Project IAM stays in this
+# bootstrap unit: the CI apply identity cannot set project IAM.
+resource "google_project_iam_custom_role" "runtime_auth_users" {
+  project     = var.project_id
+  role_id     = "homeAuthUsers"
+  title       = "home app: Identity Platform sessions and users"
+  description = "Create session cookies, read, update (revoke sessions) and delete Identity Platform users. Granted to the home runtime service account only."
+  permissions = var.runtime_auth_permissions
+}
+
+resource "google_project_iam_member" "runtime_auth_users" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.runtime_auth_users.id
+  member  = "serviceAccount:${google_service_account.runtime.email}"
+}
+
+# Apply identity for the identity-platform unit (#67): the configuration and
+# the Google provider only, never users or sessions.
+resource "google_project_iam_custom_role" "identity_platform_config_admin" {
+  project     = var.project_id
+  role_id     = "identityPlatformConfigAdmin"
+  title       = "Identity Platform configuration admin"
+  description = "Initialize and configure Identity Platform and its sign-in providers; no access to users. Granted to the apply service account only."
+  permissions = var.identity_platform_config_permissions
+}
+
+resource "google_project_iam_member" "apply_identity_platform_config" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.identity_platform_config_admin.id
+  member  = "serviceAccount:${google_service_account.apply.email}"
+}
+
+# Apply identity: secret containers and their IAM, and reading values for the
+# identity-platform data source. Adding, disabling or destroying versions is
+# left to the owner.
+resource "google_project_iam_custom_role" "secret_containers_admin" {
+  project     = var.project_id
+  role_id     = "secretContainersAdmin"
+  title       = "Secret containers admin"
+  description = "Create, update and delete secrets and their IAM, and read secret values; cannot add or destroy versions. Granted to the apply service account only."
+  permissions = var.secret_container_permissions
+}
+
+resource "google_project_iam_member" "apply_secret_containers" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.secret_containers_admin.id
+  member  = "serviceAccount:${google_service_account.apply.email}"
 }

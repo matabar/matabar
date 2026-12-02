@@ -104,10 +104,51 @@ variable "runtime_service_account_id" {
 
 variable "plan_extra_permissions" {
   type        = list(string)
-  description = "Read-only permissions of the custom role for the plan service account that the predefined viewer roles lack: Cloud Run domain mappings and Artifact Registry repository IAM policies."
+  description = "Read-only permissions of the custom role for the plan service account that the predefined viewer roles lack: Cloud Run domain mappings, Artifact Registry repository IAM policies, and the Identity Platform configuration including the Google provider's client secret (the predefined viewer roles lack getSecret and include user data)."
   default = [
     "run.domainmappings.get",
     "run.domainmappings.list",
     "artifactregistry.repositories.getIamPolicy",
+    "firebaseauth.configs.get",
+    "firebaseauth.configs.getSecret",
+  ]
+}
+
+variable "identity_platform_config_permissions" {
+  type        = list(string)
+  description = "Permissions of the custom role that lets the apply service account initialize and configure Identity Platform and its Google provider. roles/identityplatform.admin would also give it every user and session."
+  default = [
+    "firebaseauth.configs.create",
+    "firebaseauth.configs.get",
+    "firebaseauth.configs.update",
+    "firebaseauth.configs.getSecret",
+  ]
+}
+
+variable "secret_container_permissions" {
+  type        = list(string)
+  description = "Permissions of the custom role that lets the apply service account manage secret containers and their IAM and read secret values (for the identity-platform data source). It cannot add, disable or destroy versions; roles/secretmanager.admin could."
+  default = [
+    "secretmanager.secrets.create",
+    "secretmanager.secrets.get",
+    "secretmanager.secrets.list",
+    "secretmanager.secrets.update",
+    "secretmanager.secrets.delete",
+    "secretmanager.secrets.getIamPolicy",
+    "secretmanager.secrets.setIamPolicy",
+    "secretmanager.versions.get",
+    "secretmanager.versions.list",
+    "secretmanager.versions.access",
+  ]
+}
+
+variable "runtime_auth_permissions" {
+  type        = list(string)
+  description = "Permissions of the custom role granted to the runtime service account so the app can create session cookies, check them for revocation (get), revoke sessions (update) and delete a user in Identity Platform. No predefined role is narrower than firebaseauth.admin."
+  default = [
+    "firebaseauth.users.createSession",
+    "firebaseauth.users.get",
+    "firebaseauth.users.update",
+    "firebaseauth.users.delete",
   ]
 }
