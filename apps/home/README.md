@@ -9,7 +9,7 @@ The site for `matabar.online`: a Next.js app built with shadcn/ui (`@workspace/u
 - `app/`: the App Router routes and `globals.css` (the shadcn theme tokens set to the page's terminal colours). Routes: `/` (landing page, links to the two below), `/privacy` (what sign-in stores, the one session cookie, self-service deletion, no contact address by design), `/terms` (terms of use). The two text pages share `app/_components/document.tsx`; they are the privacy and terms links of the Google OAuth consent screen ([#67](https://github.com/matabar/matabar/issues/67)).
 - `tests/`: `bun test` tests.
 - `next.config.ts`: `output: "standalone"`, a permanent redirect from `www.matabar.online` to the apex (host match, path and query kept; `image-smoke.sh` checks it), `@workspace/ui` transpiled, image optimisation off (it needs `sharp`, a native module, and the page has no images).
-- `Dockerfile`: two Bun stages (`oven/bun:1.4.0-slim`, the same Bun as the root `.tool-versions`); the build context is the repository root. The image listens on `PORT` (8080) and runs as the non-root `bun` user.
+- `Dockerfile`: two Bun stages (`oven/bun:1.4.5-slim`, the same Bun as the root `.tool-versions`); the build context is the repository root. The image listens on `PORT` (8080) and runs as the non-root `bun` user.
 - `scripts/image-smoke.sh`: what the `image` target runs.
 
 ## Develop
