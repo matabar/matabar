@@ -1,0 +1,35 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "auth",
+  "projectType": "library",
+  "tags": ["type:package", "scope:auth"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "jsTooling", "jsConfig"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "bun --bun run eslint ."
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "jsTooling", "jsConfig"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "bun --bun run tsc --noEmit"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "jsTooling"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "bun test"
+      }
+    }
+  }
+}
