@@ -125,3 +125,66 @@ resource "google_service_account_iam_member" "apply_wif" {
   role               = "roles/iam.workloadIdentityUser"
   member             = "principalSet://iam.googleapis.com/projects/${data.google_project.this.number}/locations/global/workloadIdentityPools/${google_iam_workload_identity_pool.github.workload_identity_pool_id}/attribute.environment/${var.production_environment}"
 }
+
+# Cloud Run domain mappings are not covered by the predefined Cloud Run roles
+# (the docs name Project > Editor). A custom role with only the mapping
+# permissions keeps the apply identity narrow.
+resource "google_project_iam_custom_role" "run_domain_mappings" {
+  project     = var.project_id
+  role_id     = "runDomainMappingsAdmin"
+  title       = "Cloud Run domain mappings admin"
+  description = "Create, update and delete Cloud Run domain mappings. Granted to the apply service account only."
+  permissions = var.domain_mapping_permissions
+}
+
+resource "google_project_iam_member" "apply_domain_mappings" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.run_domain_mappings.id
+  member  = "serviceAccount:${google_service_account.apply.email}"
+}
+
+# Deploy identity: pushes the app image and deploys a revision. It never runs
+# OpenTofu. It has no project roles here; the repository and service level
+# grants (Artifact Registry writer, Cloud Run developer, act-as the runtime
+# service account) are made by the units that create those resources.
+resource "google_service_account" "deploy" {
+  project      = var.project_id
+  account_id   = var.deploy_service_account_id
+  display_name = "GitHub Actions app deploy"
+  description  = "Pushes the app image and deploys Cloud Run revisions from main. Cannot run OpenTofu or write state."
+}
+
+resource "google_iam_workload_identity_pool_provider" "deploy" {
+  project                            = var.project_id
+  workload_identity_pool_id          = google_iam_workload_identity_pool.github.workload_identity_pool_id
+  workload_identity_pool_provider_id = var.deploy_provider_id
+  display_name                       = "GitHub Actions deploy"
+  description                        = "Accepts tokens from main of this repository, for the deploy workflow only."
+
+  # Only this provider maps job_workflow_ref, and the deploy service account is
+  # bound to it, so plan and apply tokens cannot impersonate it.
+  attribute_mapping = {
+    "google.subject"             = "assertion.sub"
+    "attribute.repository"       = "assertion.repository"
+    "attribute.repository_owner" = "assertion.repository_owner"
+    "attribute.ref"              = "assertion.ref"
+    "attribute.job_workflow_ref" = "assertion.job_workflow_ref"
+  }
+
+  attribute_condition = join(" && ", [
+    "assertion.repository == \"${var.github_repository}\"",
+    "assertion.repository_owner == \"${var.github_owner}\"",
+    "assertion.ref == \"refs/heads/main\"",
+    "assertion.job_workflow_ref == \"${var.github_repository}/${var.deploy_workflow}@refs/heads/main\"",
+  ])
+
+  oidc {
+    issuer_uri = "https://token.actions.githubusercontent.com"
+  }
+}
+
+resource "google_service_account_iam_member" "deploy_wif" {
+  service_account_id = google_service_account.deploy.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principalSet://iam.googleapis.com/projects/${data.google_project.this.number}/locations/global/workloadIdentityPools/${google_iam_workload_identity_pool.github.workload_identity_pool_id}/attribute.job_workflow_ref/${var.github_repository}/${var.deploy_workflow}@refs/heads/main"
+}

@@ -57,5 +57,11 @@ inputs = {
   apply_project_roles = [
     "roles/browser",
     "roles/dns.admin",
+    # europe-west4 units: Artifact Registry, Cloud Run, the runtime service
+    # account. Domain mappings come from the custom role in the module.
+    "roles/artifactregistry.admin",
+    "roles/run.admin",
+    "roles/iam.serviceAccountAdmin",
+    "roles/iam.serviceAccountUser",
   ]
 }

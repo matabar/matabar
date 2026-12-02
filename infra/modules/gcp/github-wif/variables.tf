@@ -65,3 +65,33 @@ variable "production_environment" {
   description = "GitHub environment name that gates apply. The apply provider requires this claim."
   default     = "production"
 }
+
+variable "deploy_provider_id" {
+  type        = string
+  description = "Workload Identity provider id used by the application deploy workflow."
+  default     = "github-deploy"
+}
+
+variable "deploy_service_account_id" {
+  type        = string
+  description = "Account id for the service account that pushes images and deploys new Cloud Run revisions."
+  default     = "github-deploy-home"
+}
+
+variable "deploy_workflow" {
+  type        = string
+  description = "Workflow file (path in the repository) that may impersonate the deploy service account, from main only."
+  default     = ".github/workflows/deploy-home.yml"
+}
+
+variable "domain_mapping_permissions" {
+  type        = list(string)
+  description = "Permissions of the custom role that lets the apply service account manage Cloud Run domain mappings. Predefined Cloud Run roles do not cover them."
+  default = [
+    "run.domainmappings.create",
+    "run.domainmappings.delete",
+    "run.domainmappings.get",
+    "run.domainmappings.list",
+    "run.domainmappings.update",
+  ]
+}
