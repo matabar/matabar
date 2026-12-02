@@ -397,7 +397,7 @@ Owner steps, in order:
 3. Make the apply service account a verified owner of `matabar.online` with the Site Verification API (done for `matabar.online` on 2026-12-02; a one-time fact, see "Outside code"). Cloud Run only lets a verified owner create a domain mapping, and the API verifies the domain for the service account itself, so no Search Console sign-in is involved. `siteverification.googleapis.com` is enabled by the project unit. Impersonating the apply service account needs `roles/iam.serviceAccountTokenCreator` on it, which nobody holds: add it for the owner in `github-wif` in a pull request (a binding with an IAM condition that expires), apply, make the calls, and remove it in a second pull request (on 2026-12-02 it was added and removed with `gcloud` instead; see "Outside code"). As the apply service account (with the OAuth scope `https://www.googleapis.com/auth/siteverification`), request a token for the domain (`getToken` with `verificationMethod: DNS_TXT`, site type `INET_DOMAIN`), publish the returned value in the DNS unit's `apex_txt` record set in a pull request (`site_verification_txt`; a second token goes into the same set's `rrdatas`; see "DNS"), and once the Deploy has applied it call `webResource.insert?verificationMethod=DNS_TXT` with the site `{"type": "INET_DOMAIN", "identifier": "matabar.online"}`. The token is tied to the verifying identity: do not use one shown to another account. The ownership itself is not in code (the plan identity cannot read a web resource it does not own); managing it is owner decision 1 in "Outside code".
 
    **Keep the apex TXT record.** It is the proof of ownership; deleting it can end the verification, and the next apply of a mapping would fail. It was first added by hand (2026-12-02) and is now the `apex_txt` record set of the DNS unit, adopted with an `import` block ([#100](https://github.com/matabar/matabar/issues/100)). Never remove its value from `site_verification_txt`. `siteverification.googleapis.com` is in `project_services` in `infra/live/prod/env.hcl` (see "Outside code").
-5. Tell the orchestrating session or the pull request that this is done. The apply refreshes the copy of `github-wif/terraform.tfstate` under `bootstrap-backup/` by itself (see "Bootstrap and cutover").
+4. Tell the orchestrating session or the pull request that this is done. The apply refreshes the copy of `github-wif/terraform.tfstate` under `bootstrap-backup/` by itself (see "Bootstrap and cutover").
 
 Cloud Run domain mappings are a preview feature; `europe-west4` is a supported region.
 
@@ -456,7 +456,7 @@ Two CI-applied units in `europe-west4` (see "Cloud Run foundation" for the boots
 
 The service runs from the placeholder until the first deploy (run the deploy workflow, added by the next pull request of the phase, from the Actions tab once).
 
-**Owner step, once per new unit: seed the remote state.** The read-only plan identity cannot create the state lock object, so the first pull-request plan of a unit fails with `storage.objects.create` denied until the owner has run `init` with user credentials (the same step as for the DNS and GitHub units in "Bootstrap and cutover"):
+**Owner step, once per new unit: seed the remote state.** A hand step that remains until owner decision 7 in "Outside code" is taken. The read-only plan identity cannot create the state lock object, so the first pull-request plan of a unit fails with `storage.objects.create` denied until the owner has run `init` with user credentials (the same step as for the DNS and GitHub units in "Bootstrap and cutover"):
 
 ```bash
 terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/artifact-registry init
@@ -510,7 +510,7 @@ If Google publishes an API for any of these, move that item into code and shrink
 
 ## Outside code: one-time facts and open owner decisions
 
-[#100](https://github.com/matabar/matabar/issues/100) inventoried everything in this stack that exists, or was removed, because someone used the console, `gcloud`, `gh` or a REST call instead of OpenTofu. Whatever could be adopted is now code: the apex TXT record, the API set (with a drift check), Firebase on the project and its Hosting site, the `firebase-adminsdk-fbsvc@` account and its removed token creator grant, the `WIF_*` Actions variables, the repository's security and Actions settings and its labels, and the backup of the bootstrap state. What remains is below. Items that cannot be code change only by their documented steps; everything else is brought into code (with an `import` block where something exists) or through the owner decision it names, never fixed by hand.
+[#100](https://github.com/matabar/matabar/issues/100) inventoried everything in this stack that exists, or was removed, because someone used the console, `gcloud`, `gh` or a REST call instead of OpenTofu. Adopted into code so far: the apex TXT record, the API set (with a drift check), Firebase on the project and its Hosting site, the `firebase-adminsdk-fbsvc@` account and its removed token creator grant, and the backup of the bootstrap state. What remains is below. Items that cannot be code change only by their documented steps; everything else is brought into code (with an `import` block where something exists) or through the owner decision it names, never fixed by hand.
 
 ### One-time facts (nothing to adopt)
 
@@ -522,6 +522,10 @@ Rebuilding the project repeats them; the drift plan cannot see them.
 - **The Firebase auto-created browser key** was deleted with `gcloud services api-keys delete` (2026-12-02); Google purges it 30 days later (see "Sign-in").
 - **`cloud-run/home-domain`** was destroyed with a local `terragrunt destroy` before its unit was deleted ([#66](https://github.com/matabar/matabar/issues/66)). Through OpenTofu, but run by hand, because CI never destroys a removed unit.
 - **Removals with `gcloud` during the cleanup of [#95](https://github.com/matabar/matabar/issues/95)** (2026-12-02): `roles/editor` was removed from the default Compute Engine service account and the account was deleted; four service agent bindings were removed (Compute twice: `compute.serviceAgent` and `compute.instanceGroupManagerServiceAgent`; Container Registry; Pub/Sub); 26 APIs were disabled (`compute`, `containerregistry`, `pubsub`, the BigQuery family and others; list in #95). These come back only if their APIs are enabled again, which the `project-checks` drift check reports. Recording the default service account's deletion in code is owner decision 3.
+
+### Ready in code, waiting for the token decision
+
+The six `WIF_*` Actions variables (set with `gh variable set`; [#107](https://github.com/matabar/matabar/pull/107)) and the repository's security settings, Actions permissions and the labels `ci`, `dependencies`, `home` and `infra` (defaults, Dependabot and `gh label create`; [#108](https://github.com/matabar/matabar/pull/108)) are written as imports of their live values, but CI's `GH_ADMIN_TOKEN` cannot read them (HTTP 403: it lacks the Variables and Issues permissions). They wait for owner decision 5. Until then they stay as they are; do not change them by hand.
 
 ### Not possible in code
 
@@ -540,7 +544,7 @@ Each becomes its own pull request once decided.
 4. **`roles/owner`** (gap 8): keep it as the creator grant, or manage it from an environment variable on the owner's machine (local state only).
 5. **`GH_ADMIN_TOKEN`** (gap 10): keep the PAT, move CI to a GitHub App (the workflow already prefers `GH_APP_ID` and `GH_APP_PRIVATE_KEY`), or apply the GitHub unit only locally.
 6. **Registrar name servers** (gap 12): a local-only unit with `namecheap_domain_records` for the name servers (the DS record stays manual), or keep both manual (today).
-7. **Seeding the state of a new CI unit** (gap 14): today the owner runs `init` once per unit ("Owner step, once per new unit"). Options: conditional object-create rights for the plan identity, letting the first apply create the state, or an Nx target for the step.
+7. **Seeding the state of a new CI unit** (gap 14): today the owner runs `init` once per unit ("Owner step, once per new unit"), a hand step that should go; it was last done for `project-checks` (2026-12-03). Options: conditional object-create rights for the plan identity, letting the first apply create the state, or an Nx target for the step.
 8. **The bootstrap tier** (gap 15): the three units stay local and owner-applied (AGENTS.md); their backup is automatic. Possible additions are an Nx target that applies them in order and a scheduled local plan, since CI never plans them. Moving their state into the bucket would remove the local `remote_state` overrides, which AGENTS.md forbids today.
 
 ## Sign-in (`identity-platform`)
@@ -636,10 +640,9 @@ the owner's token there. A failing check names the differing APIs in the
 plan, which lands in public pull-request comments and the drift issue; that
 is not secret. Fix the project or the list,
 never the check. The unit lists `project` and `github-wif` in `dependencies`
-for ordering only. Like every new CI unit, its remote state is seeded once
-with `bun --bun nx run infra:tg -- --working-dir
-live/prod/gcp/europe-west3/projects/matabar-prod/project-checks init` (see
-"Owner step, once per new unit").
+for ordering only. Its remote state was seeded once by hand with `init`
+(2026-12-03), like every new CI unit until owner decision 7 in "Outside code"
+is taken.
 
 A daily plan, also available from the Actions tab, plans every CI-managed
 unit. Drift opens or updates an issue titled `Drift detected in matabar`
