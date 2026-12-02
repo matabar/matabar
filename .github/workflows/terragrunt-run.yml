@@ -40,11 +40,6 @@ on:
         description: Service account email to impersonate
         required: true
         type: string
-      github_pages_challenge:
-        description: Optional Pages domain verification value
-        required: false
-        type: string
-        default: ""
 
     outputs:
       changes:
@@ -130,7 +125,6 @@ jobs:
           # The App token wins; GH_ADMIN_TOKEN is the fallback. With neither
           # the variable is empty and the GitHub unit excludes itself.
           GITHUB_TOKEN: ${{ steps.app.outputs.token || secrets.GH_ADMIN_TOKEN }}
-          PAGES_CHALLENGE: ${{ inputs.github_pages_challenge }}
         run: bun --bun nx run "infra:${NX_TARGET}" --skip-nx-cache --loadDotEnvFiles=false
 
       - name: Upload plan log

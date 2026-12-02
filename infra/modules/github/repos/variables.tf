@@ -8,15 +8,9 @@ variable "repository_description" {
   description = "Description set on the repository."
 }
 
-variable "pages_domain" {
+variable "homepage_domain" {
   type        = string
-  description = "Custom domain for GitHub Pages. Example: matabar.online."
-}
-
-variable "pages_https_enforced" {
-  type        = bool
-  description = "Enforce HTTPS on the custom domain. Leave false until GitHub has issued the certificate, then apply again."
-  default     = false
+  description = "Domain the site is served from; set as the repository homepage. Example: matabar.online."
 }
 
 variable "reviewer_username" {
