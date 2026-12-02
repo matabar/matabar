@@ -38,7 +38,9 @@ inputs = {
   # The plan identity reads the secret when the Google provider is on.
   secret_accessor_members = ["serviceAccount:${local.env.ci_plan_service_account}"]
 
-  # Google OAuth web client (public). Null until the owner has created the
-  # client and added the secret value (infra/README.md, "Sign-in").
-  google_client_id = null
+  # Google OAuth web client (public): the one console-made client
+  # (infra/README.md, "The one console exception"). Its secret must already be
+  # a version of google-oauth-client-secret, or the plan fails reading it.
+  google_client_id = null # TODO(#67): the client ID from the owner
+
 }
