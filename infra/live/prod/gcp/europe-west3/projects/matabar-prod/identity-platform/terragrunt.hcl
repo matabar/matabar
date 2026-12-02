@@ -42,5 +42,4 @@ inputs = {
   # (infra/README.md, "The one console exception"). Its secret must already be
   # a version of google-oauth-client-secret, or the plan fails reading it.
   google_client_id = "482460546203-tatrlh35bd5rbur6nes67i606ccm4qth.apps.googleusercontent.com"
-
 }
