@@ -339,6 +339,26 @@ describe("POST /api/account/delete", () => {
     expect(toolkit.deleted).toEqual([])
     expect(logs.join("\n")).not.toContain("person@example.com")
   })
+
+  test("reports a failed deletion as possibly incomplete and keeps the cookie", async () => {
+    const cookie = await sessionCookieFor(nowSeconds - 60, "uid-8")
+    const logs: string[] = []
+    const toolkit = fakeToolkit(async () => "unused")
+    const looked: string[] = []
+    toolkit.lookupUser = async (uid) => {
+      looked.push(uid)
+      return { disabled: false }
+    }
+    toolkit.deleteUser = async () => {
+      throw new IdentityToolkitError("deleteUser", 504)
+    }
+    const response = await deleteAccount(deleteRequest({ confirm: "delete" }, withCookie(cookie)), deps(toolkit, logs))
+    expect(response.status).toBe(502)
+    expect(await response.text()).toContain("may not have been deleted")
+    expect(response.headers.get("set-cookie")).toBeNull()
+    expect(looked).toEqual(["uid-8"])
+    expect(logs).toEqual(["delete account: identity toolkit deleteUser: HTTP 504"])
+  })
 })
 
 describe("identity toolkit lookups and deletion", () => {

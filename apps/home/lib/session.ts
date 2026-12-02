@@ -156,17 +156,27 @@ export async function deleteAccount(request: Request, deps: SessionDeps): Promis
 
   const home = `https://${deps.domain}/`
   const cleared = { ...noStore, "set-cookie": clearedSessionCookie({ domain: deps.domain }) }
+  const failed = (error: unknown, message: string) => {
+    log(`delete account: ${error instanceof IdentityToolkitError ? error.message : "unexpected error"}`)
+    return text(502, message)
+  }
+
+  let user: User | null
   try {
-    const user = await currentUnrevokedUser(request, deps)
-    if (!user) {
-      return new Response(null, { status: 303, headers: { ...cleared, location: `https://${deps.domain}/login` } })
-    }
+    user = await currentUnrevokedUser(request, deps)
+  } catch (error) {
+    return failed(error, "account service unavailable; nothing was deleted, please try again")
+  }
+  if (!user) {
+    return new Response(null, { status: 303, headers: { ...cleared, location: `https://${deps.domain}/login` } })
+  }
+  try {
     // Deleting the user ends every session for sensitive actions: lookups of
     // the uid find nothing from now on.
     await deps.toolkit.deleteUser(user.uid)
   } catch (error) {
-    log(`delete account: ${error instanceof IdentityToolkitError ? error.message : "unexpected error"}`)
-    return text(502, "account service unavailable; nothing was deleted, please try again")
+    // A timeout may hide a deletion that went through.
+    return failed(error, "the account may not have been deleted; please reload the account page and try again")
   }
   return new Response(null, { status: 303, headers: { ...cleared, location: `${home}?deleted=1` } })
 }

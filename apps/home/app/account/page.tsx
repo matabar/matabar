@@ -6,7 +6,10 @@ import { redirect } from "next/navigation"
 import { documentMetadata } from "../_components/document"
 import { currentUser } from "../../lib/server"
 
-export const metadata = documentMetadata("/account", "Account", "Your matabar.online account.")
+export const metadata = {
+  ...documentMetadata("/account", "Account", "Your matabar.online account."),
+  robots: { index: false },
+}
 
 export default async function AccountPage() {
   const user = await currentUser()

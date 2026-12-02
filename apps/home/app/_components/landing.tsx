@@ -40,7 +40,7 @@ export function Landing({ user, deleted = false }: { user: User | null; deleted?
           />
         </h1>
         {deleted && !user ? (
-          <p role="status" className="mt-4 text-sm">
+          <p className="mt-4 text-sm">
             Your account has been deleted.
           </p>
         ) : null}
