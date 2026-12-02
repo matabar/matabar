@@ -38,6 +38,10 @@ inputs = {
   # The plan identity reads the secret when the Google provider is on.
   secret_accessor_members = ["serviceAccount:${local.env.ci_plan_service_account}"]
 
+  # Firebase Hosting default site (id = project id) that serves /__/auth/*;
+  # adopted with an import (#100).
+  hosting_site_id = local.env.project_id
+
   # Google OAuth web client (public): the one console-made client
   # (infra/README.md, "The one console exception"). Its secret must already be
   # a version of google-oauth-client-secret, or the plan fails reading it.

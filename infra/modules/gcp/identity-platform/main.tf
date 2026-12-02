@@ -97,3 +97,26 @@ resource "google_apikeys_key" "web" {
     }
   }
 }
+
+# The Firebase Hosting default site. Firebase created it when it was added to
+# the project (#67); it serves https://<site>.firebaseapp.com/__/auth/*, which
+# apps/home proxies for sign-in. A default site cannot be created or deleted,
+# so it is adopted with an import (#100). app_id stays unset: linking a web
+# app would change what the site serves.
+import {
+  for_each = var.hosting_site_id == null ? toset([]) : toset([var.hosting_site_id])
+  to       = google_firebase_hosting_site.default[0]
+  id       = "projects/${var.project_id}/sites/${each.value}"
+}
+
+resource "google_firebase_hosting_site" "default" {
+  count    = var.hosting_site_id == null ? 0 : 1
+  provider = google-beta
+
+  project = var.project_id
+  site_id = var.hosting_site_id
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
