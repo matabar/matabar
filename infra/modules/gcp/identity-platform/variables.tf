@@ -30,6 +30,11 @@ variable "google_client_id" {
   type        = string
   description = "Client ID of the Google OAuth web client (public). Null keeps the Google provider off, for the first apply before the owner has added the secret value."
   default     = null
+
+  validation {
+    condition     = var.google_client_id == null || can(regex("^[0-9]+-[a-z0-9]+\\.apps\\.googleusercontent\\.com$", var.google_client_id))
+    error_message = "google_client_id must be a Web client ID of the form <number>-<id>.apps.googleusercontent.com (the client ID, never the secret)."
+  }
 }
 
 variable "api_key_id" {
