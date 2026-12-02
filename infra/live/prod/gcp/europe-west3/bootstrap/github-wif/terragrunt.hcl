@@ -29,6 +29,16 @@ exclude {
 
 terraform {
   source = "${get_repo_root()}/infra/modules/gcp/github-wif"
+
+  # The local state is the only copy outside the owner's machine once it is
+  # in the bucket: copy it to bootstrap-backup/ after every command that can
+  # change it, also when the command failed part-way. Bucket versioning keeps
+  # the history. Uses the owner's gcloud credentials (the unit never runs in CI).
+  after_hook "backup_state" {
+    commands     = ["apply", "destroy", "import", "state"]
+    execute      = ["gcloud", "storage", "cp", "--project=${local.env.project_id}", "${get_terragrunt_dir()}/terraform.tfstate", "gs://${local.env.state_bucket}/bootstrap-backup/bootstrap/github-wif/terraform.tfstate"]
+    run_on_error = true
+  }
 }
 
 locals {
