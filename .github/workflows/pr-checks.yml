@@ -156,7 +156,7 @@ jobs:
   test:
     name: test
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'home')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'home') || contains(fromJSON(needs.changes.outputs.projects), 'auth')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -169,8 +169,6 @@ jobs:
           fetch-depth: 0
       - name: Setup Nx
         uses: ./.github/actions/setup-nx
-        with:
-          working_directory: apps/home
       - name: nx affected test
         run: bun --bun nx affected -t test
 
@@ -244,7 +242,7 @@ jobs:
   lint:
     name: lint
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home') || contains(fromJSON(needs.changes.outputs.projects), 'auth')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -263,7 +261,7 @@ jobs:
   typecheck:
     name: typecheck
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home') || contains(fromJSON(needs.changes.outputs.projects), 'auth')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -374,6 +372,7 @@ jobs:
             infra
             home
             ui
+            auth
             ci
             deps
             repo
