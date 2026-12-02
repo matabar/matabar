@@ -10,7 +10,7 @@ const pages = { "/privacy": renderToStaticMarkup(<Privacy />), "/terms": renderT
 
 test("the privacy page says what is stored and how to delete it, with no contact address", () => {
   const html = pages["/privacy"]
-  for (const text of ["email address", "name and profile picture", "Delete account", "14 days"]) {
+  for (const text of ["email address", "name and profile picture", "Delete account", "14 days", "__Secure-matabar-session"]) {
     expect(html).toContain(text)
   }
   expect(html).not.toMatch(/mailto:|@[a-z0-9-]+\.[a-z]/i)

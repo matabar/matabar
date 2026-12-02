@@ -1,9 +1,9 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 
-import { Document } from "../_components/document"
+import { Document, documentMetadata } from "../_components/document"
 
-export const metadata: Metadata = { title: "Terms of use · matabar.online" }
+export const metadata: Metadata = documentMetadata("/terms", "Terms of use", "The terms of use of matabar.online and its accounts.")
 
 export default function Terms() {
   return (
