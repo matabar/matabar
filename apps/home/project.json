@@ -35,6 +35,7 @@
     "build": {
       "executor": "nx:run-commands",
       "cache": true,
+      "dependsOn": ["typecheck"],
       "inputs": ["default", "^default", "jsTooling"],
       "outputs": ["{projectRoot}/.next"],
       "options": {
