@@ -28,7 +28,6 @@ former repositories, including the private archive, have been deleted.
   - `infra/modules/github/repos`: This repository: vulnerability alerts, branch rules, and the production environment
 - `.github/workflows/`: `pr-checks` (Nx-driven fmt, validate, tflint, trivy, plus plan), `deploy` (plan and gated apply on `main`), `drift` (daily plan), and `terragrunt-run` (shared plan/apply).
 - `infra/live/`: Live infrastructure configurations.
-  - `infra/live/terragrunt.hcl`: Global Terragrunt settings
   - `infra/live/prod/env.hcl`: Project id, billing account, and organization parent
   - `infra/live/prod/gcp/provider.hcl`: Generated Google provider block
   - `infra/live/prod/gcp/europe-west3/region.hcl`: Region setting consumed by units
