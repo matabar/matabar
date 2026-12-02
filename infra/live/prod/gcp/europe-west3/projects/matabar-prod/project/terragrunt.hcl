@@ -32,12 +32,13 @@ locals {
 terraform {
   source = "${get_repo_root()}/infra/modules/gcp/project"
 
-  # The local state is the only copy outside the owner's machine once it is
-  # in the bucket: copy it to bootstrap-backup/ after every command that can
-  # change it, also when the command failed part-way. Bucket versioning keeps
-  # the history. Uses the owner's gcloud credentials (the unit never runs in CI).
+  # The local state lives only on the owner's machine: copy it to
+  # bootstrap-backup/ after every apply, destroy or import, also when the
+  # command failed part-way. Bucket versioning keeps the history. Uses the
+  # owner's gcloud CLI login (the unit never runs in CI). Not on "state": that
+  # would also fire on read-only state list/show and churn versions.
   after_hook "backup_state" {
-    commands     = ["apply", "destroy", "import", "state"]
+    commands     = ["apply", "destroy", "import"]
     execute      = ["gcloud", "storage", "cp", "--project=${local.env.project_id}", "${get_terragrunt_dir()}/terraform.tfstate", "gs://${local.env.state_bucket}/bootstrap-backup/projects/matabar-prod/project/terraform.tfstate"]
     run_on_error = true
   }

@@ -124,17 +124,22 @@ The first three units keep **local** state in these gitignored files:
 `after_hook` (`backup_state`) that copies its `terraform.tfstate` to the same
 path under the `bootstrap-backup/` prefix of `gs://matabar-prod-tfstate`
 (for example `bootstrap-backup/bootstrap/github-wif/terraform.tfstate`) after
-every `apply`, `destroy`, `import` and `state` command, also when the command
-failed part-way (`run_on_error`). It runs `gcloud storage cp` with the owner's
-`gcloud` credentials, which a bootstrap apply uses anyway. The bucket keeps
-older versions (see "State Backend"), so a bad copy can be rolled back. Two
-consequences:
+every `apply`, `destroy` and `import`, also when the command failed part-way
+(`run_on_error`). It runs `gcloud storage cp`, which uses the `gcloud auth
+login` account, not the Application Default Credentials OpenTofu uses: both
+logins are needed. `state` commands do not trigger it (it would also fire on
+read-only `state list`); after a `state rm` or `state mv`, run
+`apply -refresh-only` on the unit to refresh the copy. The bucket keeps older
+versions (see "State Backend"), so a bad copy can be rolled back, but only
+while fewer than 10 newer versions exist and for 90 days: restore promptly.
+Two consequences:
 
 - On a rebuild from nothing, the project unit's first apply runs before the
   bucket exists, so its hook fails after a good apply. Once `bootstrap/tfstate`
   is applied, run `bun --bun nx run infra:tg -- --working-dir
-  live/prod/gcp/europe-west3/projects/matabar-prod/project state list`; its
-  hook then backs the state up.
+  live/prod/gcp/europe-west3/projects/matabar-prod/project apply -refresh-only`;
+  its hook then backs the state up. A future `run --all` over the three units
+  would stop at that first failure.
 - Run these units only from the machine that holds their state. An apply from
   a fresh clone without the state file would try to create everything, fail,
   and overwrite the backup with a near-empty state (restore the previous
