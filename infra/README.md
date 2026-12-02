@@ -293,8 +293,10 @@ what lets the token create `matabar.online` and turn on vulnerability alerts.
 ## DNS
 
 `dns/matabar-online` publishes a public zone for `matabar.online` with DNSSEC
-(ECDSA P-256, NSEC3). The record map points the apex at the four GitHub Pages
-A and AAAA addresses and points `www` at `matabar.github.io.`.
+(ECDSA P-256, NSEC3). The record map points the apex at the four Cloud Run
+A and AAAA addresses (the `resource_records` of the `cloud-run/apex-domain` mapping)
+and `www` at `ghs.googlehosted.com.` (`cloud-run/www-domain`). Since the
+cutover of [#66](https://github.com/matabar/matabar/issues/66) both names are served by Cloud Run.
 
 The `_github-pages-challenge-matabar` TXT record is omitted until
 `PAGES_CHALLENGE` is set to the value GitHub shows after the custom
@@ -407,7 +409,7 @@ terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/
 terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/www-domain init
 ```
 
-The mappings are created while DNS still points at GitHub Pages, so nothing changes for visitors. Their `resource_records` outputs list the records the DNS unit must publish; the cutover pull request copies them. `www` is served by the same app, which redirects it to the apex (see `apps/home/README.md`).
+The mappings were created while DNS still pointed at GitHub Pages. Their `resource_records` list the records the DNS unit publishes; the cutover copied them. Google issues each managed certificate only after DNS points at it, so HTTPS on the apex fails for roughly 15 to 40 minutes after the cutover apply (plus resolver caching of the old records, TTL 3600). `www` is served by the same app, which redirects it to the apex (see `apps/home/README.md`).
 
 ### Preview address `home.matabar.online`
 

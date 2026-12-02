@@ -18,17 +18,19 @@ locals {
   # PAGES_CHALLENGE locally, or set that repository variable for CI.
   github_pages_challenge = get_env("PAGES_CHALLENGE", "")
 
-  # https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site
-  pages_records = {
+  # Cloud Run domain mappings (cloud-run/apex-domain and www-domain, phase 2 of
+  # #64). The values are the mappings' resource_records. The www name is served
+  # by the same service, which redirects it to the apex.
+  site_records = {
     apex_a = {
       name = "@"
       type = "A"
       ttl  = 3600
       rrdatas = [
-        "185.199.108.153",
-        "185.199.109.153",
-        "185.199.110.153",
-        "185.199.111.153",
+        "216.239.32.21",
+        "216.239.34.21",
+        "216.239.36.21",
+        "216.239.38.21",
       ]
     }
     apex_aaaa = {
@@ -36,17 +38,17 @@ locals {
       type = "AAAA"
       ttl  = 3600
       rrdatas = [
-        "2606:50c0:8000::153",
-        "2606:50c0:8001::153",
-        "2606:50c0:8002::153",
-        "2606:50c0:8003::153",
+        "2001:4860:4802:32::15",
+        "2001:4860:4802:34::15",
+        "2001:4860:4802:36::15",
+        "2001:4860:4802:38::15",
       ]
     }
     www = {
       name    = "www"
       type    = "CNAME"
       ttl     = 3600
-      rrdatas = ["${local.env.github_owner}.github.io."]
+      rrdatas = ["ghs.googlehosted.com."]
     }
   }
 
@@ -113,7 +115,7 @@ inputs = {
 
   dnssec_enabled = true
   record_sets = merge(
-    local.pages_records,
+    local.site_records,
     local.home_preview_record,
     local.github_pages_challenge == "" ? {} : local.pages_challenge_record,
     local.enable_email_forwarding ? local.email_forwarding_records : {},
