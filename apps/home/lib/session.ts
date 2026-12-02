@@ -122,6 +122,55 @@ export async function logout(request: Request, deps: SessionDeps): Promise<Respo
   })
 }
 
+/**
+ * The user, only if the session has not been revoked: the user still exists,
+ * is not disabled, and signed in after the last revocation (logout or
+ * deletion elsewhere). Local cookie verification cannot see revocation, so
+ * every sensitive action goes through this. Null when unknown or revoked.
+ */
+export async function currentUnrevokedUser(request: Request, deps: SessionDeps): Promise<User | null> {
+  const user = await deps.auth.getUser(request)
+  if (!user) return null
+  const record = await deps.toolkit.lookupUser(user.uid)
+  if (!record || record.disabled) return null
+  if (record.validSince !== undefined && user.authTime < record.validSince) return null
+  return user
+}
+
+/**
+ * POST /api/account/delete (a form with `confirm=delete`): deletes the user
+ * from Identity Platform after a revocation check, clears the cookie and
+ * goes to the home page. A revoked or unknown session only loses its cookie.
+ */
+export async function deleteAccount(request: Request, deps: SessionDeps): Promise<Response> {
+  const log = deps.log ?? console.warn
+  if (!isSameOrigin(request, deps.origin)) return text(403, "cross-site request")
+
+  let confirmed = false
+  try {
+    confirmed = (await request.formData()).get("confirm") === "delete"
+  } catch {
+    // No form body.
+  }
+  if (!confirmed) return text(400, "confirmation missing")
+
+  const home = `https://${deps.domain}/`
+  const cleared = { ...noStore, "set-cookie": clearedSessionCookie({ domain: deps.domain }) }
+  try {
+    const user = await currentUnrevokedUser(request, deps)
+    if (!user) {
+      return new Response(null, { status: 303, headers: { ...cleared, location: `https://${deps.domain}/login` } })
+    }
+    // Deleting the user ends every session for sensitive actions: lookups of
+    // the uid find nothing from now on.
+    await deps.toolkit.deleteUser(user.uid)
+  } catch (error) {
+    log(`delete account: ${error instanceof IdentityToolkitError ? error.message : "unexpected error"}`)
+    return text(502, "account service unavailable; nothing was deleted, please try again")
+  }
+  return new Response(null, { status: 303, headers: { ...cleared, location: `${home}?deleted=1` } })
+}
+
 /** What GET /api/me returns: the public profile, never the cookie or token. */
 export interface Me {
   user: Pick<User, "uid" | "name" | "email" | "picture"> | null

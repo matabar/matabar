@@ -22,6 +22,16 @@ export interface IdentityToolkit {
   createSessionCookie(idToken: string, validSeconds: number): Promise<string>
   /** Ends every session of the user issued before now. */
   revokeSessions(uid: string): Promise<void>
+  /** The user's revocation state, or null when the user does not exist. */
+  lookupUser(uid: string): Promise<UserRecord | null>
+  /** Removes the user from Identity Platform. */
+  deleteUser(uid: string): Promise<void>
+}
+
+export interface UserRecord {
+  /** Sessions signed in before this time (seconds since the epoch) are revoked. */
+  validSince?: number
+  disabled: boolean
 }
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>
@@ -70,6 +80,17 @@ export function identityToolkit({ projectId, fetch: fetcher = (u, i) => fetch(u,
       // What the Admin SDK's revokeRefreshTokens does: sessions and refresh
       // tokens issued before validSince stop working.
       await call("revokeSessions", "/accounts:update", { localId: uid, validSince: String(Math.floor(now() / 1000)) })
+    },
+    async lookupUser(uid) {
+      const body = await call("lookupUser", "/accounts:lookup", { localId: [uid] })
+      const users = Array.isArray(body.users) ? (body.users as Record<string, unknown>[]) : []
+      const user = users[0]
+      if (!user) return null
+      const validSince = Number(user.validSince)
+      return { validSince: Number.isFinite(validSince) ? validSince : undefined, disabled: user.disabled === true }
+    },
+    async deleteUser(uid) {
+      await call("deleteUser", "/accounts:delete", { localId: uid })
     },
   }
 }

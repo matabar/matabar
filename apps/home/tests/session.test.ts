@@ -3,8 +3,16 @@ import { createAuth, SESSION_COOKIE_NAME, type KeyResolver } from "@workspace/au
 import { generateKeyPair, SignJWT, type CryptoKey } from "jose"
 
 import { devUser } from "../lib/server"
-import { identityToolkit, IdentityToolkitError, type IdentityToolkit } from "../lib/identity-toolkit"
-import { createSession, logout, me, SIGN_IN_MAX_AGE_SECONDS, type SessionDeps } from "../lib/session"
+import { identityToolkit, IdentityToolkitError, type IdentityToolkit, type UserRecord } from "../lib/identity-toolkit"
+import {
+  createSession,
+  currentUnrevokedUser,
+  deleteAccount,
+  logout,
+  me,
+  SIGN_IN_MAX_AGE_SECONDS,
+  type SessionDeps,
+} from "../lib/session"
 
 const projectId = "matabar-online-prod"
 const domain = "matabar.online"
@@ -36,18 +44,28 @@ function sessionCookieFor(authTime: number, uid = "uid-1") {
 interface FakeToolkit extends IdentityToolkit {
   created: string[]
   revoked: string[]
+  deleted: string[]
+  record: UserRecord | null
 }
 
 function fakeToolkit(issue: () => Promise<string>): FakeToolkit {
   const toolkit: FakeToolkit = {
     created: [],
     revoked: [],
+    deleted: [],
+    record: { disabled: false },
     async createSessionCookie(idToken) {
       toolkit.created.push(idToken)
       return issue()
     },
     async revokeSessions(uid) {
       toolkit.revoked.push(uid)
+    },
+    async lookupUser() {
+      return toolkit.record
+    },
+    async deleteUser(uid) {
+      toolkit.deleted.push(uid)
     },
   }
   return toolkit
@@ -247,5 +265,100 @@ describe("development user", () => {
     expect(devUser({ NODE_ENV: "production", HOME_DEV_USER: "Ada" })).toBeNull()
     expect(devUser({ NODE_ENV: "test", HOME_DEV_USER: "Ada" })).toBeNull()
     expect(devUser({ NODE_ENV: "development" })).toBeNull()
+  })
+})
+
+const withCookie = (cookie: string) => ({ cookie: `${SESSION_COOKIE_NAME}=${cookie}` })
+
+const deleteRequest = (fields: Record<string, string>, headers: Record<string, string> = {}) =>
+  new Request(`${origin}/api/account/delete`, { method: "POST", headers: { origin, ...headers }, body: new URLSearchParams(fields) })
+
+describe("revocation check", () => {
+  test("accepts a session signed in after the last revocation", async () => {
+    const cookie = await sessionCookieFor(nowSeconds - 60)
+    const toolkit = fakeToolkit(async () => "unused")
+    toolkit.record = { validSince: nowSeconds - 60, disabled: false }
+    const request = new Request(origin, { headers: withCookie(cookie) })
+    expect((await currentUnrevokedUser(request, deps(toolkit)))?.uid).toBe("uid-1")
+  })
+
+  test("refuses a revoked, disabled or deleted user", async () => {
+    const cookie = await sessionCookieFor(nowSeconds - 60)
+    const request = new Request(origin, { headers: withCookie(cookie) })
+    for (const record of [{ validSince: nowSeconds - 59, disabled: false }, { disabled: true }, null]) {
+      const toolkit = fakeToolkit(async () => "unused")
+      toolkit.record = record
+      expect(await currentUnrevokedUser(request, deps(toolkit))).toBeNull()
+    }
+  })
+})
+
+describe("POST /api/account/delete", () => {
+  test("deletes the user, clears the cookie and goes home", async () => {
+    const cookie = await sessionCookieFor(nowSeconds - 60, "uid-7")
+    const toolkit = fakeToolkit(async () => "unused")
+    const response = await deleteAccount(deleteRequest({ confirm: "delete" }, withCookie(cookie)), deps(toolkit))
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe("https://matabar.online/?deleted=1")
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=0")
+    expect(toolkit.deleted).toEqual(["uid-7"])
+  })
+
+  test("a revoked session cannot delete: it only loses its cookie", async () => {
+    const cookie = await sessionCookieFor(nowSeconds - 60)
+    const toolkit = fakeToolkit(async () => "unused")
+    toolkit.record = { validSince: nowSeconds, disabled: false }
+    const response = await deleteAccount(deleteRequest({ confirm: "delete" }, withCookie(cookie)), deps(toolkit))
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe("https://matabar.online/login")
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=0")
+    expect(toolkit.deleted).toEqual([])
+  })
+
+  test("needs the confirmation, a signed-in session and the site's origin", async () => {
+    const cookie = await sessionCookieFor(nowSeconds - 60)
+    const toolkit = fakeToolkit(async () => "unused")
+    expect((await deleteAccount(deleteRequest({}, withCookie(cookie)), deps(toolkit))).status).toBe(400)
+    const crossSite = await deleteAccount(deleteRequest({ confirm: "delete" }, { ...withCookie(cookie), origin: "https://evil.example" }), deps(toolkit))
+    expect(crossSite.status).toBe(403)
+    const anonymous = await deleteAccount(deleteRequest({ confirm: "delete" }), deps(toolkit))
+    expect(anonymous.headers.get("location")).toBe("https://matabar.online/login")
+    expect(toolkit.deleted).toEqual([])
+  })
+
+  test("reports a failure without deleting or logging personal data", async () => {
+    const cookie = await sessionCookieFor(nowSeconds - 60)
+    const logs: string[] = []
+    const toolkit = fakeToolkit(async () => "unused")
+    toolkit.lookupUser = async () => {
+      throw new IdentityToolkitError("lookupUser", 503)
+    }
+    const response = await deleteAccount(deleteRequest({ confirm: "delete" }, withCookie(cookie)), deps(toolkit, logs))
+    expect(response.status).toBe(502)
+    expect(response.headers.get("set-cookie")).toBeNull()
+    expect(toolkit.deleted).toEqual([])
+    expect(logs.join("\n")).not.toContain("person@example.com")
+  })
+})
+
+describe("identity toolkit lookups and deletion", () => {
+  test("reads validSince and disabled, and null for an unknown user", async () => {
+    let users: unknown[] | undefined = [{ localId: "u", validSince: "1700000000", disabled: true }]
+    const bodies: unknown[] = []
+    const fetcher = async (url: string, init?: RequestInit) => {
+      if (url.includes("metadata")) return Response.json({ access_token: "at", expires_in: 3600 })
+      bodies.push({ url, body: JSON.parse(String(init?.body)) })
+      return Response.json(url.endsWith("accounts:lookup") ? { users } : {})
+    }
+    const toolkit = identityToolkit({ projectId, fetch: fetcher })
+    expect(await toolkit.lookupUser("u")).toEqual({ validSince: 1700000000, disabled: true })
+    users = undefined
+    expect(await toolkit.lookupUser("u")).toBeNull()
+    await toolkit.deleteUser("u")
+    expect(bodies).toEqual([
+      { url: `https://identitytoolkit.googleapis.com/v1/projects/${projectId}/accounts:lookup`, body: { localId: ["u"] } },
+      { url: `https://identitytoolkit.googleapis.com/v1/projects/${projectId}/accounts:lookup`, body: { localId: ["u"] } },
+      { url: `https://identitytoolkit.googleapis.com/v1/projects/${projectId}/accounts:delete`, body: { localId: "u" } },
+    ])
   })
 })
