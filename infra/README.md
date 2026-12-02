@@ -442,6 +442,8 @@ Owner steps, in order (the unit stops at each one that needs the owner):
    To rotate the secret, add a new version the same way, then re-run the Deploy; the data source reads the latest version.
 5. **Publish** the app (Google Auth Platform, Audience, Publish app) once the privacy and terms pages are live. With only basic scopes no review is required. Without brand verification Google shows the domain instead of the app name. Brand verification is optional and needs the owner's own Search Console ownership of `matabar.online`; the existing ownership belongs to the apply service account.
 
+Second-key check, result (2026-12-03): initialization created "Browser key (auto created by Firebase)", unrestricted, with a broad Firebase API list. The owner deleted it, so only `home-web` remains. The configuration's `client.api_key` still names the deleted key. The sign-in design does not use it: the sign-in page in `apps/home` (added by the login pull request of #67) passes `home-web` to the auth handler. The handler could only pick up another key from `/__/firebase/init.json`, and that returns 404 because the project has no Firebase Hosting site or web app (checked 2026-12-03).
+
 ## Plan, deploy and drift
 
 The infra jobs `fmt`, `validate`, `tflint`, `trivy`, and `plan / terragrunt`
