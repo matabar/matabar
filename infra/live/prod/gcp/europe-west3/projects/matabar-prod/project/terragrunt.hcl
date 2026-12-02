@@ -45,5 +45,7 @@ inputs = {
     "iamcredentials.googleapis.com",
     "sts.googleapis.com",
     "dns.googleapis.com",
+    "run.googleapis.com",
+    "artifactregistry.googleapis.com",
   ]
 }

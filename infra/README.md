@@ -30,7 +30,7 @@ former repositories, including the private archive, have been deleted.
   - `infra/live/prod/gcp/europe-west3/region.hcl`: Region setting consumed by units
   - `infra/live/prod/gcp/europe-west3/bootstrap/tfstate/`: GCS state bucket (local backend)
   - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/project/`: GCP project (local backend, bootstrap tier)
-  - `infra/live/prod/gcp/europe-west3/bootstrap/github-wif/`: GitHub Actions identity (local backend)
+  - `infra/live/prod/gcp/europe-west3/bootstrap/github-wif/`: GitHub Actions identities (plan, apply, app deploy; local backend)
   - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online/`: `matabar.online` zone
   - `infra/live/prod/github/repos/`: this repository's settings, Pages, branch rules, production environment
 
@@ -307,20 +307,58 @@ The project unit enables `dns.googleapis.com`. The plan service account gets
 
 `bootstrap/github-wif` is a bootstrap-tier unit with **local** state. Apply it
 with your user credentials after the project and the state bucket. It creates
-a Workload Identity pool and two service accounts:
+a Workload Identity pool and three CI service accounts (plus the app's runtime account):
 
 - `github-tf-plan` can read the project and the state bucket. Pull-request
   plans use it and do not lock state.
 - `github-tf-apply` can write state and lock it. Only a token minted for
   `refs/heads/main` in the `production` GitHub environment can impersonate it.
+- `github-deploy-home` pushes the app image and deploys Cloud Run
+  revisions. Only a token from the deploy workflow on `refs/heads/main` can
+  impersonate it (see "Cloud Run foundation").
 
 CI never plans or applies this unit. There are no JSON service-account keys.
 After apply, copy the outputs into GitHub repository variables
 `WIF_PLAN_PROVIDER`, `WIF_PLAN_SERVICE_ACCOUNT`, `WIF_APPLY_PROVIDER`, and
-`WIF_APPLY_SERVICE_ACCOUNT`.
+`WIF_APPLY_SERVICE_ACCOUNT`; the app deploy identity adds `WIF_DEPLOY_PROVIDER` and
+`WIF_DEPLOY_SERVICE_ACCOUNT`.
 
 Back up `bootstrap/github-wif/terraform.tfstate`. It is gitignored. Losing it
 means importing the pool and service accounts.
+
+## Cloud Run foundation (owner steps, bootstrap tier)
+
+Phase 1 of [#64](https://github.com/matabar/matabar/issues/64) ([#65](https://github.com/matabar/matabar/issues/65)) hosts the app `apps/home` on Cloud Run in `europe-west4`. The prerequisites below sit in the two bootstrap-tier units, so **the owner applies them locally and CI never does**. The units that use them (Artifact Registry, the Cloud Run service, the domain mapping) are CI-applied and arrive in later pull requests; do not merge those before these steps are done.
+
+What the bootstrap change contains:
+
+- `projects/matabar-prod/project` enables `run.googleapis.com` and `artifactregistry.googleapis.com`.
+- `bootstrap/github-wif` adds:
+  - **Apply roles** `roles/artifactregistry.admin` and `roles/run.admin` for the apply service account, so the CI-applied units can create the repository and the service (including the public invoker binding). It gets **no** service-account admin role: CI must not be able to rewrite service-account IAM, including its own trust.
+  - **Plan roles** `roles/run.viewer` and `roles/artifactregistry.reader` for the read-only plan service account, plus the custom role `planRunReader` (`run.domainmappings.get|list`, `artifactregistry.repositories.getIamPolicy`), so pull-request and drift plans of the Cloud Run units can refresh their resources. Without them those plans fail with 403.
+  - **The runtime service account** `home-run`, created here with no roles. The apply and deploy service accounts get `roles/iam.serviceAccountUser` on this one account only, so they can attach it to the Cloud Run service and deploy revisions as it; the later units need no further service-account grant. The Cloud Run unit refers to it by its fixed id (`home-run`), never by an output.
+  - **A custom role** `runDomainMappingsAdmin` (`run.domainmappings.create|delete|get|list|update`) for the apply service account. Google documents that predefined Cloud Run roles do not cover domain mappings and names `Project > Editor`; the custom role keeps the grant narrow. The permission names could not be checked without credentials. If the apply fails with an invalid permission, correct `domain_mapping_permissions` in the module; as a last resort grant `roles/editor` to the apply service account instead (Trivy flags that as GCP-0007, so it would need an inline ignore with the reason).
+  - **A deploy identity**: service account `github-deploy-home` and a provider `github-deploy` in the existing pool. The provider accepts only tokens from `refs/heads/main` of this repository whose `job_workflow_ref` is `.github/workflows/deploy-home.yml`; the service account is bound to that workflow ref only (the plan and apply providers do not map `job_workflow_ref`, so their tokens cannot use it, and the deploy provider maps neither `repository` nor `environment`, so its tokens match neither the plan nor the apply binding). The deploy workflow must never use the `pull_request_target` trigger, which runs on the default branch and would satisfy the condition. It has no project roles: the repository and service grants are made by the units that create those resources. It never runs OpenTofu and has no `production` approval, so a merge to `main` that changes the app deploys it.
+
+Owner steps, in order:
+
+1. Apply the two units with user credentials, as in "Bootstrap and cutover":
+   ```bash
+   terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/project apply
+   terragrunt --working-dir infra/live/prod/gcp/europe-west3/bootstrap/github-wif apply
+   ```
+   Read the plan first: the project unit should only add two services; `github-wif` should add the custom role, its IAM member, a second custom role (`planRunReader`) and its member, four project role members (two apply, two plan), the deploy and runtime service accounts, the deploy provider and its binding, and two act-as bindings on the runtime account. Nothing existing changes or is destroyed.
+2. Copy the new `github-wif` outputs into repository variables on `matabar/matabar`:
+
+   | Variable | Output |
+   | --- | --- |
+   | `WIF_DEPLOY_PROVIDER` | `deploy_workload_identity_provider` |
+   | `WIF_DEPLOY_SERVICE_ACCOUNT` | `deploy_service_account` |
+3. Verify `matabar.online` in [Google Search Console](https://search.google.com/search-console) as a **Domain** property. Google shows a TXT record; add it at the apex of the Cloud DNS zone by hand (it is not managed by OpenTofu, and an unmanaged record set is left alone; if the apex ever gets a managed TXT record set, merge the value into it). Verification is per Google account, and Cloud Run only lets a verified owner create a mapping.
+4. In Search Console, open Settings, Users and permissions, and add the apply service account (`github-tf-apply@<project>.iam.gserviceaccount.com`) as an **Owner** of that property ("verified owner"). Without it the CI apply cannot create the domain mapping.
+5. Tell the orchestrating session or the pull request that this is done. Back up the updated `github-wif/terraform.tfstate`.
+
+Cloud Run domain mappings are a preview feature; `europe-west4` is a supported region.
 
 ## Plan, deploy and drift
 

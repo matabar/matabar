@@ -53,9 +53,19 @@ inputs = {
   plan_project_roles = [
     "roles/browser",
     "roles/dns.reader",
+    # Read access for plans of the europe-west4 units; the module adds a
+    # custom role for what these two lack (domain mappings, repository IAM).
+    "roles/run.viewer",
+    "roles/artifactregistry.reader",
   ]
   apply_project_roles = [
     "roles/browser",
     "roles/dns.admin",
+    # europe-west4 units: Artifact Registry and Cloud Run. Domain mappings come
+    # from the custom role in the module; acting as the runtime service account
+    # is granted on that one account in the module. No service-account admin
+    # role: CI must not be able to change its own or another identity's trust.
+    "roles/artifactregistry.admin",
+    "roles/run.admin",
   ]
 }
