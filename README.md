@@ -16,7 +16,7 @@ The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `CODE
 | `packages/ui/` | shadcn/ui components shared by the apps (`@workspace/ui`) | [packages/ui/README.md](packages/ui/README.md) |
 | `apps/home/` | The site (project `home`): a Next.js app on Bun, built as a container for Cloud Run; `matabar.online` is still served from GitHub Pages by its frozen `legacy/` page | [apps/home/README.md](apps/home/README.md) |
 
-CI lives in `.github/workflows/`: `pr-checks`, `deploy`, `drift` and `terragrunt-run` serve infra (see its README); `pages` publishes the legacy page.
+CI lives in `.github/workflows/`: `pr-checks`, `deploy`, `drift` and `terragrunt-run` serve infra (see its README); `pages` publishes the legacy page and `deploy-home` deploys `apps/home` to Cloud Run (see its README).
 
 Future deployables go under `apps/<name>` and shared code under `packages/<name>`. A new project adds a directory; nothing existing moves (see [Adding a project](#adding-a-project)).
 
