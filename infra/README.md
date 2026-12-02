@@ -372,9 +372,18 @@ Two CI-applied units in `europe-west4` (see "Cloud Run foundation" for the boots
 - `artifact-registry`: the Docker repository `home`. The deploy service account may push (`roles/artifactregistry.writer` on this repository only). Cleanup policy: keep the 10 most recent versions, delete anything older than 30 days. Reading is the Cloud Run service agent's job; it works in the same project without a grant.
 - `cloud-run/home`: the Cloud Run v2 service `home`: scale to zero, at most 2 instances, 1 CPU and 512 Mi, runs as the runtime service account `home-run` (created by `github-wif`, no roles). **Unauthenticated invocations are allowed on purpose** (`allUsers` has `roles/run.invoker`): it is a public website. The Trivy checks in this repository have nothing for Cloud Run, so no exception is needed; if a future Trivy version adds one, put a single inline `#trivy:ignore` with this reason on that resource. The deploy service account gets `roles/run.developer` on this service only (it cannot change its IAM policy).
 
-**Who owns the running image.** OpenTofu creates the service with Google's public `hello` image as a placeholder and ignores later changes to the image, revision name and client fields (`lifecycle.ignore_changes`). The deploy workflow (`.github/workflows/deploy-home.yml`) builds `apps/home`, pushes it to this repository tagged with the commit and deploys it as a new revision. A plan therefore stays clean after each deploy, and an OpenTofu apply never rolls the site back to the placeholder. Everything else about the service (scaling, CPU, memory, ingress, IAM) is OpenTofu's and is changed here.
+**Who owns the running image.** OpenTofu creates the service with Google's public `hello` image as a placeholder and ignores later changes to the image, revision name and client fields (`lifecycle.ignore_changes`). The deploy workflow (`.github/workflows/deploy-home.yml`, added by the next pull request of the phase) builds `apps/home`, pushes it to this repository tagged with the commit and deploys it as a new revision. A plan therefore stays clean after each deploy, and an OpenTofu apply never rolls the site back to the placeholder. Everything else about the service (scaling, CPU, memory, ingress, IAM) is OpenTofu's and is changed here.
 
-The service runs from the placeholder until the first deploy (run the deploy workflow from the Actions tab once). The units refer to the runtime and deploy service accounts by their fixed addresses in `infra/live/prod/env.hcl`, never by `github-wif` outputs (that unit has local state). They list the bootstrap units in `dependencies` for ordering only.
+The service runs from the placeholder until the first deploy (run the deploy workflow, added by the next pull request of the phase, from the Actions tab once).
+
+**Owner step, once per new unit: seed the remote state.** The read-only plan identity cannot create the state lock object, so the first pull-request plan of a unit fails with `storage.objects.create` denied until the owner has run `init` with user credentials (the same step as for the DNS and GitHub units in "Bootstrap and cutover"):
+
+```bash
+terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/artifact-registry init
+terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home init
+```
+
+The domain mapping unit needs the same step when it is added. The units refer to the runtime and deploy service accounts by their fixed addresses in `infra/live/prod/env.hcl`, never by `github-wif` outputs (that unit has local state). They list the bootstrap units in `dependencies` for ordering only.
 
 ## Plan, deploy and drift
 
