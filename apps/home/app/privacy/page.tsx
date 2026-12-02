@@ -61,7 +61,7 @@ export default function Privacy() {
       <p>
         Open the account page while signed in and choose <strong>Delete account</strong>. Your account and the data above
         are removed from Identity Platform at once and the cookie in that browser is cleared. A session still open in
-        another browser can no longer change or delete anything and expires within 14 days. There is no other contact
+        another browser can no longer manage or delete the account, and expires within 14 days. There is no other contact
         address for privacy requests: deletion is self-service.
       </p>
 

@@ -12,7 +12,6 @@ test("the landing page shows the domain as its heading", () => {
   expect(html).toContain("matabar.online")
 })
 
-
 test("the landing page links to the privacy and terms pages", () => {
   expect(html).toContain('href="/privacy"')
   expect(html).toContain('href="/terms"')
