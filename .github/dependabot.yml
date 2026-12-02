@@ -29,15 +29,20 @@ updates:
   # bun.lock. A lockfile change affects every project. bun, lychee and the
   # infra tools are pinned in .tool-versions files, which no Dependabot
   # ecosystem reads: bump them by hand.
+  # Only the root: it reads every Bun workspace (apps/*, packages/*) and updates
+  # bun.lock. Listing workspace directories too opens duplicate pull requests
+  # that change a package.json without the lockfile.
   - package-ecosystem: bun
-    directories:
-      - /
-      - /packages/*
-      - /apps/*
+    directory: /
     schedule:
       interval: weekly
     labels:
       - dependencies
+    # The default title for a dev dependency is chore(deps-dev), and deps-dev
+    # is not an allowed scope (AGENTS.md, Commit scopes).
+    commit-message:
+      prefix: chore(deps)
+      prefix-development: chore(deps)
     ignore:
       # typescript-eslint does not support TypeScript 7 yet.
       - dependency-name: typescript
