@@ -116,7 +116,7 @@ variable "plan_extra_permissions" {
 
 variable "identity_platform_config_permissions" {
   type        = list(string)
-  description = "Permissions of the custom role that lets the apply service account initialize and configure Identity Platform and its Google provider. roles/identityplatform.admin would also give it every user and session."
+  description = "Permissions of the custom role that lets the apply service account configure Identity Platform and its Google provider (the owner initializes it once; see infra/README.md). roles/identityplatform.admin would also give it every user and session."
   default = [
     "firebaseauth.configs.create",
     "firebaseauth.configs.get",
