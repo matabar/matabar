@@ -23,6 +23,7 @@ former repositories, including the private archive, have been deleted.
   - `infra/modules/gcp/github-wif`: Workload Identity Federation for GitHub Actions
   - `infra/modules/gcp/artifact-registry`: Docker repository with cleanup policies and writer members
   - `infra/modules/gcp/cloud-run-service`: Cloud Run v2 service that scales to zero, optionally public
+  - `infra/modules/gcp/cloud-run-domain-mapping`: Cloud Run domain mapping (preview feature)
   - `infra/modules/github/repos`: This repository: Pages, vulnerability alerts, branch rules, and the production environment
 - `.github/workflows/`: `pr-checks` (Nx-driven fmt, validate, tflint, trivy, plus plan), `deploy` (plan and gated apply on `main`), `drift` (daily plan), and `terragrunt-run` (shared plan/apply). The `pages` workflow belongs to the site; see [`apps/home/README.md`](../apps/home/README.md).
 - `infra/live/`: Live infrastructure configurations.
@@ -37,6 +38,7 @@ former repositories, including the private archive, have been deleted.
   - `infra/live/prod/gcp/europe-west4/region.hcl`: region of the Cloud Run units (Cloud Run domain mappings are not offered in `europe-west3`)
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/artifact-registry/`: Docker repository `home`
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home/`: Cloud Run service `home`
+  - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home-domain/`: domain mapping for `home.matabar.online`
   - `infra/live/prod/github/repos/`: this repository's settings, Pages, branch rules, production environment
 
 ## State Backend
@@ -298,6 +300,8 @@ The `_github-pages-challenge-matabar` TXT record is omitted until
 domain is saved. Set the same value as a GitHub repository variable before CI
 applies the zone, or a later apply will not keep the record.
 
+The `home` CNAME is the Cloud Run preview address (see "Preview address" under "Cloud Run service"); phase 2 of #64 removes it.
+
 `enable_email_forwarding` is `false`. Set it to `true` to publish ImprovMX MX
 records (`10 mx1.improvmx.com.`, `20 mx2.improvmx.com.`) and SPF
 `v=spf1 include:spf.improvmx.com ~all`. That flag does not create an ImprovMX
@@ -383,7 +387,15 @@ terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/
 terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home init
 ```
 
-The domain mapping unit needs the same step when it is added. The units refer to the runtime and deploy service accounts by their fixed addresses in `infra/live/prod/env.hcl`, never by `github-wif` outputs (that unit has local state). They list the bootstrap units in `dependencies` for ordering only.
+The domain mapping unit needs the same step:
+
+```bash
+terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home-domain init
+```
+
+### Preview address `home.matabar.online`
+
+`cloud-run/home-domain` maps `home.matabar.online` to the service, and the DNS unit publishes `home` as a CNAME to `ghs.googlehosted.com.` (the address Cloud Run domain mappings answer on). This is the temporary preview address of phase 1 of [#64](https://github.com/matabar/matabar/issues/64); `matabar.online` itself stays on GitHub Pages. Phase 2 removes both. Creating the mapping needs the apply service account to be a verified owner of `matabar.online` in Search Console (owner steps under "Cloud Run foundation"); until then the apply of this unit fails with a domain-ownership error. Google issues the managed certificate once the record resolves, which can take minutes to an hour; `https://home.matabar.online` answers after that. Check the record Google expects with the unit's `resource_records` output: if it differs from the CNAME in the DNS unit, change the DNS unit. The units refer to the runtime and deploy service accounts by their fixed addresses in `infra/live/prod/env.hcl`, never by `github-wif` outputs (that unit has local state). They list the bootstrap units in `dependencies` for ordering only.
 
 ## Plan, deploy and drift
 

@@ -50,6 +50,17 @@ locals {
     }
   }
 
+  # Temporary preview address of the Cloud Run site (phase 1 of #64; phase 2
+  # removes it). Cloud Run domain mappings answer on ghs.googlehosted.com.
+  home_preview_record = {
+    home = {
+      name    = "home"
+      type    = "CNAME"
+      ttl     = 3600
+      rrdatas = ["ghs.googlehosted.com."]
+    }
+  }
+
   pages_challenge_record = {
     github_pages_challenge = {
       name    = "_github-pages-challenge-${local.env.github_owner}"
@@ -103,6 +114,7 @@ inputs = {
   dnssec_enabled = true
   record_sets = merge(
     local.pages_records,
+    local.home_preview_record,
     local.github_pages_challenge == "" ? {} : local.pages_challenge_record,
     local.enable_email_forwarding ? local.email_forwarding_records : {},
   )
