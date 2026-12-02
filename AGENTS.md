@@ -23,7 +23,7 @@
     - Plan documentation updates as first-class citizens in every task.
 
 ## Infrastructure Conventions
-- **Infrastructure as code, one exception**: Every resource and setting is managed by OpenTofu. The single exception is the Google Auth Platform configuration (branding, audience including publishing status and test users, data access scopes) and one Web OAuth client, which no Google API or provider resource can create; they are made once in the console. Nothing else may be created or changed in the console. The list, the reasons and the evidence are in `infra/README.md` ("The one console exception").
+- **Infrastructure as code, one exception**: Every cloud resource and setting is managed by OpenTofu, and nothing is made or changed in the Google Cloud console. The single exception is the Google Auth Platform configuration (branding, audience including publishing status and test users, data access scopes) and one Web OAuth client, which no Google API or provider resource can create; they are made once in the console. Nothing else may be created or changed in the console. The list, the reasons and the evidence are in `infra/README.md` ("The one console exception").
 - **Cloud Providers**: GCP under `infra/live/prod/gcp/`. The provider block is generated via `provider.hcl`.
 - **State Backend**: All units use the GCS backend (`matabar-prod-tfstate`) defined in `infra/root.hcl`.
 - **Bootstrap Tier**: `projects/matabar-prod/project`, `bootstrap/tfstate`, and `bootstrap/github-wif` intentionally override `remote_state` to a **local** backend. Do NOT remove these overrides. The project and the state bucket must exist before GCS-backed state is usable, and CI must not rewrite its own Workload Identity trust.

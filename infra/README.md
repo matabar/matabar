@@ -426,15 +426,15 @@ Phase 2 of [#64](https://github.com/matabar/matabar/issues/64) ([#66](https://gi
 
 ## The one console exception: Google Auth Platform
 
-Everything in this project is managed by OpenTofu, with one exception, which the owner accepted on 2026-12-03 ([#67](https://github.com/matabar/matabar/issues/67)). Google sign-in needs two things that no Google API and no OpenTofu resource can create, so they are made once in the Google Cloud console, in project `matabar-online-prod`:
+Every cloud resource and setting is managed by OpenTofu, and nothing is made or changed in the Google Cloud console, with one exception, which the owner accepted on 2026-12-03 ([#67](https://github.com/matabar/matabar/issues/67)). Google sign-in needs two things that no Google API and no OpenTofu resource can create, so they are made once in the Google Cloud console, in project `matabar-online-prod`:
 
 1. **Google Auth Platform configuration** (Branding, Audience, Data access):
-   - **Branding**: the app name, user support email, developer contact email, home page `https://matabar.online/`, privacy policy `https://matabar.online/privacy`, terms `https://matabar.online/terms`, and the authorized domain `matabar.online`. Brand verification, if ever wanted, is part of this too.
+   - **Branding**: the app name, user support email, developer contact email, home page `https://matabar.online/`, privacy policy `https://matabar.online/privacy`, terms `https://matabar.online/terms`, and the authorized domain `matabar.online`. Brand verification, if ever wanted, is part of this too (it also needs the owner's own Search Console ownership of `matabar.online`; see "Sign-in").
    - **Audience**: user type External, the publishing status (Testing or In production, and the switch between them), and the list of test users while in Testing.
    - **Data access**: only the scopes `openid`, `email` and `profile`.
-2. **One OAuth 2.0 client**, of type Web application, with JavaScript origin `https://matabar.online` and redirect URI `https://matabar.online/__/auth/handler`.
+2. **One OAuth 2.0 client**, of type Web application, with JavaScript origin `https://matabar.online` and redirect URI `https://matabar.online/__/auth/handler`, including rotating its secret (then add the new value as a Secret Manager version). Google deletes OAuth clients unused for six months; sign-ins keep this one in use.
 
-Nothing else may be created or changed in the console. Every other resource and setting, including what uses the client, is code: the Google provider in Identity Platform (`google_client_id` in the `identity-platform` unit), the Secret Manager secret that holds the client secret, and its IAM. The client ID is public and committed. The client secret goes from the console straight into Secret Manager with `gcloud secrets versions add`, never through the repository (see "Sign-in"). The drift plan cannot see the console-made items: a change to them shows up only as a sign-in failure.
+Nothing else may be created or changed in the console. The other hand-run steps are scripted commands, not console changes, and are documented where they apply: the bootstrap-tier applies, the one-time `initializeAuth` call, adding the secret value, and the GitHub labels. Every other resource and setting, including what uses the client, is code: the Google provider in Identity Platform (`google_client_id` in the `identity-platform` unit), the Secret Manager secret that holds the client secret, and its IAM. The client ID is public and committed. The client secret goes from the console straight into Secret Manager with `gcloud secrets versions add`, never through the repository (see "Sign-in"). The drift plan cannot see the console-made items: a change to them shows up only as a sign-in failure.
 
 Why no code can do this (checked 2026-12-03, `hashicorp/google` and `google-beta` 8.12.0):
 
