@@ -1,6 +1,6 @@
 # matabar
 
-Monorepo for the `matabar.online` stack: GCP foundation, DNS, GitHub configuration, and the static site, managed with OpenTofu and Terragrunt.
+Monorepo for the `matabar.online` stack: GCP foundation, DNS, GitHub configuration, and the site (Next.js on Cloud Run), managed with OpenTofu and Terragrunt. The only things made in the Google Cloud console are the Google Auth Platform configuration and one OAuth client, which no API can create (see [infra/README.md](infra/README.md#the-one-console-exception-google-auth-platform)).
 
 This repository is public. Its history was rewritten on 2026-11-27 to drop
 author email addresses and the retired VM stack's SSH allowlist IPs. Never
