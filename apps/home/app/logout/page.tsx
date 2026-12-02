@@ -28,8 +28,7 @@ export default async function LogoutPage({ searchParams }: { searchParams: Promi
       <h1 className="mb-4 text-2xl font-bold">Log out</h1>
       <p className="mb-8">
         Signed in as {user.name ?? user.email ?? "you"}. Logging out removes the session cookie from this browser and
-        revokes your other sessions: in other browsers they can no longer change your account, and they expire within 14
-        days.
+        revokes your sessions in other browsers; those expire within 14 days.
       </p>
       <form method="post" action="/api/logout">
         <input type="hidden" name="return" value={returnTo} />

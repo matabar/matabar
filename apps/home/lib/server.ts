@@ -12,9 +12,9 @@ import type { SessionDeps } from "./session"
  * `next dev`, every request is signed in as that fake user instead. It never
  * applies to a production build.
  */
-function devUser(): User | null {
-  const name = process.env.HOME_DEV_USER
-  if (process.env.NODE_ENV !== "development" || !name) return null
+export function devUser(env: Record<string, string | undefined> = process.env): User | null {
+  const name = env.HOME_DEV_USER
+  if (env.NODE_ENV !== "development" || !name) return null
   const now = Math.floor(Date.now() / 1000)
   return { uid: "dev-user", name, email: "dev@example.invalid", authTime: now, issuedAt: now, expiresAt: now + 3600 }
 }
@@ -31,8 +31,11 @@ const keys = googleSessionKeys()
 export const auth = withDevUser(createAuth({ keys }))
 
 export const sessionDeps: SessionDeps = {
-  // `next dev` serves http://localhost:3000; production only accepts the site.
-  origin: process.env.NODE_ENV === "development" ? "http://localhost:3000" : `https://${matabar.domain}`,
+  // `next dev` serves http://localhost:$PORT (3000); production only accepts the site.
+  origin:
+    process.env.NODE_ENV === "development"
+      ? `http://localhost:${process.env.PORT ?? "3000"}`
+      : `https://${matabar.domain}`,
   domain: matabar.domain,
   projectId: matabar.projectId,
   auth,

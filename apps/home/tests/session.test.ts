@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test"
 import { createAuth, SESSION_COOKIE_NAME, type KeyResolver } from "@workspace/auth"
 import { generateKeyPair, SignJWT, type CryptoKey } from "jose"
 
+import { devUser } from "../lib/server"
 import { identityToolkit, IdentityToolkitError, type IdentityToolkit } from "../lib/identity-toolkit"
 import { createSession, logout, me, SIGN_IN_MAX_AGE_SECONDS, type SessionDeps } from "../lib/session"
 
@@ -94,6 +95,12 @@ describe("POST /api/session", () => {
       const response = await createSession(post({ idToken: "t" }, headers), deps(toolkit))
       expect(response.status).toBe(403)
     }
+    const noOrigin = new Request(`${origin}/api/session`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ idToken: "t" }),
+    })
+    expect((await createSession(noOrigin, deps(toolkit))).status).toBe(403)
     expect(toolkit.created).toEqual([])
   })
 
@@ -128,7 +135,7 @@ describe("POST /api/session", () => {
     const forged = fakeToolkit(async () => "not-a-session-cookie")
     expect((await createSession(post({ idToken: "secret-id-token" }), deps(forged, logs))).status).toBe(502)
 
-    expect(logs.length).toBe(2)
+    expect(logs.length).toBe(3)
     expect(logs.join("\n")).not.toContain("secret-id-token")
   })
 })
@@ -191,6 +198,7 @@ describe("GET /api/me", () => {
       user: { uid: "uid-1", name: "Test Person", email: "person@example.com" },
     })
     expect(signedIn.headers.get("cache-control")).toBe("no-store")
+    expect(signedIn.headers.get("vary")).toBe("Cookie")
 
     const anonymous = await me(new Request(`${origin}/api/me`), d)
     expect(await anonymous.json()).toEqual({ user: null })
@@ -230,5 +238,14 @@ describe("identity toolkit client", () => {
     expect(error).toBeInstanceOf(IdentityToolkitError)
     expect((error as IdentityToolkitError).status).toBe(400)
     expect((error as Error).message).not.toContain("id-token")
+  })
+})
+
+describe("development user", () => {
+  test("applies only under next dev with HOME_DEV_USER set", () => {
+    expect(devUser({ NODE_ENV: "development", HOME_DEV_USER: "Ada" })?.name).toBe("Ada")
+    expect(devUser({ NODE_ENV: "production", HOME_DEV_USER: "Ada" })).toBeNull()
+    expect(devUser({ NODE_ENV: "test", HOME_DEV_USER: "Ada" })).toBeNull()
+    expect(devUser({ NODE_ENV: "development" })).toBeNull()
   })
 })

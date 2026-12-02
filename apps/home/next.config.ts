@@ -14,10 +14,12 @@ const wwwRedirect = {
 // "redirect best practices", option 3): authDomain is matabar.online, so the
 // popup and its storage stay first-party and Google shows matabar.online.
 // The OAuth redirect URI is https://matabar.online/__/auth/handler.
-const firebaseHelper = "https://matabar-online-prod.firebaseapp.com"
+// /__/firebase/init.json is deliberately not proxied: Next answers 404, so the
+// helper always uses the API key the page passes (home-web), never a project
+// default key. The proxy forwards the browser's cookies to firebaseapp.com
+// (Google); see apps/home/README.md.
 const firebaseRewrites = [
-  { source: "/__/auth/:path*", destination: `${firebaseHelper}/__/auth/:path*` },
-  { source: "/__/firebase/init.json", destination: `${firebaseHelper}/__/firebase/init.json` },
+  { source: "/__/auth/:path*", destination: "https://matabar-online-prod.firebaseapp.com/__/auth/:path*" },
 ]
 
 const nextConfig: NextConfig = {

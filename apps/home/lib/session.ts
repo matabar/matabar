@@ -63,9 +63,10 @@ export async function createSession(request: Request, deps: SessionDeps): Promis
   try {
     cookie = await deps.toolkit.createSessionCookie(idToken, SESSION_MAX_AGE_SECONDS)
   } catch (error) {
-    // Google answers 400 for an invalid or expired ID token.
-    if (error instanceof IdentityToolkitError && error.status === 400) return text(401, "sign-in not accepted")
     log(`session: ${error instanceof IdentityToolkitError ? error.message : "unexpected error"}`)
+    // Google answers 400 for an invalid or expired ID token (and for some
+    // misconfigurations, hence the log line above).
+    if (error instanceof IdentityToolkitError && error.status === 400) return text(401, "sign-in not accepted")
     return text(502, "sign-in service unavailable")
   }
 

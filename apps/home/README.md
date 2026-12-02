@@ -9,7 +9,7 @@ The site for `matabar.online`: a Next.js app built with shadcn/ui (`@workspace/u
 - `app/`: the App Router routes and `globals.css` (the shadcn theme tokens set to the page's terminal colours). Routes: `/` (landing page, links to the two below), `/login` and `/logout`, the API routes under `app/api/` (see "Sign-in"), `/privacy` (what sign-in stores, the one session cookie, self-service deletion, no contact address by design), `/terms` (terms of use). The two text pages share `app/_components/document.tsx`; they are the privacy and terms links of the Google OAuth consent screen ([#67](https://github.com/matabar/matabar/issues/67)).
 - `lib/`: server code for sign-in (`session.ts`: the session, logout and "who am I" logic, independent of Next.js; `identity-toolkit.ts`: the Identity Platform admin calls; `server.ts`: the per-process instances and the development user; `firebase-config.ts`: the public client configuration).
 - `tests/`: `bun test` tests.
-- `next.config.ts`: `output: "standalone"`, a permanent redirect from `www.matabar.online` to the apex (host match, path and query kept; `image-smoke.sh` checks it), `@workspace/ui` and `@workspace/auth` transpiled, the `/__/auth/*` and `/__/firebase/init.json` proxy to Firebase (see "Sign-in"), image optimisation off (it needs `sharp`, a native module, and the page has no images).
+- `next.config.ts`: `output: "standalone"`, a permanent redirect from `www.matabar.online` to the apex (host match, path and query kept; `image-smoke.sh` checks it), `@workspace/ui` and `@workspace/auth` transpiled, the `/__/auth/*` proxy to Firebase (see "Sign-in"), image optimisation off (it needs `sharp`, a native module, and the page has no images).
 - `Dockerfile`: two Bun stages (`oven/bun:1.4.5-slim`, the same Bun as the root `.tool-versions`); the build context is the repository root. The image listens on `PORT` (8080) and runs as the non-root `bun` user.
 - `scripts/image-smoke.sh`: what the `image` target runs.
 
@@ -27,10 +27,10 @@ Google sign-in through GCP Identity Platform ([#67](https://github.com/matabar/m
 
 Every `return` goes through `safeReturnUrl`: only `https://` addresses on `matabar.online` or a subdomain, anything else gives the home page.
 
-- **Browser method.** `authDomain` is `matabar.online`, and `next.config.ts` proxies `/__/auth/*` (and `/__/firebase/init.json`, which answers 404 because there is no Firebase Hosting site) to `matabar-online-prod.firebaseapp.com`, as in option 3 of Firebase's [redirect best practices](https://firebase.google.com/docs/auth/web/redirect-best-practices). The popup and its storage are first-party, so sign-in works with third-party storage blocked, and Google shows `matabar.online`. The OAuth client's redirect URI is `https://matabar.online/__/auth/handler`.
+- **Browser method.** `authDomain` is `matabar.online`, and `next.config.ts` proxies `/__/auth/*` to `matabar-online-prod.firebaseapp.com`, as in option 3 of Firebase's [redirect best practices](https://firebase.google.com/docs/auth/web/redirect-best-practices). The popup and its storage are first-party, so sign-in works with third-party storage blocked, and Google shows `matabar.online`. The OAuth client's redirect URI is `https://matabar.online/__/auth/handler`. `/__/firebase/init.json` is deliberately not proxied: the helper fetches it, and with Next's 404 it always uses the key the page passes (`home-web`), never a project default key. The proxy forwards the browser's request headers, cookies included, to `firebaseapp.com` (Google); a signed-in visitor never reaches `/login`, so the session cookie is rarely among them.
 - **Public configuration.** `lib/firebase-config.ts` holds the API key `home-web`. It is public by design: restricted to the Identity Toolkit and Secure Token APIs and to `https://matabar.online/*`.
 - **No key, no secret at runtime.** The server calls the Identity Platform admin API with an access token from the Cloud Run metadata server, as the runtime service account. Its custom role `homeAuthUsers` allows creating sessions and reading, updating (revoking) and deleting users, nothing else.
-- **Logs.** Failures log the operation and HTTP status only: never a token, a cookie or an email address.
+- **Logs.** Failures log the operation and HTTP status only: never a token, a cookie or an email address. Cloud Run's request log keeps every URL, so it records Google's redirect to `/__/auth/handler`, including its one-time authorization code (used at once and useless afterwards).
 - **Sign-in only on `matabar.online`.** Identity Platform's only authorized domain and the API key's only referrer are `https://matabar.online`, so sign-in cannot work from a local server or a preview.
 
 ### Local development without real credentials
@@ -39,7 +39,7 @@ Every `return` goes through `safeReturnUrl`: only `https://` addresses on `matab
 cd apps/home && HOME_DEV_USER="Ada" bun --bun run next dev
 ```
 
-`HOME_DEV_USER` signs every request in as a fake user with that name (only under `next dev`; a production build ignores it), so signed-in pages can be built without Google. `/api/logout` accepts posts from `http://localhost:3000` in development. Without `HOME_DEV_USER` you are signed out; "Continue with Google" fails locally by design.
+`HOME_DEV_USER` signs every request in as a fake user with that name (only under `next dev`; a production build ignores it), so signed-in pages can be built without Google. `/api/logout` accepts posts from `http://localhost:$PORT` (3000 by default) in development. Without `HOME_DEV_USER` you are signed out; "Continue with Google" fails locally by design.
 
 ## Develop
 

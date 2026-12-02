@@ -11,7 +11,7 @@ import {
   type Auth,
   signOut,
 } from "firebase/auth"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { firebaseConfig } from "../../lib/firebase-config"
 
@@ -35,6 +35,13 @@ type State = { kind: "idle" } | { kind: "busy" } | { kind: "error"; message: str
  */
 export function SignIn({ returnTo }: { returnTo: string }) {
   const [state, setState] = useState<State>({ kind: "idle" })
+
+  // Create the SDK before the click: on Safari, iOS and mobile browsers it then
+  // preloads its helper iframe, so the popup opens within the click's user
+  // activation instead of being blocked.
+  useEffect(() => {
+    getFirebaseAuth()
+  }, [])
 
   async function signIn() {
     setState({ kind: "busy" })
