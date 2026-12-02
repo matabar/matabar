@@ -8,7 +8,7 @@ The site for `matabar.online`: a Next.js app built with shadcn/ui (`@workspace/u
 
 - `app/`: the App Router routes and `globals.css` (the shadcn theme tokens set to the page's terminal colours).
 - `tests/`: `bun test` tests.
-- `next.config.ts`: `output: "standalone"`, `@workspace/ui` transpiled, image optimisation off (it needs `sharp`, a native module, and the page has no images).
+- `next.config.ts`: `output: "standalone"`, a permanent redirect from `www.matabar.online` to the apex (host match, path and query kept; `image-smoke.sh` checks it), `@workspace/ui` transpiled, image optimisation off (it needs `sharp`, a native module, and the page has no images).
 - `Dockerfile`: two Bun stages (`oven/bun:1.4.0-slim`, the same Bun as the root `.tool-versions`); the build context is the repository root. The image listens on `PORT` (8080) and runs as the non-root `bun` user.
 - `legacy/index.html`: the frozen static page that GitHub Pages still serves. Phase 2 deletes it, the `pages` workflow and the `build-pages` target.
 - `scripts/image-smoke.sh`: what the `image` target runs.
