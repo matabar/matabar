@@ -6,8 +6,8 @@ The site for `matabar.online`: a Next.js app built with shadcn/ui (`@workspace/u
 
 ## Layout
 
-- `app/`: the App Router routes and `globals.css` (the shadcn theme tokens set to the page's terminal colours). Routes: `/` (landing page, links to the two below), `/login` and `/logout`, the API routes under `app/api/` (see "Sign-in"), `/privacy` (what sign-in stores, the one session cookie, self-service deletion, no contact address by design), `/terms` (terms of use). The two text pages share `app/_components/document.tsx`; they are the privacy and terms links of the Google OAuth consent screen ([#67](https://github.com/matabar/matabar/issues/67)).
-- `lib/`: server code for sign-in (`session.ts`: the session, logout and "who am I" logic, independent of Next.js; `identity-toolkit.ts`: the Identity Platform admin calls; `server.ts`: the per-process instances and the development user; `firebase-config.ts`: the public client configuration).
+- `app/`: the App Router routes and `globals.css` (the shadcn theme tokens set to the page's terminal colours). Routes: `/` (landing page: Register and Log in when signed out, the name and an Account link when signed in, and links to the two text pages below; rendered per request), `/login`, `/logout` and `/account`, the API routes under `app/api/` (see "Sign-in"), `/privacy` (what sign-in stores, the one session cookie, self-service deletion, no contact address by design), `/terms` (terms of use). The two text pages share `app/_components/document.tsx`; they are the privacy and terms links of the Google OAuth consent screen ([#67](https://github.com/matabar/matabar/issues/67)).
+- `lib/`: server code for sign-in (`session.ts`: the session, logout, account deletion, revocation check and "who am I" logic, independent of Next.js; `identity-toolkit.ts`: the Identity Platform admin calls; `server.ts`: the per-process instances and the development user; `firebase-config.ts`: the public client configuration).
 - `tests/`: `bun test` tests.
 - `next.config.ts`: `output: "standalone"`, a permanent redirect from `www.matabar.online` to the apex (host match, path and query kept; `image-smoke.sh` checks it), `@workspace/ui` and `@workspace/auth` transpiled, the `/__/auth/*` proxy to Firebase (see "Sign-in"), image optimisation off (it needs `sharp`, a native module, and the page has no images).
 - `Dockerfile`: two Bun stages (`oven/bun:1.4.5-slim`, the same Bun as the root `.tool-versions`); the build context is the repository root. The image listens on `PORT` (8080) and runs as the non-root `bun` user.
@@ -23,6 +23,8 @@ Google sign-in through GCP Identity Platform ([#67](https://github.com/matabar/m
 | `POST /api/session` | JSON `{ idToken }`. Exchanges it for a 14-day session cookie (`createSessionCookie`) and sets it for `matabar.online` and its subdomains. Rejects a request whose `Origin` is not `https://matabar.online` (403), and a sign-in older than five minutes (`auth_time`, 401). |
 | `GET /logout?return=<url>` | A confirmation page with a "Log out" form (a state change, so not a plain link). |
 | `POST /api/logout` | Form field `return`. Checks `Origin`, revokes the user's sessions (`accounts:update` with `validSince` now), clears the cookie, and redirects to `return`. |
+| `GET /account` | Name and email from the session cookie, a link to log out, and **Delete account** (a form with a required confirmation box). Signed-out visitors go to `/login?return=…/account`. |
+| `POST /api/account/delete` | Form field `confirm=delete`. Checks `Origin`, then checks the session is not revoked (`accounts:lookup`: the user exists, is not disabled, and `auth_time` is not before `validSince`), deletes the user (`accounts:delete`), clears the cookie and goes to `/?deleted=1`. A revoked session only loses its cookie and goes to `/login`. |
 | `GET /api/me` | "Who am I": `{ "user": { uid, name, email, picture } }` or `{ "user": null }`, never cached. Apps on subdomains verify the cookie themselves with `@workspace/auth` instead. |
 
 Every `return` goes through `safeReturnUrl`: only `https://` addresses on `matabar.online` or a subdomain, anything else gives the home page.
@@ -39,7 +41,7 @@ Every `return` goes through `safeReturnUrl`: only `https://` addresses on `matab
 cd apps/home && HOME_DEV_USER="Ada" bun --bun run next dev
 ```
 
-`HOME_DEV_USER` signs every request in as a fake user with that name (only under `next dev`; a production build ignores it), so signed-in pages can be built without Google. `/api/logout` accepts posts from `http://localhost:$PORT` (3000 by default) in development. Without `HOME_DEV_USER` you are signed out; "Continue with Google" fails locally by design.
+`HOME_DEV_USER` signs every request in as a fake user with that name (only under `next dev`; a production build ignores it), so signed-in pages can be built without Google. With it, the admin calls (revoke, lookup, delete) are no-ops, so logging out and deleting the account can be clicked through locally. `/api/logout` accepts posts from `http://localhost:$PORT` (3000 by default) in development. Without `HOME_DEV_USER` you are signed out; "Continue with Google" fails locally by design.
 
 ## Develop
 
@@ -60,7 +62,7 @@ Nx targets (`apps/home/project.json`), run in jobs with read-only permissions an
 | --- | --- | --- |
 | `lint` | `lint` | ESLint with the shared root config and the Next.js rules |
 | `typecheck` | `typecheck` | `next typegen`, then `tsc --noEmit` |
-| `test` | `test` | `bun test`: the pages render, every internal link points to an existing route, the privacy page names no contact address; the session, logout and "who am I" logic (origin checks, sign-in age, cookie attributes, revocation, no open redirect, nothing secret logged) and the Identity Platform client |
+| `test` | `test` | `bun test`: the pages render, every internal link points to an existing route, the privacy page names no contact address; the landing page signed in and out; the session, logout, account deletion and "who am I" logic (origin checks, sign-in age, cookie attributes, revocation and the revocation check, no open redirect, nothing secret logged) and the Identity Platform client |
 | `build` | `build` | `next build` (standalone output) |
 | `image` | `image` | builds the container, starts it, requests `/`, and fails if the image holds a `node` that is not the symlink to Bun (needs Docker) |
 | `links-external` | `links` (advisory) | lychee over the prerendered HTML; never fails the job |
