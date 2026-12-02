@@ -284,9 +284,21 @@ A and AAAA addresses (the `resource_records` of the `cloud-run/apex-domain` mapp
 and `www` at `ghs.googlehosted.com.` (`cloud-run/www-domain`). Since the
 cutover of [#66](https://github.com/matabar/matabar/issues/66) both names are served by Cloud Run.
 
+The apex TXT record set (`apex_txt`, TTL 300) holds the
+`google-site-verification=` token that makes the apply service account a
+verified owner of `matabar.online` (see "Cloud Run foundation"). It was
+created by hand on 2026-12-02 and adopted by an `import` block that the unit
+generates into `imports.tf`, so the generic `dns-zone` module has no
+`matabar.online`-specific code. The token belongs to the apply identity: do
+not replace it with the `google_site_verification_token` data source, which
+returns a token for whoever runs the plan (the plan identity would get a
+different value, and every plan would show a change). Cloud DNS allows one
+record set per name and type, so every apex TXT value goes into this set.
+
 `enable_email_forwarding` is `false`. Set it to `true` to publish ImprovMX MX
 records (`10 mx1.improvmx.com.`, `20 mx2.improvmx.com.`) and SPF
-`v=spf1 include:spf.improvmx.com ~all`. That flag does not create an ImprovMX
+`v=spf1 include:spf.improvmx.com ~all`; the SPF string is added to the
+`apex_txt` record set next to the verification token. That flag does not create an ImprovMX
 account; aliases are configured there. Namecheap email forwarding stops working
 once the domain's name servers leave Namecheap. Leave the flag off until a
 forwarder is chosen.
@@ -345,12 +357,12 @@ Owner steps, in order:
    | --- | --- |
    | `WIF_DEPLOY_PROVIDER` | `deploy_workload_identity_provider` |
    | `WIF_DEPLOY_SERVICE_ACCOUNT` | `deploy_service_account` |
-3. Verify `matabar.online` in [Google Search Console](https://search.google.com/search-console) as a **Domain** property. Google shows a TXT record; add it at the apex of the Cloud DNS zone by hand (it is not managed by OpenTofu, and an unmanaged record set is left alone; if the apex ever gets a managed TXT record set, merge the value into it). Verification is per Google account, and Cloud Run only lets a verified owner create a mapping.
+3. Verify `matabar.online` in [Google Search Console](https://search.google.com/search-console) as a **Domain** property. Google shows a TXT record; add its value to the apex TXT record set in the DNS unit (`site_verification_txt` builds `apex_txt`; see "DNS") in a pull request, so the Deploy applies it. Verification is per Google account, and Cloud Run only lets a verified owner create a mapping.
 4. In Search Console, open Settings, Users and permissions, and add the apply service account (`github-tf-apply@<project>.iam.gserviceaccount.com`) as an **Owner** of that property ("verified owner"). Without it the CI apply cannot create the domain mapping.
 
-   **Alternative to steps 3 and 4 (used for `matabar.online`): the Site Verification API.** It verifies the domain for the service account itself, so no Search Console sign-in is needed for it. `siteverification.googleapis.com` must be enabled on the project (the project unit enables it; it was first enabled by hand), then, as the apply service account (impersonated, with the OAuth scope `https://www.googleapis.com/auth/siteverification`), request a token for the domain (`getToken` with `verificationMethod: DNS_TXT`, site type `INET_DOMAIN`), add the returned TXT record at the zone apex by hand, and call `webResource.insert` for the same site. The service account is then a verified owner. The token is tied to the verifying identity, so this TXT value differs from the one Search Console shows the owner; both can sit at the apex, and the owner's Search Console verification is not needed for CI.
+   **Alternative to steps 3 and 4 (used for `matabar.online`): the Site Verification API.** It verifies the domain for the service account itself, so no Search Console sign-in is needed for it. `siteverification.googleapis.com` must be enabled on the project (the project unit enables it; it was first enabled by hand), then, as the apply service account (impersonated, with the OAuth scope `https://www.googleapis.com/auth/siteverification`), request a token for the domain (`getToken` with `verificationMethod: DNS_TXT`, site type `INET_DOMAIN`), publish the returned value in the DNS unit's apex TXT record set, and call `webResource.insert` for the same site. The service account is then a verified owner. The token is tied to the verifying identity, so this TXT value differs from the one Search Console shows the owner; both can sit at the apex, and the owner's Search Console verification is not needed for CI.
 
-   **Keep the apex TXT record.** It is hand-managed (OpenTofu leaves an unmanaged record set alone) and is the proof of ownership; deleting it can end the verification, and the next apply of a mapping would fail. If the apex ever gets a managed TXT record set, merge the value into it. `siteverification.googleapis.com` was enabled by hand and is now listed in the project unit's `enabled_services` ([#95](https://github.com/matabar/matabar/issues/95)).
+   **Keep the apex TXT record.** It is the proof of ownership; deleting it can end the verification, and the next apply of a mapping would fail. It was first added by hand (2026-12-02) and is now the `apex_txt` record set of the DNS unit, adopted with an `import` block ([#100](https://github.com/matabar/matabar/issues/100)). Never remove its value from `site_verification_txt`. `siteverification.googleapis.com` was enabled by hand and is now listed in the project unit's `enabled_services` ([#95](https://github.com/matabar/matabar/issues/95)).
 5. Tell the orchestrating session or the pull request that this is done. Back up the updated `github-wif/terraform.tfstate` and refresh its copy under `bootstrap-backup/` (see "Bootstrap and cutover").
 
 Cloud Run domain mappings are a preview feature; `europe-west4` is a supported region.
