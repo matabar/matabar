@@ -116,6 +116,20 @@ The first three units keep **local** state. Back up these gitignored files:
 - `infra/live/prod/gcp/europe-west3/bootstrap/tfstate/terraform.tfstate`
 - `infra/live/prod/gcp/europe-west3/bootstrap/github-wif/terraform.tfstate`
 
+**Refresh the backup in the state bucket after every bootstrap apply.** A copy of each of these files lives under the `bootstrap-backup/` prefix of `gs://matabar-prod-tfstate`. It goes stale when it is not refreshed, so after any apply of a bootstrap unit, from the repository root:
+
+```bash
+gcloud storage cp infra/live/prod/gcp/europe-west3/projects/matabar-prod/project/terraform.tfstate gs://matabar-prod-tfstate/bootstrap-backup/projects/matabar-prod/project/terraform.tfstate
+```
+
+```bash
+gcloud storage cp infra/live/prod/gcp/europe-west3/bootstrap/tfstate/terraform.tfstate gs://matabar-prod-tfstate/bootstrap-backup/bootstrap/tfstate/terraform.tfstate
+```
+
+```bash
+gcloud storage cp infra/live/prod/gcp/europe-west3/bootstrap/github-wif/terraform.tfstate gs://matabar-prod-tfstate/bootstrap-backup/bootstrap/github-wif/terraform.tfstate
+```
+
 If these files predate the `infra/` layout, move them by hand from the old `live/...` unit directories to the matching `infra/live/...` directories. Git does not move untracked files.
 
 Seed the remote state of the two CI-managed units once, with the same user
@@ -332,7 +346,7 @@ Owner steps, in order:
 
    **Alternative to steps 3 and 4 (used for `matabar.online`): the Site Verification API.** It verifies the domain for the service account itself, so no Search Console sign-in is needed for it. Enable `siteverification.googleapis.com` on the project by hand, then, as the apply service account (impersonated, with the OAuth scope `https://www.googleapis.com/auth/siteverification`), request a token for the domain (`getToken` with `verificationMethod: DNS_TXT`, site type `INET_DOMAIN`), add the returned TXT record at the zone apex by hand, and call `webResource.insert` for the same site. The service account is then a verified owner. The token is tied to the verifying identity, so this TXT value differs from the one Search Console shows the owner; both can sit at the apex, and the owner's Search Console verification is not needed for CI.
 
-   **Keep the apex TXT record.** It is hand-managed (OpenTofu leaves an unmanaged record set alone) and is the proof of ownership; deleting it can end the verification, and the next apply of a mapping would fail. If the apex ever gets a managed TXT record set, merge the value into it. `siteverification.googleapis.com` is enabled by hand and is not in the project unit's `enabled_services` list; adding it there is a bootstrap-tier change the owner applies locally.
+   **Keep the apex TXT record.** It is hand-managed (OpenTofu leaves an unmanaged record set alone) and is the proof of ownership; deleting it can end the verification, and the next apply of a mapping would fail. If the apex ever gets a managed TXT record set, merge the value into it. `siteverification.googleapis.com` was enabled by hand and is now listed in the project unit's `enabled_services` ([#95](https://github.com/matabar/matabar/issues/95)).
 5. Tell the orchestrating session or the pull request that this is done. Back up the updated `github-wif/terraform.tfstate`.
 
 Cloud Run domain mappings are a preview feature; `europe-west4` is a supported region.
