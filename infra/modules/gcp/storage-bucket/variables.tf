@@ -24,3 +24,14 @@ variable "version_retention_count" {
   description = "Keep this many noncurrent object versions; 0 disables pruning."
   default     = 10
 }
+
+variable "noncurrent_version_retention_days" {
+  type        = number
+  description = "Delete noncurrent object versions this many days after they became noncurrent; 0 disables the rule."
+  default     = 0
+
+  validation {
+    condition     = var.noncurrent_version_retention_days >= 0
+    error_message = "noncurrent_version_retention_days must be 0 or more."
+  }
+}

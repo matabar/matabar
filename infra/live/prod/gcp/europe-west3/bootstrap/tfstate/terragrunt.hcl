@@ -43,4 +43,7 @@ inputs = {
   name       = local.env.state_bucket
   project_id = local.env.project_id
   location   = local.region_vars.locals.region
+  # Old versions of deleted objects (removed units) and of lock files are
+  # never pruned by the count rule; expire them after 90 days (#95).
+  noncurrent_version_retention_days = 90
 }

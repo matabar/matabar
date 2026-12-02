@@ -24,6 +24,22 @@ resource "google_storage_bucket" "bucket" {
     }
   }
 
+  # The count rule never removes old versions of a deleted object (no newer
+  # version will exist) and keeps up to that many lock-file versions. This
+  # one expires every noncurrent version after a fixed age.
+  dynamic "lifecycle_rule" {
+    for_each = var.noncurrent_version_retention_days > 0 ? [1] : []
+    content {
+      action {
+        type = "Delete"
+      }
+      condition {
+        days_since_noncurrent_time = var.noncurrent_version_retention_days
+        with_state                 = "ARCHIVED"
+      }
+    }
+  }
+
   lifecycle {
     prevent_destroy = true
   }

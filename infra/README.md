@@ -46,7 +46,11 @@ former repositories, including the private archive, have been deleted.
 
 All units store state in the GCS bucket named by `state_bucket` in `infra/live/prod/env.hcl`
 (`matabar-prod-tfstate`). `infra/root.hcl` reads that value. The bucket blocks public
-access, uses uniform bucket-level access, and keeps object versions.
+access, uses uniform bucket-level access, and keeps object versions. Two
+lifecycle rules prune them: a noncurrent version is deleted once 10 newer
+versions exist, and every noncurrent version is deleted 90 days after it
+became noncurrent (the only rule that removes the history of a deleted object,
+such as the state of a removed unit).
 Two bootstrap-tier units keep their state **local** to avoid a chicken-and-egg
 dependency on the bucket:
 
