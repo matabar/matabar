@@ -220,7 +220,7 @@ resource "google_project_iam_custom_role" "plan_run_reader" {
   project     = var.project_id
   role_id     = "planRunReader"
   title       = "Plan reader for Cloud Run units"
-  description = "Read-only permissions for plans that the predefined viewer roles lack (Cloud Run, Artifact Registry, Identity Platform configuration). Granted to the plan service account only."
+  description = "Read-only permissions for plans that the predefined viewer roles lack (Cloud Run, Artifact Registry, Identity Platform configuration, Firebase Hosting site, enabled API list). Granted to the plan service account only."
   permissions = var.plan_extra_permissions
 }
 
@@ -248,13 +248,13 @@ resource "google_project_iam_member" "runtime_auth_users" {
   member  = "serviceAccount:${google_service_account.runtime.email}"
 }
 
-# Apply identity for the identity-platform unit (#67): the configuration and
-# the Google provider only, never users or sessions.
+# Apply identity for the identity-platform unit (#67): the configuration, the
+# Google provider and the Firebase Hosting default site, never users or sessions.
 resource "google_project_iam_custom_role" "identity_platform_config_admin" {
   project     = var.project_id
   role_id     = "identityPlatformConfigAdmin"
   title       = "Identity Platform configuration admin"
-  description = "Initialize and configure Identity Platform and its sign-in providers; no access to users. Granted to the apply service account only."
+  description = "Initialize and configure Identity Platform and its sign-in providers, and read and update the Firebase Hosting site that serves its auth handler; no access to users. Granted to the apply service account only."
   permissions = var.identity_platform_config_permissions
 }
 
@@ -279,4 +279,31 @@ resource "google_project_iam_member" "apply_secret_containers" {
   project = var.project_id
   role    = google_project_iam_custom_role.secret_containers_admin.id
   member  = "serviceAccount:${google_service_account.apply.email}"
+}
+
+# Firebase Admin SDK service agent account (#100). Firebase created it when it
+# was added to the project (2026-12-02); it was disabled by hand the same day.
+# Nothing in this repository uses it. The unit adopts it with an import and
+# keeps it disabled; whether to delete it is the owner's decision (#95).
+resource "google_service_account" "firebase_admin_sdk" {
+  count = var.firebase_admin_sdk_service_account_id == null ? 0 : 1
+
+  project      = var.project_id
+  account_id   = var.firebase_admin_sdk_service_account_id
+  display_name = "firebase-adminsdk"
+  description  = "Firebase Admin SDK Service Agent"
+  disabled     = true
+}
+
+# Firebase also gave that account project-wide Service Account Token Creator,
+# which would let it mint tokens for every service account (the apply identity
+# included) if it were ever re-enabled. Remove it and keep it removed: a plan
+# shows the binding if Firebase adds it back. Its firebase.sdkAdminServiceAgent
+# binding stays until the owner decides (#100, gap 5).
+resource "google_project_iam_member_remove" "firebase_admin_sdk_token_creator" {
+  count = var.firebase_admin_sdk_service_account_id == null ? 0 : 1
+
+  project = var.project_id
+  role    = "roles/iam.serviceAccountTokenCreator"
+  member  = "serviceAccount:${google_service_account.firebase_admin_sdk[0].email}"
 }

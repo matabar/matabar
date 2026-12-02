@@ -104,13 +104,17 @@ variable "runtime_service_account_id" {
 
 variable "plan_extra_permissions" {
   type        = list(string)
-  description = "Read-only permissions of the custom role for the plan service account that the predefined viewer roles lack: Cloud Run domain mappings, Artifact Registry repository IAM policies, and the Identity Platform configuration including the Google provider's client secret (the predefined viewer roles lack getSecret and include user data)."
+  description = "Read-only permissions of the custom role for the plan service account that the predefined viewer roles lack: Cloud Run domain mappings, Artifact Registry repository IAM policies, the Identity Platform configuration including the Google provider's client secret (the predefined viewer roles lack getSecret and include user data), the Firebase Hosting site, and the list of enabled APIs."
   default = [
     "run.domainmappings.get",
     "run.domainmappings.list",
     "artifactregistry.repositories.getIamPolicy",
     "firebaseauth.configs.get",
     "firebaseauth.configs.getSecret",
+    # identity-platform unit: the Firebase Hosting default site (#100).
+    "firebasehosting.sites.get",
+    # Drift check of the enabled API set (#100).
+    "serviceusage.services.list",
   ]
 }
 
@@ -122,6 +126,10 @@ variable "identity_platform_config_permissions" {
     "firebaseauth.configs.get",
     "firebaseauth.configs.update",
     "firebaseauth.configs.getSecret",
+    # The Firebase Hosting default site that serves /__/auth/* (#100). It
+    # cannot be created or deleted, only read and updated.
+    "firebasehosting.sites.get",
+    "firebasehosting.sites.update",
   ]
 }
 
@@ -151,4 +159,10 @@ variable "runtime_auth_permissions" {
     "firebaseauth.users.update",
     "firebaseauth.users.delete",
   ]
+}
+
+variable "firebase_admin_sdk_service_account_id" {
+  type        = string
+  description = "Account id of the Firebase Admin SDK service account that Firebase created, to adopt it disabled and remove its project-wide token creator role. Null leaves it unmanaged."
+  default     = null
 }

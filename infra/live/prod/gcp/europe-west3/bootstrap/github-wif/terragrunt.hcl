@@ -55,6 +55,19 @@ dependencies {
   ]
 }
 
+# Adopt the Firebase Admin SDK service account (#100). After the first apply
+# this is a no-op.
+generate "imports" {
+  path      = "imports.tf"
+  if_exists = "overwrite_terragrunt"
+  contents  = <<-EOF
+    import {
+      to = google_service_account.firebase_admin_sdk[0]
+      id = "projects/${local.env.project_id}/serviceAccounts/firebase-adminsdk-fbsvc@${local.env.project_id}.iam.gserviceaccount.com"
+    }
+  EOF
+}
+
 inputs = {
   project_id        = local.env.project_id
   state_bucket      = local.env.state_bucket
@@ -89,4 +102,7 @@ inputs = {
     # module (no access to users, no writing secret values).
     "roles/serviceusage.apiKeysAdmin",
   ]
+
+  # Created by Firebase, disabled by hand (#100); adopted disabled.
+  firebase_admin_sdk_service_account_id = "firebase-adminsdk-fbsvc"
 }

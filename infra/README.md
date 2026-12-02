@@ -425,6 +425,21 @@ Owner steps, in order:
    - Nothing is destroyed.
 2. Tell the orchestrating session or the pull request that this is done (the apply refreshes the `bootstrap-backup/` copy of the state by itself).
 
+## Firebase service account and Hosting permissions (bootstrap tier)
+
+[#100](https://github.com/matabar/matabar/issues/100), gap 5 and the permissions for gaps 4 and 6. All in `bootstrap/github-wif`, which owns the project's service accounts and project IAM (CI must not administer either):
+
+- **`firebase-adminsdk-fbsvc@`** was created by Firebase when it was added to the project (2026-12-02) and disabled by hand with `gcloud` the same day. Nothing in this repository uses it and it has no user-managed keys. The unit adopts it with an `import` block (generated into `imports.tf`) as `google_service_account.firebase_admin_sdk`, **disabled**, with its live display name and description (`firebase_admin_sdk_service_account_id` turns this on).
+- Firebase also gave it project-wide `roles/iam.serviceAccountTokenCreator`, which would let it mint tokens for every service account, the apply identity included, if it were ever re-enabled. A `google_project_iam_member_remove` removes that binding and keeps it removed: if Firebase adds it back, the owner's next plan of this unit shows it.
+- Its `roles/firebase.sdkAdminServiceAgent` binding stays, and so does the account. Deleting the account, or removing that binding, is an owner decision (#95, section 3.1; #100, gap 5).
+- **Plan identity**: `planRunReader` gains `firebasehosting.sites.get` (plans of the Firebase Hosting site in `identity-platform`) and `serviceusage.services.list` (the drift check of the enabled API set).
+- **Apply identity**: `identityPlatformConfigAdmin` gains `firebasehosting.sites.get` and `firebasehosting.sites.update`, for the same Hosting site. The default site cannot be created or deleted.
+
+Owner steps:
+
+1. Apply `bootstrap/github-wif` with user credentials (see "Bootstrap and cutover"). Expected plan: **1 to import** (the service account, no change), **1 to add** (the `google_project_iam_member_remove`), **2 to change** in place (`planRunReader` and `identityPlatformConfigAdmin`: permissions and description), **0 to destroy**.
+2. Test sign-in on `https://matabar.online` once (the Firebase Admin SDK account is not used by the app, so nothing should change), then tell the orchestrating session or the pull request.
+
 ## Cloud Run service (`home`)
 
 Two CI-applied units in `europe-west4` (see "Cloud Run foundation" for the bootstrap prerequisites they rely on):
