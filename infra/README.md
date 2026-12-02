@@ -458,6 +458,8 @@ Every cloud resource and setting is managed by OpenTofu, and nothing is made or 
    - **Data access**: only the scopes `openid`, `email` and `profile`.
 2. **One OAuth 2.0 client**, of type Web application, with JavaScript origin `https://matabar.online` and redirect URI `https://matabar.online/__/auth/handler`, including rotating its secret (then add the new value as a Secret Manager version). Google deletes OAuth clients unused for six months; sign-ins keep this one in use.
 
+**Open item (2026-12-03):** the client has two secrets. The first was never captured, so the owner added a second, which is the one in Secret Manager (version 1). Once sign-in is confirmed to work, disable and then delete the first secret on the client in the console; it is part of this exception.
+
 Nothing else may be created or changed in the console. The other hand-run steps are scripted commands, not console changes, and are documented where they apply: the bootstrap-tier applies, the one-time `initializeAuth` call, adding the secret value, and the GitHub labels. Every other resource and setting, including what uses the client, is code: the Google provider in Identity Platform (`google_client_id` in the `identity-platform` unit), the Secret Manager secret that holds the client secret, and its IAM. The client ID is public and committed. The client secret goes from the console straight into Secret Manager with `gcloud secrets versions add`, never through the repository (see "Sign-in"). The drift plan cannot see the console-made items: a change to them shows up only as a sign-in failure.
 
 Why no code can do this (checked 2026-12-03, `hashicorp/google` and `google-beta` 8.12.0):
