@@ -46,3 +46,9 @@ variable "bootstrap_services" {
     "cloudbilling.googleapis.com",
   ]
 }
+
+variable "firebase_enabled" {
+  type        = bool
+  description = "Manage Firebase on the project (google_firebase_project). Adding Firebase cannot be undone through the API."
+  default     = false
+}

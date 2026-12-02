@@ -6,5 +6,10 @@ terraform {
       source  = "hashicorp/google"
       version = "8.12.0"
     }
+    # google_firebase_project exists only in the beta provider.
+    google-beta = {
+      source  = "hashicorp/google-beta"
+      version = "8.12.0"
+    }
   }
 }

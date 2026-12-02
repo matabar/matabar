@@ -76,5 +76,37 @@ inputs = {
     "firebasehosting.googleapis.com",
     # Domain verification for the Cloud Run domain mappings.
     "siteverification.googleapis.com",
+    # Turned on by Google and Firebase as dependencies of the APIs above
+    # (#95 says to leave them on). Adopted by the imports below (#100), so
+    # code equals the live set.
+    "servicemanagement.googleapis.com",
+    "storage-api.googleapis.com",
+    "storage-component.googleapis.com",
   ]
+
+  # Firebase was added to the project by initializeAuth (#67); adopted below.
+  firebase_enabled = true
+}
+
+# Adopt what exists already (#100): the three dependency APIs and Firebase on
+# the project. After the first apply these are no-ops.
+generate "imports" {
+  path      = "imports.tf"
+  if_exists = "overwrite_terragrunt"
+  contents  = <<-EOF
+    import {
+      for_each = toset([
+        "servicemanagement.googleapis.com",
+        "storage-api.googleapis.com",
+        "storage-component.googleapis.com",
+      ])
+      to = google_project_service.services[each.key]
+      id = "${local.env.project_id}/$${each.key}"
+    }
+
+    import {
+      to = google_firebase_project.this[0]
+      id = "projects/${local.env.project_id}"
+    }
+  EOF
 }
