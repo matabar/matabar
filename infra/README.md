@@ -335,6 +335,31 @@ Owner steps, in order:
 
 Cloud Run domain mappings are a preview feature; `europe-west4` is a supported region.
 
+## Sign-in foundation (owner steps, bootstrap tier)
+
+Phase 3 of [#64](https://github.com/matabar/matabar/issues/64) ([#67](https://github.com/matabar/matabar/issues/67)) adds Google sign-in with GCP Identity Platform. As with the Cloud Run foundation, the prerequisites sit in the two bootstrap-tier units: **the owner applies them locally and CI never does**. The CI-applied `identity-platform` unit comes in a later pull request; its plan fails with 403 until these are applied.
+
+What the bootstrap change contains:
+
+- `projects/matabar-prod/project` enables `identitytoolkit.googleapis.com` (Identity Platform), `secretmanager.googleapis.com` (the OAuth client secret) and `apikeys.googleapis.com` (the browser API key of the sign-in page).
+- `bootstrap/github-wif` adds:
+  - **Apply roles** `roles/identityplatform.admin` (the configuration and the Google provider), `roles/secretmanager.admin` (the secret container and its IAM; the value is never set by OpenTofu) and `roles/serviceusage.apiKeysAdmin` (the browser key).
+  - **Plan roles** `roles/secretmanager.viewer` and `roles/serviceusage.apiKeysViewer`. The custom role `planRunReader` gains `firebaseauth.configs.get`, `firebaseauth.configs.getSecret` and `secretmanager.secrets.getIamPolicy`. Refreshing the Google provider configuration returns its client secret, and no predefined read-only role allows that.
+  - **Runtime role** for `home-run`: a custom role `homeAuthUsers` with `firebaseauth.users.createSession`, `.get`, `.update` and `.delete`. This is the narrowest grant that lets the app create session cookies, check revocation, revoke sessions and delete a user. The nearest predefined role, `roles/firebaseauth.admin`, also manages the configuration. The app uses the Cloud Run metadata credentials. It has no key and reads no secret. It stays in this unit because the CI apply identity cannot set project IAM.
+
+Owner steps, in order:
+
+1. Apply the two units with user credentials and read the plans first:
+   ```bash
+   terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/project apply
+   terragrunt --working-dir infra/live/prod/gcp/europe-west3/bootstrap/github-wif apply
+   ```
+   Expected plans:
+   - The project unit adds three services.
+   - `github-wif` adds five project role members (three apply, two plan) and the `homeAuthUsers` custom role with its member. It updates `planRunReader` in place (three more permissions) and the runtime account's description.
+   - Nothing is destroyed.
+2. Back up the updated `github-wif/terraform.tfstate` and tell the orchestrating session or the pull request that this is done.
+
 ## Cloud Run service (`home`)
 
 Two CI-applied units in `europe-west4` (see "Cloud Run foundation" for the bootstrap prerequisites they rely on):

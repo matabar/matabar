@@ -104,10 +104,24 @@ variable "runtime_service_account_id" {
 
 variable "plan_extra_permissions" {
   type        = list(string)
-  description = "Read-only permissions of the custom role for the plan service account that the predefined viewer roles lack: Cloud Run domain mappings and Artifact Registry repository IAM policies."
+  description = "Read-only permissions of the custom role for the plan service account that the predefined viewer roles lack: Cloud Run domain mappings, Artifact Registry repository IAM policies, the Identity Platform configuration including the Google provider's client secret, and Secret Manager secret IAM policies."
   default = [
     "run.domainmappings.get",
     "run.domainmappings.list",
     "artifactregistry.repositories.getIamPolicy",
+    "firebaseauth.configs.get",
+    "firebaseauth.configs.getSecret",
+    "secretmanager.secrets.getIamPolicy",
+  ]
+}
+
+variable "runtime_auth_permissions" {
+  type        = list(string)
+  description = "Permissions of the custom role granted to the runtime service account so the app can create session cookies, check them for revocation (get), revoke sessions (update) and delete a user in Identity Platform. No predefined role is narrower than firebaseauth.admin."
+  default = [
+    "firebaseauth.users.createSession",
+    "firebaseauth.users.get",
+    "firebaseauth.users.update",
+    "firebaseauth.users.delete",
   ]
 }

@@ -47,5 +47,10 @@ inputs = {
     "dns.googleapis.com",
     "run.googleapis.com",
     "artifactregistry.googleapis.com",
+    # Sign-in (#67): Identity Platform, the OAuth client secret, and the
+    # browser API key the sign-in page uses.
+    "identitytoolkit.googleapis.com",
+    "secretmanager.googleapis.com",
+    "apikeys.googleapis.com",
   ]
 }

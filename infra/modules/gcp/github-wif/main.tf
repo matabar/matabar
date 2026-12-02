@@ -197,7 +197,7 @@ resource "google_service_account" "runtime" {
   project      = var.project_id
   account_id   = var.runtime_service_account_id
   display_name = "Cloud Run runtime of the home app"
-  description  = "The identity the home Cloud Run service runs as. Holds no roles in this phase."
+  description  = "The identity the home Cloud Run service runs as. Holds only the homeAuthUsers custom role."
 }
 
 resource "google_service_account_iam_member" "runtime_user_apply" {
@@ -227,4 +227,22 @@ resource "google_project_iam_member" "plan_run_reader" {
   project = var.project_id
   role    = google_project_iam_custom_role.plan_run_reader.id
   member  = "serviceAccount:${google_service_account.plan.email}"
+}
+
+# Sign-in (#67): the app creates Identity Platform session cookies, checks them
+# for revocation, revokes sessions and deletes users, with the Cloud Run
+# metadata credentials (no key, no secret). Project IAM stays in this
+# bootstrap unit: the CI apply identity cannot set project IAM.
+resource "google_project_iam_custom_role" "runtime_auth_users" {
+  project     = var.project_id
+  role_id     = "homeAuthUsers"
+  title       = "home app: Identity Platform sessions and users"
+  description = "Create session cookies, read, update (revoke sessions) and delete Identity Platform users. Granted to the home runtime service account only."
+  permissions = var.runtime_auth_permissions
+}
+
+resource "google_project_iam_member" "runtime_auth_users" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.runtime_auth_users.id
+  member  = "serviceAccount:${google_service_account.runtime.email}"
 }
