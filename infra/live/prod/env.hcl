@@ -13,6 +13,48 @@ locals {
   org_id    = null
   folder_id = null
 
+  # Every API enabled on the project, and no other (#100). The project unit
+  # enables both lists; the project-checks unit warns in every plan, including
+  # the daily drift plan, when the live set differs. Change them here only.
+  project_bootstrap_services = [
+    "cloudresourcemanager.googleapis.com",
+    "serviceusage.googleapis.com",
+    "cloudbilling.googleapis.com",
+  ]
+  project_services = [
+    "storage.googleapis.com",
+    "iam.googleapis.com",
+    "iamcredentials.googleapis.com",
+    "sts.googleapis.com",
+    "dns.googleapis.com",
+    "run.googleapis.com",
+    "artifactregistry.googleapis.com",
+    # Sign-in (#67): Identity Platform, the OAuth client secret, and the
+    # browser API key the sign-in page uses.
+    "identitytoolkit.googleapis.com",
+    "secretmanager.googleapis.com",
+    "apikeys.googleapis.com",
+    # Platform APIs that were turned on outside the project unit (#95). Listing them
+    # keeps a cleanup from disabling them. Cloud Run needs logging and
+    # telemetry; monitoring holds its metrics.
+    "logging.googleapis.com",
+    "monitoring.googleapis.com",
+    "telemetry.googleapis.com",
+    # Sign-in: token refresh, Firebase on the project, and the Firebase
+    # Hosting site that serves /__/auth/* (apps/home proxies it).
+    "securetoken.googleapis.com",
+    "firebase.googleapis.com",
+    "firebasehosting.googleapis.com",
+    # Domain verification for the Cloud Run domain mappings.
+    "siteverification.googleapis.com",
+    # Turned on by Google and Firebase as dependencies of the APIs above
+    # (#95 says to leave them on). Adopted by imports in the project unit
+    # (#100), so code equals the live set.
+    "servicemanagement.googleapis.com",
+    "storage-api.googleapis.com",
+    "storage-component.googleapis.com",
+  ]
+
   # Must match the bucket created by bootstrap/tfstate. root.hcl reads this.
   state_bucket = "matabar-prod-tfstate"
 
