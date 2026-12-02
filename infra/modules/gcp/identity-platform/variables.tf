@@ -16,8 +16,14 @@ variable "client_secret_secret_id" {
 
 variable "secret_accessor_members" {
   type        = list(string)
-  description = "IAM members that may read the client secret's value (the plan identity, which reads it while planning the Google provider). The apply identity already reads it through roles/secretmanager.admin."
+  description = "IAM members that may read the client secret's value (the plan identity, which reads it while planning the Google provider). The apply identity already reads it through the secretContainersAdmin custom role (github-wif)."
   default     = []
+}
+
+variable "labels" {
+  type        = map(string)
+  description = "Labels on the secret."
+  default     = {}
 }
 
 variable "google_client_id" {

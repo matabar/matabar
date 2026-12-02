@@ -29,10 +29,7 @@ resource "google_secret_manager_secret" "client_secret" {
   project   = var.project_id
   secret_id = var.client_secret_secret_id
 
-  labels = {
-    managed_by = "terragrunt"
-    purpose    = "google-oauth-client-secret"
-  }
+  labels = merge(var.labels, { purpose = "google-oauth-client-secret" })
 
   replication {
     auto {}

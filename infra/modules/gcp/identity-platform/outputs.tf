@@ -1,5 +1,5 @@
 output "auth_domain_subdomain" {
-  description = "The <project>.firebaseapp.com subdomain that serves /__/auth/handler; apps/home proxies it on its own domain."
+  description = "Firebase subdomain of the project (the host <subdomain>.firebaseapp.com serves /__/auth/handler; apps/home proxies it on its own domain). Check after apply whether it is the bare name or a full host."
   value       = google_identity_platform_config.this.client[0].firebase_subdomain
 }
 

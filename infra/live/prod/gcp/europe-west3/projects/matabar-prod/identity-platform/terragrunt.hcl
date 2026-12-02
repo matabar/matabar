@@ -26,6 +26,10 @@ dependencies {
 
 inputs = {
   project_id = local.env.project_id
+  labels = {
+    environment = local.env.environment
+    managed_by  = "terragrunt"
+  }
 
   # The sign-in page runs on the apex only.
   authorized_domains = [local.env.domain]
