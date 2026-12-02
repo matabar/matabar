@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Build the apps/home image and prove it: it serves the landing page, and the
+# image holds no Node (the only `node` is the symlink to bun that the official
+# Bun image ships for scripts with a node shebang). Run from the repo root.
+set -euo pipefail
+
+tag="home-smoke:$$"
+name="home-smoke-$$"
+cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; docker rmi "$tag" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+docker build -f apps/home/Dockerfile -t "$tag" .
+docker run -d --name "$name" -p 127.0.0.1::8080 "$tag" >/dev/null
+port=$(docker port "$name" 8080/tcp | head -n1 | sed 's/.*://')
+
+body=""
+for _ in $(seq 1 30); do
+  if body=$(curl -fsS "http://127.0.0.1:${port}/" 2>/dev/null); then break; fi
+  sleep 1
+done
+grep -q "matabar.online" <<<"$body" || { echo "landing page did not contain the heading" >&2; docker logs "$name" >&2; exit 1; }
+
+[ "$(docker exec "$name" id -un)" = "bun" ] || { echo "container does not run as the bun user" >&2; exit 1; }
+
+# Every executable named node must resolve to bun.
+docker exec "$name" sh -c '
+  found=$(find / -xdev -name node \( -type f -o -type l \) 2>/dev/null | grep -v "^/proc" | grep -v node_modules || true)
+  for f in $found; do
+    [ "$(readlink -f "$f")" = "/usr/local/bin/bun" ] || { echo "real node found: $f" >&2; exit 1; }
+  done
+  [ -z "$(find / -xdev -name "libnode*" 2>/dev/null)" ] || { echo "libnode found" >&2; exit 1; }
+'
+echo "image ok: served the landing page, no Node in the image"

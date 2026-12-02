@@ -5,12 +5,10 @@ on:
     branches:
       - main
     paths:
-      - apps/home/**
+      - apps/home/legacy/**
       - .github/scripts/stage-site.sh
       - .github/actions/setup-nx/**
       - nx.json
-      - package.json
-      - bun.lock
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -44,7 +42,7 @@ jobs:
         env:
           NX_NO_CLOUD: "true"
           NX_DAEMON: "false"
-        run: bun --bun nx run home:build
+        run: bun --bun nx run home:build-pages
 
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

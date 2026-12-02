@@ -12,7 +12,7 @@ set -e
 """
 
 [tasks.install]
-description = "Install every pinned tool, then the JavaScript tooling (Nx, html-validate) from the lockfile"
+description = "Install every pinned tool, then the JavaScript tooling (Nx and the JavaScript dependencies) from the lockfile"
 depends = ["install:tools"]
 run = "bun install --frozen-lockfile --ignore-scripts"
 
@@ -25,7 +25,7 @@ depends = ["install"]
 run = """
 set -e
 (cd infra && mise exec -- bun --bun nx affected -t fmt validate tflint trivy)
-(cd apps/home && mise exec -- bun --bun nx affected -t html links)
+(cd apps/home && mise exec -- bun --bun nx affected -t test build image)
 bun --bun nx affected -t lint typecheck
 """
 
@@ -35,8 +35,8 @@ depends = ["install"]
 run = """
 set -e
 (cd infra && mise exec -- bun --bun nx run-many -p infra -t fmt validate tflint trivy)
-(cd apps/home && mise exec -- bun --bun nx run-many -p home -t html links)
-bun --bun nx run-many -p ui -t lint typecheck
+(cd apps/home && mise exec -- bun --bun nx run-many -p home -t test build image)
+bun --bun nx run-many -p ui,home -t lint typecheck
 """
 
 [tasks.pre-commit]

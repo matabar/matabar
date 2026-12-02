@@ -46,3 +46,8 @@ node_modules/
 .claude/settings.local.json
 # Site build output (nx run home:build)
 apps/home/dist/
+
+# Next.js
+.next/
+next-env.d.ts
+*.tsbuildinfo

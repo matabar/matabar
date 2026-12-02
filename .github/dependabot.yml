@@ -25,7 +25,7 @@ updates:
         patterns:
           - "*"
 
-  # Nx and html-validate, pinned with their dependencies in the root
+  # Nx and the JavaScript dependencies, pinned with their dependencies in the root
   # bun.lock. A lockfile change affects every project. bun, lychee and the
   # infra tools are pinned in .tool-versions files, which no Dependabot
   # ecosystem reads: bump them by hand.
@@ -33,6 +33,7 @@ updates:
     directories:
       - /
       - /packages/*
+      - /apps/*
     schedule:
       interval: weekly
     labels:
@@ -42,3 +43,13 @@ updates:
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
+
+  # The base image of the apps/home container (the Bun tag follows the root
+  # .tool-versions; bump both together).
+  - package-ecosystem: docker
+    directory: /apps/home
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - home
