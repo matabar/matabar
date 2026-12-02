@@ -421,8 +421,6 @@ The authorized domains and the API key's referrers replace Identity Platform's d
 
 **After initializing Identity Platform, check for a second API key.** Initialization may create a project key of its own (the configuration exposes `client.api_key`). Run `gcloud services api-keys list --project matabar-online-prod`. If there is a key besides `home-web`, restrict it to the same two APIs and referrer, or delete it if nothing uses it, and record the result here.
 
-Result (2026-12-03): initialization created "Browser key (auto created by Firebase)", unrestricted, with a broad Firebase API list. The owner deleted it; only `home-web` remains. The configuration's `client.api_key` still names the deleted key. Nothing here uses it: the sign-in page passes `home-web` to the auth handler, and `/__/firebase/init.json` (the only place the handler could get another key) returns 404 because the project has no Firebase Hosting site or web app.
-
 Owner steps, in order (the unit stops at each one that needs the owner):
 
 1. **Seed the unit's state** once, on the pull request branch that adds it, so CI can plan it: `terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/identity-platform init`.
@@ -443,6 +441,8 @@ Owner steps, in order (the unit stops at each one that needs the owner):
    ```
    To rotate the secret, add a new version the same way, then re-run the Deploy; the data source reads the latest version.
 5. **Publish** the app (Google Auth Platform, Audience, Publish app) once the privacy and terms pages are live. With only basic scopes no review is required. Without brand verification Google shows the domain instead of the app name. Brand verification is optional and needs the owner's own Search Console ownership of `matabar.online`; the existing ownership belongs to the apply service account.
+
+Second-key check, result (2026-12-03): initialization created "Browser key (auto created by Firebase)", unrestricted, with a broad Firebase API list. The owner deleted it, so only `home-web` remains. The configuration's `client.api_key` still names the deleted key. The sign-in design does not use it: the sign-in page in `apps/home` (added by the login pull request of #67) passes `home-web` to the auth handler. The handler could only pick up another key from `/__/firebase/init.json`, and that returns 404 because the project has no Firebase Hosting site or web app (checked 2026-12-03).
 
 ## Plan, deploy and drift
 
