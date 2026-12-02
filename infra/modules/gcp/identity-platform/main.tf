@@ -1,6 +1,15 @@
-# Identity Platform for the project. Creating it calls initializeAuth; it
-# cannot be deleted afterwards. Google is the only sign-in method: email,
-# phone and anonymous sign-in stay off.
+# Identity Platform for the project. It cannot be deleted. Google is the only
+# sign-in method: email, phone and anonymous sign-in stay off.
+#
+# The owner initializes it once (initializeAuth, see infra/README.md) and
+# OpenTofu imports it. Creating it here would need the apply identity to add
+# Firebase to the project (firebase.projects.update, serviceusage.services.enable),
+# standing rights it otherwise never needs. After the import this block is a no-op.
+import {
+  to = google_identity_platform_config.this
+  id = "projects/${var.project_id}/config"
+}
+
 resource "google_identity_platform_config" "this" {
   project            = var.project_id
   authorized_domains = var.authorized_domains
