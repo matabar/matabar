@@ -38,16 +38,15 @@ resource "github_repository" "this" {
 
   # The live values, adopted (#100). Secret scanning and push protection are
   # on by default for public repositories; advanced_security cannot be set on
-  # a public repository. Validity checks are not in the provider.
+  # a public repository. Provider 6.13.0 neither sends nor reads non-provider
+  # patterns (it would show a diff on every plan), and has no validity checks;
+  # both are off and recorded in infra/README.md.
   security_and_analysis {
     secret_scanning {
       status = "enabled"
     }
     secret_scanning_push_protection {
       status = "enabled"
-    }
-    secret_scanning_non_provider_patterns {
-      status = "disabled"
     }
   }
 

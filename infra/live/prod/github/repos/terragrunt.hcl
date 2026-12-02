@@ -91,10 +91,9 @@ inputs = {
   # .github/dependabot.yml applies ci, dependencies, home and infra; Dependabot
   # cannot label a pull request with a label that does not exist.
   issue_labels = {
-    accessibility = { color = "f143ab", description = "Barrier affecting people with disabilities" }
-    ci            = { color = "ededed", description = "CI and workflows" }
-    dependencies  = { color = "0366d6", description = "Dependency updates" }
-    home          = { color = "0e8a16", description = "apps/home" }
-    infra         = { color = "5319e7", description = "Infrastructure (OpenTofu/Terragrunt)" }
+    ci           = { color = "ededed", description = "CI and workflows" }
+    dependencies = { color = "0366d6", description = "Dependency updates" }
+    home         = { color = "0e8a16", description = "apps/home" }
+    infra        = { color = "5319e7", description = "Infrastructure (OpenTofu/Terragrunt)" }
   }
 }

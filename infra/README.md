@@ -298,8 +298,8 @@ Security and Actions settings, adopted with their live values and `import`
 blocks ([#100](https://github.com/matabar/matabar/issues/100)):
 
 - `security_and_analysis` on `github_repository`: secret scanning and push
-  protection on (GitHub's defaults for a public repository), non-provider
-  patterns off. Advanced Security cannot be set on a public repository.
+  protection on (GitHub's defaults for a public repository). Advanced
+  Security cannot be set on a public repository.
 - `github_repository_dependabot_security_updates`: off
   (`dependabot_security_updates`); vulnerability alerts stay on.
 - `github_actions_repository_permissions`: Actions on, all actions allowed,
@@ -310,13 +310,15 @@ blocks ([#100](https://github.com/matabar/matabar/issues/100)):
   read-only by default and cannot approve pull requests.
 - `squash_merge_commit_message` is `COMMIT_MESSAGES` (the default, now in
   code).
-- Labels `accessibility`, `ci`, `dependencies`, `home` and `infra`
-  (`issue_labels`, `github_issue_label`). Dependabot only applies labels
-  that exist, and `.github/dependabot.yml` uses four of them. GitHub's
-  default labels are left unmanaged.
+- Labels `ci`, `dependencies`, `home` and `infra` (`issue_labels`,
+  `github_issue_label`). Dependabot only applies labels that exist, and
+  `.github/dependabot.yml` uses all four. GitHub's default labels
+  (`accessibility`, `bug` and the rest) are left unmanaged.
 
-Not in provider 6.13.0, so recorded here instead: secret scanning validity
-checks (off) and private vulnerability reporting (off). Change them only
+Not managed by provider 6.13.0, so recorded here instead: secret scanning
+non-provider patterns (off; the argument exists but the provider neither
+sends nor reads it), validity checks (off) and private vulnerability
+reporting (off). Change them only
 together with a provider version that manages them.
 
 `main` requires a pull request, linear history (squash merges only, so the pull request title is the commit subject), and
