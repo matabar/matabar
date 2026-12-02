@@ -410,7 +410,7 @@ Phase 2 of [#64](https://github.com/matabar/matabar/issues/64) ([#66](https://gi
 
 Phase 3 of [#64](https://github.com/matabar/matabar/issues/64) ([#67](https://github.com/matabar/matabar/issues/67)). The CI-applied unit `europe-west3/projects/matabar-prod/identity-platform` manages:
 
-- **Identity Platform** (`google_identity_platform_config`). The owner initializes it once (owner step 1 below) and the unit imports it with an `import` block. The apply identity does not create it: `initializeAuth` also adds Firebase to the project, which needs `firebase.projects.update` and `serviceusage.services.enable` (the first apply failed with `403 INSUFFICIENT_PERMISSION`; the audit log showed `AddFirebase` denied `firebase.projects.update`). Those would be standing rights used once, and the second would let the apply identity turn on any API. After the import the apply identity only reads and updates the configuration (`identityPlatformConfigAdmin`). The configuration can never be deleted. The only authorized domain is `matabar.online`. Email, phone and anonymous sign-in are off, so Google is the only method.
+- **Identity Platform** (`google_identity_platform_config`). The owner initializes it once (owner step 2 below) and the unit imports it with an `import` block. The apply identity does not create it: `initializeAuth` also adds Firebase to the project, which needs `firebase.projects.update` and `serviceusage.services.enable` (the first apply failed with `403 INSUFFICIENT_PERMISSION`; the audit log showed `AddFirebase` denied `firebase.projects.update`). Those would be standing rights used once, and the second would let the apply identity turn on any API. After the import the apply identity only reads and updates the configuration (`identityPlatformConfigAdmin`). The configuration can never be deleted. The only authorized domain is `matabar.online`. Email, phone and anonymous sign-in are off, so Google is the only method.
 - **The OAuth client secret's container**, Secret Manager secret `google-oauth-client-secret`, with automatic replication. OpenTofu never sets its value. The plan identity gets `roles/secretmanager.secretAccessor` on this secret only, because it reads the value while planning the Google provider. The apply identity reads it through the custom role `secretContainersAdmin`. The app never reads it. The plan identity can therefore read the secret (here and through `firebaseauth.configs.getSecret`), so any pull-request branch in this repository could print it through a modified plan. Fork pull requests get no credentials; this is accepted for this low-value secret.
 - **The Google provider** (`google.com`), configured with the public client ID (`google_client_id` in the unit) and the secret from Secret Manager. It stays off while `google_client_id` is null. **The secret is stored in state**: provider 8.12.0 has no write-only `client_secret` for this resource, and the ephemeral secret-version resource cannot feed a normal attribute. The state bucket is private and the owner accepted this. Plans show the value as sensitive.
 - **A browser API key** `home-web` for the client SDK on the sign-in page. It may call only `identitytoolkit` and `securetoken`, and only from `https://matabar.online/*`. It is public by design and is committed in `apps/home`. Read it with `gcloud services api-keys get-key-string "$(terragrunt output -raw api_key_name)"`.
@@ -419,27 +419,28 @@ Prerequisites: the bootstrap change in "Sign-in foundation", applied by the owne
 
 The authorized domains and the API key's referrers replace Identity Platform's defaults (`localhost`, `<project>.firebaseapp.com`, `<project>.web.app`). Sign-in against the real project therefore works only from `https://matabar.online`; local development of `apps/home` runs without real credentials.
 
-**After the first apply, check for a second API key.** Initializing Identity Platform may create a project key of its own (the configuration exposes `client.api_key`). Run `gcloud services api-keys list --project matabar-online-prod`. If there is a key besides `home-web`, restrict it to the same two APIs and referrer, or delete it if nothing uses it, and record the result here.
+**After initializing Identity Platform, check for a second API key.** Initialization may create a project key of its own (the configuration exposes `client.api_key`). Run `gcloud services api-keys list --project matabar-online-prod`. If there is a key besides `home-web`, restrict it to the same two APIs and referrer, or delete it if nothing uses it, and record the result here.
 
 Owner steps, in order (the unit stops at each one that needs the owner):
 
-1. **Seed the unit's state** once, on the pull request branch that adds it, so CI can plan it: `terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/identity-platform init`. **Initialize Identity Platform** once as the owner, before the unit's import is planned. This is the call the provider would make, with the owner's credentials:
+1. **Seed the unit's state** once, on the pull request branch that adds it, so CI can plan it: `terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/identity-platform init`.
+2. **Initialize Identity Platform** once, before the unit's import is planned. This is the call the provider would make, with the owner's own credentials (the token stays in a header and is not printed):
    ```bash
-   curl -fsS -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "X-Goog-User-Project: matabar-online-prod" https://identitytoolkit.googleapis.com/v2/projects/matabar-online-prod/identityPlatform:initializeAuth
+   curl -sS --fail-with-body -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "X-Goog-User-Project: matabar-online-prod" --json '{}' https://identitytoolkit.googleapis.com/v2/projects/matabar-online-prod/identityPlatform:initializeAuth
    ```
    The console's Identity Platform, Enable does the same. Rebuilding the project repeats this step.
-2. **Google Auth Platform** (console, project `matabar-online-prod`):
+3. **Google Auth Platform** (console, project `matabar-online-prod`):
    - **Branding**: app name `matabar.online`; user support email (your Google account email or a Google Group you manage; it is shown to people signing in and is never committed); developer contact email; home page `https://matabar.online/`; privacy policy `https://matabar.online/privacy`; terms `https://matabar.online/terms`; authorized domain `matabar.online`.
    - **Audience**: External.
    - **Data access**: only `openid`, `email` and `profile`.
    - **Clients**: create a Web application client with JavaScript origin `https://matabar.online` and redirect URI `https://matabar.online/__/auth/handler`. `apps/home` serves `/__/auth/*` by proxying it to `matabar-online-prod.firebaseapp.com`, so Google shows `matabar.online` and sign-in works in browsers that block third-party storage.
    - The client ID is public: put it in the unit's `google_client_id` in a pull request.
-3. **Add the secret value** after the unit's first apply, without echoing it or leaving it in shell history:
+4. **Add the secret value** after the unit's first apply, without echoing it or leaving it in shell history:
    ```bash
    read -rs S && printf %s "$S" | gcloud secrets versions add google-oauth-client-secret --project matabar-online-prod --data-file=- ; unset S
    ```
    To rotate the secret, add a new version the same way, then re-run the Deploy; the data source reads the latest version.
-4. **Publish** the app (Google Auth Platform, Audience, Publish app) once the privacy and terms pages are live. With only basic scopes no review is required. Without brand verification Google shows the domain instead of the app name. Brand verification is optional and needs the owner's own Search Console ownership of `matabar.online`; the existing ownership belongs to the apply service account.
+5. **Publish** the app (Google Auth Platform, Audience, Publish app) once the privacy and terms pages are live. With only basic scopes no review is required. Without brand verification Google shows the domain instead of the app name. Brand verification is optional and needs the owner's own Search Console ownership of `matabar.online`; the existing ownership belongs to the apply service account.
 
 ## Plan, deploy and drift
 
