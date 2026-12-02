@@ -264,6 +264,15 @@ A and AAAA addresses (the `resource_records` of the `cloud-run/apex-domain` mapp
 and `www` at `ghs.googlehosted.com.` (`cloud-run/www-domain`). Since the
 cutover of [#66](https://github.com/matabar/matabar/issues/66) both names are served by Cloud Run.
 
+`enable_email_forwarding` is `false`. Set it to `true` to publish ImprovMX MX
+records (`10 mx1.improvmx.com.`, `20 mx2.improvmx.com.`) and SPF
+`v=spf1 include:spf.improvmx.com ~all`. That flag does not create an ImprovMX
+account; aliases are configured there. Namecheap email forwarding stops working
+once the domain's name servers leave Namecheap. Leave the flag off until a
+forwarder is chosen.
+
+The project unit enables `dns.googleapis.com`. The plan service account gets
+`roles/dns.reader` and the apply service account gets `roles/dns.admin`.
 
 ## GitHub Actions identity
 
