@@ -1,3 +1,8 @@
+const isControl = (c: string) => {
+  const code = c.charCodeAt(0)
+  return code < 0x20 || (code >= 0x7f && code <= 0x9f)
+}
+
 /**
  * Turns an untrusted `return` value into an address on `domain` or one of its
  * subdomains, over HTTPS, without credentials. Anything else, including
@@ -8,7 +13,7 @@ export function safeReturnUrl(value: string | null | undefined, domain: string, 
   if (!value) return fallback
   // Browsers treat "\" like "/" in URLs; reject it rather than reason about it.
   // Control characters (tabs, newlines) are stripped by URL parsers; reject them too.
-  if (value.includes("\\") || [...value].some((c) => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f)) return fallback
+  if (value.includes("\\") || [...value].some(isControl)) return fallback
 
   const isPath = value.startsWith("/") && !value.startsWith("//")
   let url: URL
@@ -31,4 +36,15 @@ export function loginUrl(returnTo: string, config: { loginUrl: string; domain: s
   const url = new URL(config.loginUrl)
   url.searchParams.set("return", safeReturnUrl(returnTo, config.domain))
   return url.toString()
+}
+
+/**
+ * The address the visitor asked for. TLS ends in front of Cloud Run (and most
+ * proxies), so `request.url` says `http:`; the session cookie is `Secure`, so
+ * the public scheme is always HTTPS. The host comes from the `Host` header.
+ */
+export function publicUrl(request: Request): string {
+  const url = new URL(request.url)
+  const host = request.headers.get("host") ?? url.host
+  return `https://${host}${url.pathname}${url.search}`
 }

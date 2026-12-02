@@ -13,10 +13,17 @@ interface GoogleKeysOptions {
   now?: () => number
 }
 
+/** Shortest time keys are cached, whatever the response says. */
+const MIN_CACHE_MS = 5 * 60 * 1000
+/** Unknown key ids, and failed fetches, trigger at most one fetch per minute. */
+const REFRESH_COOLDOWN_MS = 60 * 1000
+
 /**
  * Fetches Google's session cookie certificates (a JSON map of key id to PEM)
- * and keeps them for the `max-age` the response allows. A key id that is not
- * in the cached set triggers one refetch, for key rotation.
+ * and keeps them for the `max-age` the response allows (at least five
+ * minutes). An unknown key id triggers a refetch, for key rotation, but at most
+ * once a minute, so forged key ids cannot make every request call Google. A
+ * failed fetch keeps the last good keys.
  */
 export function googleSessionKeys({
   url = SESSION_KEYS_URL,
@@ -26,9 +33,11 @@ export function googleSessionKeys({
 }: GoogleKeysOptions = {}): KeyResolver {
   let keys = new Map<string, CryptoKey>()
   let expiresAt = 0
+  let lastFetchAt = Number.NEGATIVE_INFINITY
   let pending: Promise<void> | undefined
 
   async function refresh(): Promise<void> {
+    lastFetchAt = now()
     const response = await fetcher(url)
     if (!response.ok) throw new Error(`session keys: HTTP ${response.status}`)
     const body = (await response.json()) as Record<string, unknown>
@@ -36,17 +45,25 @@ export function googleSessionKeys({
     for (const [kid, pem] of Object.entries(body)) {
       if (typeof pem === "string") next.set(kid, await importCertificate(pem))
     }
-    const maxAge = /max-age=(\d+)/.exec(response.headers.get("cache-control") ?? "")?.[1]
+    const maxAge = Number(/max-age=(\d+)/.exec(response.headers.get("cache-control") ?? "")?.[1] ?? 0)
     keys = next
-    expiresAt = now() + Number(maxAge ?? 0) * 1000
+    expiresAt = now() + Math.max(maxAge * 1000, MIN_CACHE_MS)
   }
 
   async function load(force: boolean): Promise<void> {
-    if (!force && now() < expiresAt) return
+    const stale = now() >= expiresAt
+    if (!force && !stale) return
+    // Within the cooldown, keep what we have (possibly nothing) instead of fetching.
+    if (now() - lastFetchAt < REFRESH_COOLDOWN_MS) return
     pending ??= refresh().finally(() => {
       pending = undefined
     })
-    await pending
+    try {
+      await pending
+    } catch (error) {
+      // Keep serving the last good keys; with none, fail closed.
+      if (keys.size === 0) throw error
+    }
   }
 
   return async ({ kid }) => {

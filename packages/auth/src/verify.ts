@@ -33,6 +33,9 @@ interface SessionClaims extends JWTPayload {
   picture?: unknown
 }
 
+/** Clock difference tolerated between the issuer and this host. */
+export const CLOCK_TOLERANCE_SECONDS = 5
+
 const optionalString = (value: unknown) => (typeof value === "string" ? value : undefined)
 
 /**
@@ -58,14 +61,15 @@ export async function verifySessionCookie(cookie: string | undefined, options: V
         audience: options.projectId,
         requiredClaims: ["sub", "iat", "exp", "auth_time"],
         currentDate: now,
+        clockTolerance: CLOCK_TOLERANCE_SECONDS,
       },
     )
 
-    const nowSeconds = Math.floor(now.getTime() / 1000)
+    const latest = Math.floor(now.getTime() / 1000) + CLOCK_TOLERANCE_SECONDS
     const { sub, iat, exp, auth_time: authTime } = payload
     if (typeof sub !== "string" || sub.length === 0 || sub.length > 128) return null
-    if (typeof authTime !== "number" || authTime > nowSeconds) return null
-    if (typeof iat !== "number" || iat > nowSeconds) return null
+    if (typeof authTime !== "number" || authTime > latest) return null
+    if (typeof iat !== "number" || iat > latest) return null
     if (typeof exp !== "number") return null
 
     return {

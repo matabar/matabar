@@ -35,6 +35,7 @@ describe("safeReturnUrl", () => {
     "https://matabar.online@evil.example/",
     "https://matabar.online:8443/",
     "https://evil.example/\nmatabar.online",
+    "https://matabar.online/\u0085",
     "account",
     "not a url",
   ])("rejects %p", (value) => {

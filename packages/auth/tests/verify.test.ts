@@ -32,7 +32,7 @@ describe("verifySessionCookie", () => {
   })
 
   test("returns null for an expired cookie", async () => {
-    const token = await sessionToken({ privateKey, kid, issuedAt: nowSeconds - 3600, expiresAt: nowSeconds - 1 })
+    const token = await sessionToken({ privateKey, kid, issuedAt: nowSeconds - 3600, expiresAt: nowSeconds - 10 })
     expect(await verifySessionCookie(token, options)).toBeNull()
   })
 
@@ -88,6 +88,13 @@ describe("verifySessionCookie", () => {
     expect(await verifySessionCookie(await sessionToken({ privateKey, kid, subject: "" }), options)).toBeNull()
     const future = await sessionToken({ privateKey, kid, claims: { auth_time: nowSeconds + 600 } })
     expect(await verifySessionCookie(future, options)).toBeNull()
+  })
+
+  test("tolerates a few seconds of clock skew, not more", async () => {
+    const ahead = await sessionToken({ privateKey, kid, issuedAt: nowSeconds + 2, claims: { auth_time: nowSeconds + 2 } })
+    expect((await verifySessionCookie(ahead, options))?.uid).toBe("uid-123")
+    const far = await sessionToken({ privateKey, kid, issuedAt: nowSeconds + 60, claims: { auth_time: nowSeconds + 60 } })
+    expect(await verifySessionCookie(far, options)).toBeNull()
   })
 
   test("returns null without auth_time", async () => {

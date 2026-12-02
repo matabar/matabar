@@ -2,7 +2,7 @@
 
 Session cookie verification for apps on `matabar.online`, imported as `@workspace/auth`. Commit scope: `auth`.
 
-Sign-in happens once, on `https://matabar.online/login` (served by `apps/home`). After a Google sign-in through GCP Identity Platform, `apps/home` sets an Identity Platform **session cookie** named `__Secure-matabar-session` with `Domain=matabar.online; Path=/; HttpOnly; Secure; SameSite=Lax` and a lifetime of 14 days. Browsers send it to the apex and to every subdomain. This package checks that cookie locally: the RS256 signature against Google's published certificates (cached for the `max-age` Google sends), the issuer `https://session.firebase.google.com/matabar-online-prod`, the audience, the expiry, the issue time and the sign-in time. Apps make no call to `apps/home` per request. The design is in [#64](https://github.com/matabar/matabar/issues/64); the implementation is [#67](https://github.com/matabar/matabar/issues/67).
+Sign-in happens once, on `https://matabar.online/login` (served by `apps/home`). After a Google sign-in through GCP Identity Platform, `apps/home` sets an Identity Platform **session cookie** named `__Secure-matabar-session` with `Domain=matabar.online; Path=/; HttpOnly; Secure; SameSite=Lax` and a lifetime of 14 days. Browsers send it to the apex and to every subdomain. This package checks that cookie locally: the RS256 signature against Google's published certificates (cached for the `max-age` Google sends, at least five minutes; an unknown key id refetches at most once a minute; a failed fetch keeps the last good keys), the issuer `https://session.firebase.google.com/matabar-online-prod`, the audience, the expiry, the issue time and the sign-in time (5 seconds of clock skew allowed). Apps make no call to `apps/home` per request. The design is in [#64](https://github.com/matabar/matabar/issues/64); the implementation is [#67](https://github.com/matabar/matabar/issues/67).
 
 It is framework-neutral: everything takes a standard web `Request`, so it works in Next.js route handlers, Bun.serve, Hono and anything else on the Fetch API. Its only dependency is [`jose`](https://github.com/panva/jose).
 
@@ -33,13 +33,15 @@ A `User` has `uid`, `email`, `emailVerified`, `name`, `picture`, `authTime`, `is
 
 ## What it does not do
 
-- **Revocation.** Local verification cannot see that a session was revoked (by logging out elsewhere or by deleting the account) until the cookie expires. Before a sensitive action, check revocation server-side with the Admin SDK (`verifySessionCookie(cookie, true)`). `apps/home` does this before deleting an account. That needs the IAM grant the `home` runtime has (see [`infra/README.md`](../../infra/README.md)).
+- **Revocation.** Local verification cannot see that a session was revoked (by logging out elsewhere or by deleting the account) until the cookie expires. Before a sensitive action, check revocation server-side with the Admin SDK (`verifySessionCookie(cookie, true)`). `apps/home` is planned to do this before deleting an account ([#67](https://github.com/matabar/matabar/issues/67)), with the IAM grant `homeAuthUsers` on its runtime account (see [`infra/README.md`](../../infra/README.md)).
+- **Cookie tossing.** Any host under `matabar.online` can set a cookie with the same name for the whole domain. Browsers send the more specific one first, and this package reads the first. Only run trusted apps on subdomains; a subdomain served by someone else could plant a session it controls.
 - **Creating cookies.** Only `apps/home` creates and clears them. The `sessionCookie` and `clearedSessionCookie` helpers here produce the `Set-Cookie` values, so the attributes are defined once.
 
 ## Other exports
 
 - `safeReturnUrl(value, domain)`: accepts only `https://` addresses on the domain or its subdomains (or a path such as `/account`), with no credentials or port. Anything else gives the home page, so there is no open redirect.
 - `loginUrl(returnTo, config)`: the login address with a checked `return`.
+- `publicUrl(request)`: the address the visitor asked for, as `https://` plus the `Host` header, path and query. TLS ends before the app on Cloud Run, so `request.url` says `http:`. `requireUser` uses it.
 - `verifySessionCookie(cookie, { projectId, keys })`, `googleSessionKeys()`, `readCookie`, `readSessionCookie`, the constants `SESSION_COOKIE_NAME`, `SESSION_MAX_AGE_SECONDS` and the `matabar` config.
 
 ## Checks

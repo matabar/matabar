@@ -1,14 +1,14 @@
 import { matabar, type AuthConfig } from "./config"
 import { readSessionCookie } from "./cookie"
 import { googleSessionKeys, type KeyResolver } from "./keys"
-import { loginUrl } from "./return-url"
+import { loginUrl, publicUrl } from "./return-url"
 import { verifySessionCookie, type User } from "./verify"
 
 export { matabar, SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS, type AuthConfig } from "./config"
 export { clearedSessionCookie, readCookie, readSessionCookie, sessionCookie } from "./cookie"
 export { googleSessionKeys, SESSION_KEYS_URL, type KeyResolver } from "./keys"
-export { loginUrl, safeReturnUrl } from "./return-url"
-export { verifySessionCookie, type User, type VerifyOptions } from "./verify"
+export { loginUrl, publicUrl, safeReturnUrl } from "./return-url"
+export { CLOCK_TOLERANCE_SECONDS, verifySessionCookie, type User, type VerifyOptions } from "./verify"
 
 export interface Auth {
   /** The user of a request's session cookie, or null. */
@@ -54,7 +54,7 @@ export function createAuth(options: CreateAuthOptions = {}): Auth {
       if (user) return user
       return new Response(null, {
         status: 303,
-        headers: { location: loginUrl(request.url, config), "cache-control": "no-store" },
+        headers: { location: loginUrl(publicUrl(request), config), "cache-control": "no-store" },
       })
     },
   }

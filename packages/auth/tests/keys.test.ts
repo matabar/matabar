@@ -46,12 +46,47 @@ describe("googleSessionKeys", () => {
     expect(calls).toHaveLength(2)
   })
 
-  test("refetches once for an unknown key id (rotation)", async () => {
-    const { resolver, calls } = setup([{ a: "PEM-A" }, { a: "PEM-A", b: "PEM-B" }])
+  test("refetches for an unknown key id (rotation), at most once a minute", async () => {
+    const { resolver, calls, advance } = setup([{ a: "PEM-A" }, { a: "PEM-A", b: "PEM-B" }])
     await resolver({ kid: "a" })
+    expect(await resolver({ kid: "b" })).toBeUndefined() // within the cooldown: no fetch
+    expect(calls).toHaveLength(1)
+    advance(61 * 1000)
     expect(pemOf(await resolver({ kid: "b" }))).toBe("PEM-B")
-    expect(await resolver({ kid: "c" })).toBeUndefined()
-    expect(calls).toHaveLength(3)
+    expect(calls).toHaveLength(2)
+  })
+
+  test("forged key ids cannot make every request fetch", async () => {
+    const { resolver, calls, advance } = setup([{ a: "PEM-A" }])
+    await resolver({ kid: "a" })
+    for (let i = 0; i < 20; i++) {
+      advance(1000)
+      expect(await resolver({ kid: `forged-${i}` })).toBeUndefined()
+    }
+    expect(calls.length).toBeLessThanOrEqual(2)
+  })
+
+  test("caches for at least five minutes when max-age is missing", async () => {
+    const { resolver, calls, advance } = setup([{ a: "PEM-A" }], 0)
+    await resolver({ kid: "a" })
+    advance(4 * 60 * 1000)
+    await resolver({ kid: "a" })
+    expect(calls).toHaveLength(1)
+  })
+
+  test("keeps the last good keys when a refresh fails", async () => {
+    let clock = 0
+    let fail = false
+    const resolver = googleSessionKeys({
+      now: () => clock,
+      fetch: async () =>
+        fail ? new Response("", { status: 503 }) : new Response(JSON.stringify({ a: "PEM-A" }), { headers: { "cache-control": "max-age=300" } }),
+      importCertificate: async (pem) => ({ pem }) as unknown as CryptoKey,
+    })
+    await resolver({ kid: "a" })
+    fail = true
+    clock += 301 * 1000
+    expect(pemOf(await resolver({ kid: "a" }))).toBe("PEM-A")
   })
 
   test("returns undefined without a key id", async () => {
@@ -62,6 +97,6 @@ describe("googleSessionKeys", () => {
 
   test("fails closed on an HTTP error", async () => {
     const resolver = googleSessionKeys({ fetch: async () => new Response("", { status: 500 }) })
-    expect(resolver({ kid: "a" })).rejects.toThrow("HTTP 500")
+    await expect(resolver({ kid: "a" })).rejects.toThrow("HTTP 500")
   })
 })

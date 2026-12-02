@@ -29,7 +29,7 @@ describe("getUser", () => {
   })
 
   test("returns null for an expired cookie", async () => {
-    const token = await sessionToken({ privateKey, kid, issuedAt: nowSeconds - 99, expiresAt: nowSeconds - 1 })
+    const token = await sessionToken({ privateKey, kid, issuedAt: nowSeconds - 99, expiresAt: nowSeconds - 10 })
     expect(await auth.getUser(await requestTo("https://matabar.online/", token))).toBeNull()
   })
 })
@@ -48,6 +48,14 @@ describe("requireUser", () => {
     expect(result).toBeInstanceOf(Response)
     const response = result as Response
     expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe(
+      "https://matabar.online/login?return=https%3A%2F%2Fapp.matabar.online%2Fpage%3Fq%3D1",
+    )
+  })
+
+  test("returns over HTTPS when TLS ends at a proxy (Cloud Run)", async () => {
+    const request = new Request("http://10.0.0.5:8080/page?q=1", { headers: { host: "app.matabar.online" } })
+    const response = (await auth.requireUser(request)) as Response
     expect(response.headers.get("location")).toBe(
       "https://matabar.online/login?return=https%3A%2F%2Fapp.matabar.online%2Fpage%3Fq%3D1",
     )
