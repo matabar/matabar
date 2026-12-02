@@ -125,3 +125,13 @@ resource "github_repository_environment" "plan" {
     custom_branch_policies = false
   }
 }
+
+# Repository Actions variables (#100). The WIF_* ones were first set with
+# `gh variable set` from the github-wif outputs; the unit imports them.
+resource "github_actions_variable" "this" {
+  for_each = var.actions_variables
+
+  repository    = github_repository.this.name
+  variable_name = each.key
+  value         = each.value
+}

@@ -4,6 +4,34 @@ include "root" {
 
 locals {
   env = read_terragrunt_config(find_in_parent_folders("env.hcl")).locals
+
+  # CI's Workload Identity settings, built from env.hcl and the fixed ids in
+  # the github-wif module (pool github-actions; providers github-plan,
+  # github-apply, github-deploy). Never from github-wif outputs: that unit
+  # keeps local state, which CI cannot read.
+  wif_pool = "projects/${local.env.project_number}/locations/global/workloadIdentityPools/github-actions"
+  actions_variables = {
+    WIF_PLAN_PROVIDER          = "${local.wif_pool}/providers/github-plan"
+    WIF_PLAN_SERVICE_ACCOUNT   = local.env.ci_plan_service_account
+    WIF_APPLY_PROVIDER         = "${local.wif_pool}/providers/github-apply"
+    WIF_APPLY_SERVICE_ACCOUNT  = "github-tf-apply@${local.env.project_id}.iam.gserviceaccount.com"
+    WIF_DEPLOY_PROVIDER        = "${local.wif_pool}/providers/github-deploy"
+    WIF_DEPLOY_SERVICE_ACCOUNT = local.env.home_deploy_service_account
+  }
+}
+
+# The variables were set with `gh variable set` before they were in code
+# (#100). The imports adopt them; afterwards they are no-ops.
+generate "imports" {
+  path      = "imports.tf"
+  if_exists = "overwrite_terragrunt"
+  contents  = <<-EOF
+    import {
+      for_each = toset(${jsonencode(keys(local.actions_variables))})
+      to       = github_actions_variable.this[each.key]
+      id       = "${local.env.github_owner}:$${each.key}"
+    }
+  EOF
 }
 
 # Token comes from GITHUB_TOKEN in the environment (in CI a GitHub App
@@ -48,4 +76,5 @@ inputs = {
   homepage_domain        = local.env.domain
   reviewer_username      = local.env.github_owner
   required_checks        = ["ci"]
+  actions_variables      = local.actions_variables
 }

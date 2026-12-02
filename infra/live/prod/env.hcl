@@ -3,8 +3,11 @@ locals {
 
   # Single source for the GCP project. Change project_id here if the id is
   # already taken; do not repeat it in modules.
-  project_name    = "matabar-prod"
-  project_id      = "matabar-online-prod"
+  project_name = "matabar-prod"
+  project_id   = "matabar-online-prod"
+  # Assigned by Google at creation; Workload Identity provider names use it.
+  # Read with: gcloud projects describe matabar-online-prod --format='value(projectNumber)'
+  project_number  = "482460546203"
   billing_account = "01840C-61ACE5-5FE73D"
 
   # Leave both null to create the project with no organization parent.

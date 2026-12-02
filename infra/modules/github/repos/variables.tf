@@ -35,3 +35,35 @@ variable "required_checks" {
   description = "Status check contexts required before merging to the default branch."
   default     = ["ci"]
 }
+
+variable "actions_variables" {
+  type        = map(string)
+  description = "Repository Actions variables, by name. CI reads its Workload Identity settings from these, so a wrong value breaks every plan and apply."
+  default     = {}
+
+  validation {
+    condition = alltrue([
+      for name, value in var.actions_variables : can(regex("^[A-Z][A-Z0-9_]*$", name)) && length(trimspace(value)) > 0
+    ])
+    error_message = "actions_variables names must be upper case (A-Z, 0-9, _) and values must not be empty."
+  }
+
+  # The WIF_* variables are CI's own credentials: check their shape.
+  validation {
+    condition = alltrue([
+      for name, value in var.actions_variables :
+      !(startswith(name, "WIF_") && endswith(name, "_PROVIDER")) ||
+      can(regex("^projects/[0-9]+/locations/global/workloadIdentityPools/[a-z0-9-]+/providers/[a-z0-9-]+$", value))
+    ])
+    error_message = "WIF_*_PROVIDER must be a full Workload Identity provider name (projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>)."
+  }
+
+  validation {
+    condition = alltrue([
+      for name, value in var.actions_variables :
+      !(startswith(name, "WIF_") && endswith(name, "_SERVICE_ACCOUNT")) ||
+      can(regex("^[a-z][a-z0-9-]+@[a-z][a-z0-9-]+\\.iam\\.gserviceaccount\\.com$", value))
+    ])
+    error_message = "WIF_*_SERVICE_ACCOUNT must be a service account email (<id>@<project>.iam.gserviceaccount.com)."
+  }
+}
