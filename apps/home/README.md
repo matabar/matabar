@@ -2,7 +2,7 @@
 
 The site for `matabar.online`: a Next.js app built with shadcn/ui (`@workspace/ui`) and run by Bun in a container, with no Node anywhere. Commit scope: `home`.
 
-`matabar.online` is **still served from GitHub Pages** until phase 2 of [#64](https://github.com/matabar/matabar/issues/64). Until then this app is a build and a container image only; the Cloud Run service and the `home.matabar.online` preview address arrive with the infrastructure pull requests of [#65](https://github.com/matabar/matabar/issues/65).
+`matabar.online` is **still served from GitHub Pages** until phase 2 of [#64](https://github.com/matabar/matabar/issues/64). Until then this app is a build and a container image only; the app runs as the Cloud Run service `home` (europe-west4) and, once its domain mapping is applied, answers on the preview address `home.matabar.online` ([#65](https://github.com/matabar/matabar/issues/65)).
 
 ## Layout
 
