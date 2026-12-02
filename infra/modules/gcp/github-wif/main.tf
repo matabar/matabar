@@ -162,11 +162,11 @@ resource "google_iam_workload_identity_pool_provider" "deploy" {
   description                        = "Accepts tokens from main of this repository, for the deploy workflow only."
 
   # Only this provider maps job_workflow_ref, and the deploy service account is
-  # bound to it, so plan and apply tokens cannot impersonate it.
+  # bound to it, so plan and apply tokens cannot impersonate it. It does not map
+  # attribute.repository either: the plan service account is bound to that
+  # attribute for the whole pool, and a deploy token must not match it.
   attribute_mapping = {
     "google.subject"             = "assertion.sub"
-    "attribute.repository"       = "assertion.repository"
-    "attribute.repository_owner" = "assertion.repository_owner"
     "attribute.ref"              = "assertion.ref"
     "attribute.job_workflow_ref" = "assertion.job_workflow_ref"
   }
@@ -187,4 +187,26 @@ resource "google_service_account_iam_member" "deploy_wif" {
   service_account_id = google_service_account.deploy.name
   role               = "roles/iam.workloadIdentityUser"
   member             = "principalSet://iam.googleapis.com/projects/${data.google_project.this.number}/locations/global/workloadIdentityPools/${google_iam_workload_identity_pool.github.workload_identity_pool_id}/attribute.job_workflow_ref/${var.github_repository}/${var.deploy_workflow}@refs/heads/main"
+}
+
+# Runtime identity of the app (the Cloud Run service runs as it). It is created
+# here, with no roles, so the apply and deploy identities can be allowed to act
+# as this one account only instead of every service account in the project.
+resource "google_service_account" "runtime" {
+  project      = var.project_id
+  account_id   = var.runtime_service_account_id
+  display_name = "Cloud Run runtime of the home app"
+  description  = "The identity the home Cloud Run service runs as. Holds no roles in this phase."
+}
+
+resource "google_service_account_iam_member" "runtime_user_apply" {
+  service_account_id = google_service_account.runtime.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.apply.email}"
+}
+
+resource "google_service_account_iam_member" "runtime_user_deploy" {
+  service_account_id = google_service_account.runtime.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.deploy.email}"
 }

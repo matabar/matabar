@@ -32,3 +32,8 @@ output "deploy_service_account" {
   description = "Deploy service account email. Store as the WIF_DEPLOY_SERVICE_ACCOUNT repository variable."
   value       = google_service_account.deploy.email
 }
+
+output "runtime_service_account" {
+  description = "Runtime service account email of the home Cloud Run service."
+  value       = google_service_account.runtime.email
+}

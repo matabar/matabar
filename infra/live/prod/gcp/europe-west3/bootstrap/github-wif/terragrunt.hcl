@@ -57,11 +57,11 @@ inputs = {
   apply_project_roles = [
     "roles/browser",
     "roles/dns.admin",
-    # europe-west4 units: Artifact Registry, Cloud Run, the runtime service
-    # account. Domain mappings come from the custom role in the module.
+    # europe-west4 units: Artifact Registry and Cloud Run. Domain mappings come
+    # from the custom role in the module; acting as the runtime service account
+    # is granted on that one account in the module. No service-account admin
+    # role: CI must not be able to change its own or another identity's trust.
     "roles/artifactregistry.admin",
     "roles/run.admin",
-    "roles/iam.serviceAccountAdmin",
-    "roles/iam.serviceAccountUser",
   ]
 }

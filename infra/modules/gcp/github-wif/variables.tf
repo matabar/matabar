@@ -95,3 +95,9 @@ variable "domain_mapping_permissions" {
     "run.domainmappings.update",
   ]
 }
+
+variable "runtime_service_account_id" {
+  type        = string
+  description = "Account id of the Cloud Run runtime service account. The apply and deploy identities may act as this account only. Must match the id the Cloud Run unit uses."
+  default     = "home-run"
+}
