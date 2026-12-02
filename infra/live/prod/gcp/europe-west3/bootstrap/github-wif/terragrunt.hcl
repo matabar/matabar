@@ -53,6 +53,10 @@ inputs = {
   plan_project_roles = [
     "roles/browser",
     "roles/dns.reader",
+    # Read access for plans of the europe-west4 units; the module adds a
+    # custom role for what these two lack (domain mappings, repository IAM).
+    "roles/run.viewer",
+    "roles/artifactregistry.reader",
   ]
   apply_project_roles = [
     "roles/browser",

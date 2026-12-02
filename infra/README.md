@@ -313,8 +313,9 @@ a Workload Identity pool and three CI service accounts (plus the app's runtime a
   plans use it and do not lock state.
 - `github-tf-apply` can write state and lock it. Only a token minted for
   `refs/heads/main` in the `production` GitHub environment can impersonate it.
-
-- `github-deploy-home` pushes the app image and deploys Cloud Run revisions. Only a token from the deploy workflow on `refs/heads/main` can impersonate it (see "Cloud Run foundation").
+- `github-deploy-home` pushes the app image and deploys Cloud Run
+  revisions. Only a token from the deploy workflow on `refs/heads/main` can
+  impersonate it (see "Cloud Run foundation").
 
 CI never plans or applies this unit. There are no JSON service-account keys.
 After apply, copy the outputs into GitHub repository variables
@@ -334,7 +335,8 @@ What the bootstrap change contains:
 - `projects/matabar-prod/project` enables `run.googleapis.com` and `artifactregistry.googleapis.com`.
 - `bootstrap/github-wif` adds:
   - **Apply roles** `roles/artifactregistry.admin` and `roles/run.admin` for the apply service account, so the CI-applied units can create the repository and the service (including the public invoker binding). It gets **no** service-account admin role: CI must not be able to rewrite service-account IAM, including its own trust.
-  - **The runtime service account** `home-run`, created here with no roles. The apply and deploy service accounts get `roles/iam.serviceAccountUser` on this one account only, so they can attach it to the Cloud Run service and deploy revisions as it. The Cloud Run unit refers to it by its fixed id (`home-run`), never by an output.
+  - **Plan roles** `roles/run.viewer` and `roles/artifactregistry.reader` for the read-only plan service account, plus the custom role `planRunReader` (`run.domainmappings.get|list`, `artifactregistry.repositories.getIamPolicy`), so pull-request and drift plans of the Cloud Run units can refresh their resources. Without them those plans fail with 403.
+  - **The runtime service account** `home-run`, created here with no roles. The apply and deploy service accounts get `roles/iam.serviceAccountUser` on this one account only, so they can attach it to the Cloud Run service and deploy revisions as it; the later units need no further service-account grant. The Cloud Run unit refers to it by its fixed id (`home-run`), never by an output.
   - **A custom role** `runDomainMappingsAdmin` (`run.domainmappings.create|delete|get|list|update`) for the apply service account. Google documents that predefined Cloud Run roles do not cover domain mappings and names `Project > Editor`; the custom role keeps the grant narrow. The permission names could not be checked without credentials. If the apply fails with an invalid permission, correct `domain_mapping_permissions` in the module; as a last resort grant `roles/editor` to the apply service account instead (Trivy flags that as GCP-0007, so it would need an inline ignore with the reason).
   - **A deploy identity**: service account `github-deploy-home` and a provider `github-deploy` in the existing pool. The provider accepts only tokens from `refs/heads/main` of this repository whose `job_workflow_ref` is `.github/workflows/deploy-home.yml`; the service account is bound to that workflow ref only (the plan and apply providers do not map `job_workflow_ref`, so their tokens cannot use it, and the deploy provider maps neither `repository` nor `environment`, so its tokens match neither the plan nor the apply binding). The deploy workflow must never use the `pull_request_target` trigger, which runs on the default branch and would satisfy the condition. It has no project roles: the repository and service grants are made by the units that create those resources. It never runs OpenTofu and has no `production` approval, so a merge to `main` that changes the app deploys it.
 
@@ -345,7 +347,7 @@ Owner steps, in order:
    terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/project apply
    terragrunt --working-dir infra/live/prod/gcp/europe-west3/bootstrap/github-wif apply
    ```
-   Read the plan first: the project unit should only add two services; `github-wif` should add the custom role, its IAM member, two project role members, the deploy and runtime service accounts, the deploy provider and its binding, and two act-as bindings on the runtime account. Nothing existing changes or is destroyed.
+   Read the plan first: the project unit should only add two services; `github-wif` should add the custom role, its IAM member, a second custom role (`planRunReader`) and its member, four project role members (two apply, two plan), the deploy and runtime service accounts, the deploy provider and its binding, and two act-as bindings on the runtime account. Nothing existing changes or is destroyed.
 2. Copy the new `github-wif` outputs into repository variables on `matabar/matabar`:
 
    | Variable | Output |

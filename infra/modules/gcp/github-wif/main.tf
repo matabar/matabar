@@ -145,8 +145,9 @@ resource "google_project_iam_member" "apply_domain_mappings" {
 
 # Deploy identity: pushes the app image and deploys a revision. It never runs
 # OpenTofu. It has no project roles here; the repository and service level
-# grants (Artifact Registry writer, Cloud Run developer, act-as the runtime
-# service account) are made by the units that create those resources.
+# grants (Artifact Registry writer, Cloud Run developer) are made by the units
+# that create those resources; acting as the runtime service account is granted
+# below.
 resource "google_service_account" "deploy" {
   project      = var.project_id
   account_id   = var.deploy_service_account_id
@@ -209,4 +210,21 @@ resource "google_service_account_iam_member" "runtime_user_deploy" {
   service_account_id = google_service_account.runtime.name
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${google_service_account.deploy.email}"
+}
+
+# Read-only counterpart for pull-request and drift plans of the Cloud Run
+# units: refreshing a domain mapping or a repository IAM policy needs
+# permissions the predefined viewer roles do not include.
+resource "google_project_iam_custom_role" "plan_run_reader" {
+  project     = var.project_id
+  role_id     = "planRunReader"
+  title       = "Plan reader for Cloud Run units"
+  description = "Read-only permissions for plans that the predefined viewer roles lack. Granted to the plan service account only."
+  permissions = var.plan_extra_permissions
+}
+
+resource "google_project_iam_member" "plan_run_reader" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.plan_run_reader.id
+  member  = "serviceAccount:${google_service_account.plan.email}"
 }

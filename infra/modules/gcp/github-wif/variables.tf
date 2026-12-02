@@ -101,3 +101,13 @@ variable "runtime_service_account_id" {
   description = "Account id of the Cloud Run runtime service account. The apply and deploy identities may act as this account only. Must match the id the Cloud Run unit uses."
   default     = "home-run"
 }
+
+variable "plan_extra_permissions" {
+  type        = list(string)
+  description = "Read-only permissions of the custom role for the plan service account that the predefined viewer roles lack: Cloud Run domain mappings and Artifact Registry repository IAM policies."
+  default = [
+    "run.domainmappings.get",
+    "run.domainmappings.list",
+    "artifactregistry.repositories.getIamPolicy",
+  ]
+}
