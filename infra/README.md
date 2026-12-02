@@ -21,6 +21,8 @@ former repositories, including the private archive, have been deleted.
   - `infra/modules/gcp/storage-bucket`: Versioned GCS bucket (used for Terraform state)
   - `infra/modules/gcp/dns-zone`: Public Cloud DNS zone, DNSSEC, and record sets
   - `infra/modules/gcp/github-wif`: Workload Identity Federation for GitHub Actions
+  - `infra/modules/gcp/artifact-registry`: Docker repository with cleanup policies and writer members
+  - `infra/modules/gcp/cloud-run-service`: Cloud Run v2 service that scales to zero, optionally public
   - `infra/modules/github/repos`: This repository: Pages, vulnerability alerts, branch rules, and the production environment
 - `.github/workflows/`: `pr-checks` (Nx-driven fmt, validate, tflint, trivy, plus plan), `deploy` (plan and gated apply on `main`), `drift` (daily plan), and `terragrunt-run` (shared plan/apply). The `pages` workflow belongs to the site; see [`apps/home/README.md`](../apps/home/README.md).
 - `infra/live/`: Live infrastructure configurations.
@@ -32,6 +34,9 @@ former repositories, including the private archive, have been deleted.
   - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/project/`: GCP project (local backend, bootstrap tier)
   - `infra/live/prod/gcp/europe-west3/bootstrap/github-wif/`: GitHub Actions identities (plan, apply, app deploy; local backend)
   - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online/`: `matabar.online` zone
+  - `infra/live/prod/gcp/europe-west4/region.hcl`: region of the Cloud Run units (Cloud Run domain mappings are not offered in `europe-west3`)
+  - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/artifact-registry/`: Docker repository `home`
+  - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home/`: Cloud Run service `home`
   - `infra/live/prod/github/repos/`: this repository's settings, Pages, branch rules, production environment
 
 ## State Backend
@@ -359,6 +364,17 @@ Owner steps, in order:
 5. Tell the orchestrating session or the pull request that this is done. Back up the updated `github-wif/terraform.tfstate`.
 
 Cloud Run domain mappings are a preview feature; `europe-west4` is a supported region.
+
+## Cloud Run service (`home`)
+
+Two CI-applied units in `europe-west4` (see "Cloud Run foundation" for the bootstrap prerequisites they rely on):
+
+- `artifact-registry`: the Docker repository `home`. The deploy service account may push (`roles/artifactregistry.writer` on this repository only). Cleanup policy: keep the 10 most recent versions, delete anything older than 30 days. Reading is the Cloud Run service agent's job; it works in the same project without a grant.
+- `cloud-run/home`: the Cloud Run v2 service `home`: scale to zero, at most 2 instances, 1 CPU and 512 Mi, runs as the runtime service account `home-run` (created by `github-wif`, no roles). **Unauthenticated invocations are allowed on purpose** (`allUsers` has `roles/run.invoker`): it is a public website. The Trivy checks in this repository have nothing for Cloud Run, so no exception is needed; if a future Trivy version adds one, put a single inline `#trivy:ignore` with this reason on that resource. The deploy service account gets `roles/run.developer` on this service only (it cannot change its IAM policy).
+
+**Who owns the running image.** OpenTofu creates the service with Google's public `hello` image as a placeholder and ignores later changes to the image, revision name and client fields (`lifecycle.ignore_changes`). The deploy workflow (`.github/workflows/deploy-home.yml`) builds `apps/home`, pushes it to this repository tagged with the commit and deploys it as a new revision. A plan therefore stays clean after each deploy, and an OpenTofu apply never rolls the site back to the placeholder. Everything else about the service (scaling, CPU, memory, ingress, IAM) is OpenTofu's and is changed here.
+
+The service runs from the placeholder until the first deploy (run the deploy workflow from the Actions tab once). The units refer to the runtime and deploy service accounts by their fixed addresses in `infra/live/prod/env.hcl`, never by `github-wif` outputs (that unit has local state). They list the bootstrap units in `dependencies` for ordering only.
 
 ## Plan, deploy and drift
 
