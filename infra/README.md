@@ -179,7 +179,7 @@ bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/m
 bun --bun nx run infra:tg -- --working-dir live/prod/github/repos init
 ```
 
-Copy the `github-wif` outputs into repository variables on `matabar/matabar`:
+On a rebuild only, copy the `github-wif` outputs into repository variables on `matabar/matabar` (done 2026-11-27 with `gh variable set`; a hand step until #107 or owner decision 5 lands, see "Ready in code, waiting for the token decision"):
 
 | Variable | Output |
 | --- | --- |
@@ -357,7 +357,8 @@ It also holds `firebase-adminsdk-fbsvc@`, created by Firebase and adopted
 disabled (see "Firebase service account and Hosting permissions").
 
 CI never plans or applies this unit. There are no JSON service-account keys.
-After apply, copy the outputs into GitHub repository variables
+On a rebuild, the outputs go into GitHub repository variables (a hand step
+for now; see "Ready in code, waiting for the token decision")
 `WIF_PLAN_PROVIDER`, `WIF_PLAN_SERVICE_ACCOUNT`, `WIF_APPLY_PROVIDER`, and
 `WIF_APPLY_SERVICE_ACCOUNT`; the app deploy identity adds `WIF_DEPLOY_PROVIDER` and
 `WIF_DEPLOY_SERVICE_ACCOUNT`.
@@ -388,7 +389,7 @@ Owner steps, in order:
    terragrunt --working-dir infra/live/prod/gcp/europe-west3/bootstrap/github-wif apply
    ```
    Read the plan first: the project unit should only add two services; `github-wif` should add the custom role, its IAM member, a second custom role (`planRunReader`) and its member, four project role members (two apply, two plan), the deploy and runtime service accounts, the deploy provider and its binding, and two act-as bindings on the runtime account. Nothing existing changes or is destroyed.
-2. Copy the new `github-wif` outputs into repository variables on `matabar/matabar`:
+2. Copy the new `github-wif` outputs into repository variables on `matabar/matabar` (done 2026-12-02 with `gh variable set`; on a rebuild only, until #107 or owner decision 5 lands; see "Ready in code, waiting for the token decision"):
 
    | Variable | Output |
    | --- | --- |
@@ -525,7 +526,7 @@ Rebuilding the project repeats them; the drift plan cannot see them.
 
 ### Ready in code, waiting for the token decision
 
-The six `WIF_*` Actions variables (set with `gh variable set`; [#107](https://github.com/matabar/matabar/pull/107)) and the repository's security settings, Actions permissions and the labels `ci`, `dependencies`, `home` and `infra` (defaults, Dependabot and `gh label create`; [#108](https://github.com/matabar/matabar/pull/108)) are written as imports of their live values, but CI's `GH_ADMIN_TOKEN` cannot read them (HTTP 403: it lacks the Variables and Issues permissions). They wait for owner decision 5. Until then they stay as they are; do not change them by hand.
+The six `WIF_*` Actions variables (set with `gh variable set`; [#107](https://github.com/matabar/matabar/pull/107)) and the repository's security settings, Actions permissions and the labels `ci`, `dependencies`, `home` and `infra` (defaults, Dependabot and `gh label create`; [#108](https://github.com/matabar/matabar/pull/108)) are written as imports of their live values, but CI's `GH_ADMIN_TOKEN` cannot read them (HTTP 403: it lacks the Variables and Issues permissions). They wait for owner decision 5. Until then they stay as they are; do not change them by hand, except to set the variables on a rebuild (see "Bootstrap and cutover").
 
 ### Not possible in code
 
