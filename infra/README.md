@@ -221,7 +221,8 @@ bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/m
 ```
 
 In Namecheap, open the domain, set Nameservers to **Custom DNS**, and enter
-the name servers from that output. This is manual. Switching nameservers turns
+the name servers from that output. This is manual (the registrar is outside
+code; see "Outside code"). Switching nameservers turns
 off Namecheap BasicDNS, including the leftover email forwarding
 (`eforward1-5.registrar-servers.com` and
 `v=spf1 include:spf.efwd.registrar-servers.com ~all`). Mail for the domain
@@ -256,9 +257,8 @@ its `apply` job in the `production` environment after reading the `plan` job.
 - `gcloud auth login` and Application Default Credentials
 - Granting `roles/billing.user` on the billing account
 - Choosing an organization or folder parent, if the Google account requires one
-- Creating the fine-grained PAT and storing it as `GH_ADMIN_TOKEN`
-- The Namecheap nameserver change
-- The Namecheap DS record
+- Creating the fine-grained PAT and storing it as `GH_ADMIN_TOKEN` (see "Outside code")
+- The Namecheap nameserver change and DS record (see "Outside code")
 - Approving the `production` deployment
 - An ImprovMX account, if email forwarding is wanted
 - Deleting the old `matabar/personal-infra` and `matabar/matabar.online` repositories (done 2026-11-27)
@@ -394,10 +394,8 @@ Owner steps, in order:
    | --- | --- |
    | `WIF_DEPLOY_PROVIDER` | `deploy_workload_identity_provider` |
    | `WIF_DEPLOY_SERVICE_ACCOUNT` | `deploy_service_account` |
-3. Verify `matabar.online` in [Google Search Console](https://search.google.com/search-console) as a **Domain** property. Google shows a TXT record; add its value to the `apex_txt` record set in the DNS unit (`site_verification_txt` holds one token today; a second one means adding it to that set's `rrdatas`; see "DNS") in a pull request, so the Deploy applies it. Verification is per Google account, and Cloud Run only lets a verified owner create a mapping.
-4. In Search Console, open Settings, Users and permissions, and add the apply service account (`github-tf-apply@<project>.iam.gserviceaccount.com`) as an **Owner** of that property ("verified owner"). Without it the CI apply cannot create the domain mapping.
-
-   **Alternative to steps 3 and 4 (used for `matabar.online`): the Site Verification API.** It verifies the domain for the service account itself, so no Search Console sign-in is needed for it. `siteverification.googleapis.com` must be enabled on the project (the project unit enables it; it was first enabled by hand), then, as the apply service account (impersonated, with the OAuth scope `https://www.googleapis.com/auth/siteverification`), request a token for the domain (`getToken` with `verificationMethod: DNS_TXT`, site type `INET_DOMAIN`), publish the returned value in the DNS unit's apex TXT record set, and call `webResource.insert` for the same site. The service account is then a verified owner. The token is tied to the verifying identity, so this TXT value differs from the one Search Console shows the owner; both can sit at the apex, and the owner's Search Console verification is not needed for CI.
+3. Make the apply service account a verified owner of `matabar.online` with the Site Verification API (done for `matabar.online` on 2026-12-02; a one-time fact, see "Outside code"). Cloud Run only lets a verified owner create a domain mapping, and the API verifies the domain for the service account itself, so no Search Console sign-in is involved. `siteverification.googleapis.com` is enabled by the project unit. As the apply service account (impersonated, with the OAuth scope `https://www.googleapis.com/auth/siteverification`), request a token for the domain (`getToken` with `verificationMethod: DNS_TXT`, site type `INET_DOMAIN`), publish the returned value in the DNS unit's `apex_txt` record set in a pull request (`site_verification_txt`; a second token goes into the same set's `rrdatas`; see "DNS"), and once the Deploy has applied it call `webResource.insert` for the same site. The token is tied to the verifying identity: do not use one shown to another account.
+4. Nothing else: the ownership itself is not in code (the plan identity cannot read a web resource it does not own; managing it is an open owner decision, see "Outside code").
 
    **Keep the apex TXT record.** It is the proof of ownership; deleting it can end the verification, and the next apply of a mapping would fail. It was first added by hand (2026-12-02) and is now the `apex_txt` record set of the DNS unit, adopted with an `import` block ([#100](https://github.com/matabar/matabar/issues/100)). Never remove its value from `site_verification_txt`. `siteverification.googleapis.com` was enabled by hand and is now listed in the project unit's `enabled_services` ([#95](https://github.com/matabar/matabar/issues/95)).
 5. Tell the orchestrating session or the pull request that this is done. The apply refreshes the copy of `github-wif/terraform.tfstate` under `bootstrap-backup/` by itself (see "Bootstrap and cutover").
@@ -500,7 +498,7 @@ Every cloud resource and setting is managed by OpenTofu, and nothing is made or 
 
 **Open item (2026-12-03):** the client has two secrets. The first was never captured, so the owner added a second, which is the one in Secret Manager (version 1). Once sign-in is confirmed to work, disable and then delete the first secret on the client in the console; it is part of this exception.
 
-Nothing else may be created or changed in the console. The other hand-run steps are scripted commands, not console changes, and are documented where they apply: the bootstrap-tier applies, the one-time `initializeAuth` call, adding the secret value, and the GitHub labels. Every other resource and setting, including what uses the client, is code: the Google provider in Identity Platform (`google_client_id` in the `identity-platform` unit), the Secret Manager secret that holds the client secret, and its IAM. The client ID is public and committed. The client secret goes from the console straight into Secret Manager with `gcloud secrets versions add`, never through the repository (see "Sign-in"). The drift plan cannot see the console-made items: a change to them shows up only as a sign-in failure.
+Nothing else may be created or changed in the console. The other hand-run steps are scripted commands, not console changes, and are documented where they apply: the bootstrap-tier applies, the one-time `initializeAuth` call and adding the secret value. "Outside code" below lists everything else that is not managed by OpenTofu. Every other resource and setting, including what uses the client, is code: the Google provider in Identity Platform (`google_client_id` in the `identity-platform` unit), the Secret Manager secret that holds the client secret, and its IAM. The client ID is public and committed. The client secret goes from the console straight into Secret Manager with `gcloud secrets versions add`, never through the repository (see "Sign-in"). The drift plan cannot see the console-made items: a change to them shows up only as a sign-in failure.
 
 Why no code can do this (checked 2026-12-03, `hashicorp/google` and `google-beta` 8.12.0):
 
@@ -510,6 +508,41 @@ Why no code can do this (checked 2026-12-03, `hashicorp/google` and `google-beta
 - **Firebase's automatic client.** Firebase creates a client when Google sign-in is enabled, but only in its console flow. The public `defaultSupportedIdpConfigs` API, and `google_identity_platform_default_supported_idp_config`, require a client ID and secret supplied by us.
 
 If Google publishes an API for any of these, move that item into code and shrink this list.
+
+## Outside code: one-time facts and open owner decisions
+
+[#100](https://github.com/matabar/matabar/issues/100) inventoried everything in this stack that exists, or was removed, because someone used the console, `gcloud`, `gh` or a REST call instead of OpenTofu. Whatever could be adopted is now code: the apex TXT record, the API set (with a drift check), Firebase on the project and its Hosting site, the `firebase-adminsdk-fbsvc@` account and its removed token creator grant, the `WIF_*` Actions variables, the repository's security and Actions settings and its labels, and the backup of the bootstrap state. What remains is below. Nothing here may be "fixed" by hand: change it through code, or through the owner decision it names.
+
+### One-time facts (nothing to adopt)
+
+Rebuilding the project repeats them; the drift plan cannot see them.
+
+- **`initializeAuth`** (owner, `curl`, 2026-12-02). It enabled Identity Platform and, as a side effect, added Firebase to the project. The configuration is imported by `identity-platform` ([#92](https://github.com/matabar/matabar/pull/92)), Firebase by the project unit.
+- **Site Verification ownership** of `matabar.online` by `github-tf-apply@` (`getToken` and `webResource.insert`, 2026-12-02; see "Cloud Run foundation", step 3). The TXT record is code; the ownership is not (owner decision 1 below). For it, the owner held `roles/iam.serviceAccountTokenCreator` on the apply service account from 11:01 to 11:04 that day (added and removed with `gcloud`); none remains.
+- **`siteverification.googleapis.com`** was first enabled with `gcloud` (2026-12-02); it is now in `project_services`.
+- **The Firebase auto-created browser key** was deleted with `gcloud services api-keys delete` (2026-12-02); Google purges it 30 days later (see "Sign-in").
+- **`cloud-run/home-domain`** was destroyed with a local `terragrunt destroy` before its unit was deleted ([#66](https://github.com/matabar/matabar/issues/66)). Through OpenTofu, but run by hand, because CI never destroys a removed unit.
+- **Removals with `gcloud` during the cleanup of [#95](https://github.com/matabar/matabar/issues/95)** (2026-12-02): `roles/editor` was removed from the default Compute Engine service account and the account was deleted; the Compute, Container Registry and Pub/Sub service agent bindings were removed; 26 APIs were disabled (`compute`, `containerregistry`, `pubsub`, the BigQuery family and others; list in #95). These come back only if their APIs are enabled again, which the `project-checks` drift check reports. Recording the default service account's deletion in code is owner decision 3.
+
+### Not possible in code
+
+- **Google Auth Platform and the OAuth client**: see "The one console exception" (decided by the owner, [#67](https://github.com/matabar/matabar/issues/67)).
+- **`GH_ADMIN_TOKEN`**, the fine-grained personal access token CI uses for the GitHub unit. GitHub has no API to create a personal access token, and a `github_actions_secret` would put the value in state. Its permissions are listed in "GitHub repositories". Rotation: create a new fine-grained token with the same permissions and an expiry, store it with `gh secret set GH_ADMIN_TOKEN --repo matabar/matabar` (hidden prompt), re-run the Deploy workflow, then revoke the old token. The token's expiry date is not recorded in this public repository; the owner tracks it.
+- **The registrar (Namecheap)**: the four Cloud DNS name servers and the DS record (key tag, algorithm 13, digest type 2) were entered in Namecheap's web UI. The `namecheap/namecheap` provider has no DS resource, and its API only answers allow-listed client IPs, so it cannot run in CI. Both change only when the zone is recreated or its key-signing key rotates; `dnssec_ds_records` (DNS unit output) gives the DS values.
+- **The creator's `roles/owner`** on the project, granted by Google at creation. The member is an email address, which this public repository does not hold. It is the break-glass access to everything else.
+
+### Open owner decisions
+
+Each becomes its own pull request once decided.
+
+1. **Site Verification web resource** ([#100](https://github.com/matabar/matabar/issues/100), gap 2): manage it in a new CI unit with `google_site_verification_web_resource` (the plan identity would then have to become a verified owner, with write rights on the property), or keep it as the one-time fact above.
+2. **`firebase-adminsdk-fbsvc@`** (gap 5, [#95](https://github.com/matabar/matabar/issues/95) 3.1): keep it disabled as adopted, or delete it, and whether to remove its `roles/firebase.sdkAdminServiceAgent` binding (see "Firebase service account and Hosting permissions").
+3. **The deleted default Compute service account** (gap 7): optionally state the deletion in code with `google_project_default_service_accounts` (`action = "DELETE"`, `restore_policy = "NONE"`) in the project unit.
+4. **`roles/owner`** (gap 8): keep it as the creator grant (recommended), or manage it from an environment variable on the owner's machine (local state only).
+5. **`GH_ADMIN_TOKEN`** (gap 10): keep the PAT, move CI to a GitHub App (the workflow already prefers `GH_APP_ID` and `GH_APP_PRIVATE_KEY`), or apply the GitHub unit only locally.
+6. **Registrar name servers** (gap 12): a local-only unit with `namecheap_domain_records` for the name servers (the DS record stays manual), or keep both manual (today).
+7. **Seeding the state of a new CI unit** (gap 14): today the owner runs `init` once per unit ("Owner step, once per new unit"). Options: conditional object-create rights for the plan identity, letting the first apply create the state, or an Nx target for the step.
+8. **The bootstrap tier** (gap 15): the three units stay local and owner-applied (AGENTS.md); their backup is automatic. Possible additions are an Nx target that applies them in order and a scheduled local plan, since CI never plans them. Moving their state into the bucket would remove the local `remote_state` overrides, which AGENTS.md forbids today.
 
 ## Sign-in (`identity-platform`)
 
@@ -534,7 +567,7 @@ Owner steps, in order (the unit stops at each one that needs the owner):
    ```bash
    curl -sS --fail-with-body -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "X-Goog-User-Project: matabar-online-prod" --json '{}' https://identitytoolkit.googleapis.com/v2/projects/matabar-online-prod/identityPlatform:initializeAuth
    ```
-   The console's Identity Platform, Enable does the same. Rebuilding the project repeats this step.
+   Rebuilding the project repeats this step.
 3. **Google Auth Platform** (console, project `matabar-online-prod`):
    - **Branding**: app name `matabar.online`; user support email (your Google account email or a Google Group you manage; it is shown to people signing in and is never committed); developer contact email; home page `https://matabar.online/`; privacy policy `https://matabar.online/privacy`; terms `https://matabar.online/terms`; authorized domain `matabar.online`.
    - **Audience**: External.
