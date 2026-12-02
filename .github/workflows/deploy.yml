@@ -34,7 +34,6 @@ jobs:
       base_revision: ${{ github.event.before }}
       workload_identity_provider: ${{ vars.WIF_PLAN_PROVIDER }}
       service_account: ${{ vars.WIF_PLAN_SERVICE_ACCOUNT }}
-      github_pages_challenge: ${{ vars.PAGES_CHALLENGE }}
     secrets: inherit
 
   # Waits for the production reviewer. Only this job gets an OIDC token
@@ -55,5 +54,4 @@ jobs:
       environment: production
       workload_identity_provider: ${{ vars.WIF_APPLY_PROVIDER }}
       service_account: ${{ vars.WIF_APPLY_SERVICE_ACCOUNT }}
-      github_pages_challenge: ${{ vars.PAGES_CHALLENGE }}
     secrets: inherit

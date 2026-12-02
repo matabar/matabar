@@ -301,7 +301,6 @@ jobs:
       base_revision: origin/main
       workload_identity_provider: ${{ vars.WIF_PLAN_PROVIDER }}
       service_account: ${{ vars.WIF_PLAN_SERVICE_ACCOUNT }}
-      github_pages_challenge: ${{ vars.PAGES_CHALLENGE }}
     secrets: inherit
 
   # Only this job can write to the pull request. The plan job, which holds
