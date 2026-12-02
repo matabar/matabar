@@ -89,6 +89,21 @@ describe("googleSessionKeys", () => {
     expect(pemOf(await resolver({ kid: "a" }))).toBe("PEM-A")
   })
 
+  test("concurrent callers on a cold cache share one fetch and all get the key", async () => {
+    let calls = 0
+    const resolver = googleSessionKeys({
+      fetch: async () => {
+        calls++
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        return new Response(JSON.stringify({ a: "PEM-A" }), { headers: { "cache-control": "max-age=300" } })
+      },
+      importCertificate: async (pem) => ({ pem }) as unknown as CryptoKey,
+    })
+    const results = await Promise.all([1, 2, 3, 4].map(() => resolver({ kid: "a" })))
+    expect(results.map(pemOf)).toEqual(["PEM-A", "PEM-A", "PEM-A", "PEM-A"])
+    expect(calls).toBe(1)
+  })
+
   test("returns undefined without a key id", async () => {
     const { resolver, calls } = setup([{ a: "PEM-A" }])
     expect(await resolver({})).toBeUndefined()

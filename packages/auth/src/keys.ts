@@ -22,7 +22,9 @@ const REFRESH_COOLDOWN_MS = 60 * 1000
  * Fetches Google's session cookie certificates (a JSON map of key id to PEM)
  * and keeps them for the `max-age` the response allows (at least five
  * minutes). An unknown key id triggers a refetch, for key rotation, but at most
- * once a minute, so forged key ids cannot make every request call Google. A
+ * once a minute, so forged key ids cannot make every request call Google (a cookie
+ * signed with a key published within that minute is rejected until then; Google
+ * publishes keys before using them). Concurrent callers share one fetch. A
  * failed fetch keeps the last good keys.
  */
 export function googleSessionKeys({
@@ -50,20 +52,27 @@ export function googleSessionKeys({
     expiresAt = now() + Math.max(maxAge * 1000, MIN_CACHE_MS)
   }
 
-  async function load(force: boolean): Promise<void> {
-    const stale = now() >= expiresAt
-    if (!force && !stale) return
-    // Within the cooldown, keep what we have (possibly nothing) instead of fetching.
-    if (now() - lastFetchAt < REFRESH_COOLDOWN_MS) return
-    pending ??= refresh().finally(() => {
-      pending = undefined
-    })
+  async function settle(fetching: Promise<void>): Promise<void> {
     try {
-      await pending
+      await fetching
     } catch (error) {
       // Keep serving the last good keys; with none, fail closed.
       if (keys.size === 0) throw error
     }
+  }
+
+  async function load(force: boolean): Promise<void> {
+    // Join a fetch that is already running (cold start, rotation) rather than
+    // returning before it lands.
+    if (pending) return settle(pending)
+    const stale = now() >= expiresAt
+    if (!force && !stale) return
+    // Within the cooldown, keep what we have (possibly nothing) instead of fetching.
+    if (now() - lastFetchAt < REFRESH_COOLDOWN_MS) return
+    pending = refresh().finally(() => {
+      pending = undefined
+    })
+    return settle(pending)
   }
 
   return async ({ kid }) => {
