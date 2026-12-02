@@ -13,6 +13,16 @@ terraform {
   source = "${get_repo_root()}/infra/modules/gcp/project-checks"
 }
 
+# Plans only, never apply. An apply would save the data sources, including the
+# applying identity's access token (google_client_config and the request
+# header), in remote state, which the plan identity can read: a pull-request
+# plan could then act as the apply identity. With no resources there is nothing
+# to apply anyway, and no state is ever written beyond the seeding init.
+exclude {
+  if      = true
+  actions = ["apply"]
+}
+
 locals {
   env = read_terragrunt_config(find_in_parent_folders("env.hcl")).locals
 }

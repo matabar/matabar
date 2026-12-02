@@ -592,11 +592,16 @@ which is sensitive and redacted in plan output; `serviceusage.services.list`
 comes from `planRunReader`) and compares them with `project_bootstrap_services`
 plus `project_services` in `env.hcl`. A difference, in either direction, is a
 `Check block assertion failed` warning that names the extra and the missing
-APIs. `terragrunt-ci.sh` counts that warning as a change, so the daily drift
-plan opens the drift issue and a Deploy plan asks for the `production`
-approval (its apply only re-runs the check). Fix the project or the list,
+APIs (an HTTP error, such as a 403, fails it too). `terragrunt-ci.sh` counts
+a failed or unrunnable check as a change, so the daily drift plan opens the
+drift issue and a Deploy plan asks for the `production` approval. **The unit
+is never applied** (an `exclude` on `apply`): an apply would store the data
+sources, including the applying identity's access token, in remote state,
+which the plan identity can read. A failing check prints the API list and the
+project number in the plan, which lands in public pull-request comments and
+the drift issue; neither is secret. Fix the project or the list,
 never the check. The unit lists `project` and `github-wif` in `dependencies`
-for ordering only. Like every new CI unit, its remote state was seeded once
+for ordering only. Like every new CI unit, its remote state is seeded once
 with `bun --bun nx run infra:tg -- --working-dir
 live/prod/gcp/europe-west3/projects/matabar-prod/project-checks init` (see
 "Owner step, once per new unit").

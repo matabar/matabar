@@ -43,7 +43,7 @@ on:
 
     outputs:
       changes:
-        description: true when the plan adds, changes, destroys, or imports anything
+        description: true when the plan adds, changes, destroys, or imports anything, or a check block fails
         value: ${{ jobs.run.outputs.changes }}
 
 permissions:

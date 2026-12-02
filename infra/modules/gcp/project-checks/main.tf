@@ -12,7 +12,10 @@ locals {
 # would see an API enabled or disabled outside code. This check compares the
 # live set with the shared list (#100). The provider has no data source that
 # lists enabled services, so it calls the Service Usage API directly with the
-# plan identity's token (serviceusage.services.list, planRunReader).
+# plan identity's token (serviceusage.services.list, planRunReader). The token
+# is in the data sources, so this module must only ever be planned, never
+# applied (the unit excludes apply): state would keep it.
+# One page of up to 200 services; the project has 23, so no pagination.
 check "enabled_services" {
   data "http" "enabled_services" {
     url = "https://serviceusage.googleapis.com/v1/projects/${var.project_id}/services?filter=state:ENABLED&pageSize=200"
