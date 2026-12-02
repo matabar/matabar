@@ -39,6 +39,7 @@ former repositories, including the private archive, have been deleted.
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/artifact-registry/`: Docker repository `home`
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home/`: Cloud Run service `home`
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home-domain/`: domain mapping for `home.matabar.online`
+  - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/apex-domain/` and `www-domain/`: domain mappings for `matabar.online` and `www.matabar.online`
   - `infra/live/prod/github/repos/`: this repository's settings, Pages, branch rules, production environment
 
 ## State Backend
@@ -396,6 +397,17 @@ The domain mapping unit needs the same step:
 ```bash
 terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home-domain init
 ```
+
+### Production addresses `matabar.online` and `www.matabar.online`
+
+Phase 2 of [#64](https://github.com/matabar/matabar/issues/64) ([#66](https://github.com/matabar/matabar/issues/66)). `cloud-run/apex-domain` and `cloud-run/www-domain` map the apex and `www` to the service `home`. They need the same owner steps as the preview mapping: the apply service account is already a verified owner of `matabar.online`, and each new unit needs a one-time `init` to seed its remote state:
+
+```bash
+terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/apex-domain init
+terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/www-domain init
+```
+
+The mappings are created while DNS still points at GitHub Pages, so nothing changes for visitors. Their `resource_records` outputs list the records the DNS unit must publish; the cutover pull request copies them. `www` is served by the same app, which redirects it to the apex (see `apps/home/README.md`).
 
 ### Preview address `home.matabar.online`
 
