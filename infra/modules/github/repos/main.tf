@@ -33,10 +33,85 @@ resource "github_repository" "this" {
   # Always the PR title, even for a single-commit PR (the default would use
   # the commit subject there and bypass the title check).
   squash_merge_commit_title = "PR_TITLE"
+  # GitHub's default, set so the code states it (#100).
+  squash_merge_commit_message = "COMMIT_MESSAGES"
+
+  # The live values, adopted (#100). Secret scanning and push protection are
+  # on by default for public repositories; advanced_security cannot be set on
+  # a public repository. Validity checks are not in the provider.
+  security_and_analysis {
+    secret_scanning {
+      status = "enabled"
+    }
+    secret_scanning_push_protection {
+      status = "enabled"
+    }
+    secret_scanning_non_provider_patterns {
+      status = "disabled"
+    }
+  }
 
   lifecycle {
     prevent_destroy = true
   }
+}
+
+# Dependabot security update pull requests: off today (alerts are on, below).
+# Adopted as is (#100).
+import {
+  to = github_repository_dependabot_security_updates.this
+  id = var.repository_name
+}
+
+resource "github_repository_dependabot_security_updates" "this" {
+  repository = github_repository.this.name
+  enabled    = var.dependabot_security_updates
+}
+
+# Actions settings, adopted as they are (#100). "all" stays: "selected"
+# without listing every action in use would break every workflow.
+# AGENTS.md already requires full-SHA pins; enforcing that here
+# (sha_pinning_required) is a separate decision.
+import {
+  to = github_actions_repository_permissions.this
+  id = var.repository_name
+}
+
+resource "github_actions_repository_permissions" "this" {
+  repository           = github_repository.this.name
+  enabled              = true
+  allowed_actions      = "all"
+  sha_pinning_required = false
+}
+
+import {
+  to = github_workflow_repository_permissions.this
+  id = var.repository_name
+}
+
+# The GITHUB_TOKEN of a workflow is read-only by default and cannot approve
+# pull requests; jobs ask for more with their own permissions block.
+resource "github_workflow_repository_permissions" "this" {
+  repository                       = github_repository.this.name
+  default_workflow_permissions     = "read"
+  can_approve_pull_request_reviews = false
+}
+
+# Labels this repository relies on (Dependabot only applies labels that
+# exist). GitHub's default labels stay unmanaged. Adopted (#100).
+import {
+  for_each = var.issue_labels
+  to       = github_issue_label.this[each.key]
+  id       = "${var.repository_name}:${each.key}"
+}
+
+resource "github_issue_label" "this" {
+  for_each = var.issue_labels
+
+  repository  = github_repository.this.name
+  name        = each.key
+  color       = each.value.color
+  description = each.value.description
 }
 
 # vulnerability_alerts on github_repository is deprecated. This import adopts

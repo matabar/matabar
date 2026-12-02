@@ -294,6 +294,31 @@ Dependabot vulnerability alerts for `matabar` are a
 import block adopts the alerts already present on the repository. The
 deprecated `vulnerability_alerts` argument is not set on `github_repository`.
 
+Security and Actions settings, adopted with their live values and `import`
+blocks ([#100](https://github.com/matabar/matabar/issues/100)):
+
+- `security_and_analysis` on `github_repository`: secret scanning and push
+  protection on (GitHub's defaults for a public repository), non-provider
+  patterns off. Advanced Security cannot be set on a public repository.
+- `github_repository_dependabot_security_updates`: off
+  (`dependabot_security_updates`); vulnerability alerts stay on.
+- `github_actions_repository_permissions`: Actions on, all actions allowed,
+  SHA pinning not enforced by GitHub (AGENTS.md requires full-SHA pins in
+  review). Switching to "selected" actions without listing every action in
+  use would break every workflow.
+- `github_workflow_repository_permissions`: the workflow `GITHUB_TOKEN` is
+  read-only by default and cannot approve pull requests.
+- `squash_merge_commit_message` is `COMMIT_MESSAGES` (the default, now in
+  code).
+- Labels `accessibility`, `ci`, `dependencies`, `home` and `infra`
+  (`issue_labels`, `github_issue_label`). Dependabot only applies labels
+  that exist, and `.github/dependabot.yml` uses four of them. GitHub's
+  default labels are left unmanaged.
+
+Not in provider 6.13.0, so recorded here instead: secret scanning validity
+checks (off) and private vulnerability reporting (off). Change them only
+together with a provider version that manages them.
+
 `main` requires a pull request, linear history (squash merges only, so the pull request title is the commit subject), and
 rejects force pushes. It also requires the single status check `ci`, the aggregate job of the PR
 checks workflow. It always runs and fails if any project job failed or was
@@ -700,6 +725,6 @@ updates for GitHub Actions (labels `dependencies`, `ci`) and the pinned
 providers (labels `dependencies`, `infra`). One `directories` glob covers every
 module under `infra/modules/*/*`, so a new module needs no config change, and
 provider bumps across modules arrive as one grouped pull request. Dependabot
-only applies labels that already exist; `infra` and `ci` were created with
-`gh label create`, outside OpenTofu. `CODEOWNERS` requests
+only applies labels that already exist; the GitHub unit manages them
+(`issue_labels`, see "GitHub repositories"). `CODEOWNERS` requests
 review from `@matabar`.
