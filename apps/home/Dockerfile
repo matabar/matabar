@@ -2,7 +2,7 @@
 #   docker build -f apps/home/Dockerfile -t home .
 # Bun runs both the build and the server; there is no Node in either stage.
 # Keep the Bun tag in step with the root .tool-versions.
-FROM oven/bun:1.4.0-slim AS build
+FROM oven/bun:1.4.5-slim AS build
 WORKDIR /app
 COPY package.json bun.lock tsconfig.common.json ./
 COPY apps/home/package.json apps/home/package.json
@@ -12,7 +12,7 @@ COPY apps/home apps/home
 COPY packages/ui packages/ui
 RUN cd apps/home && bun --bun run next build
 
-FROM oven/bun:1.4.0-slim
+FROM oven/bun:1.4.5-slim
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=8080 \
