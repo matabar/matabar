@@ -20,6 +20,10 @@ for _ in $(seq 1 30); do
 done
 grep -q "matabar.online" <<<"$body" || { echo "landing page did not contain the heading" >&2; docker logs "$name" >&2; exit 1; }
 
+# www redirects to the apex (the Host header is what Cloud Run forwards).
+www=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H "Host: www.matabar.online" "http://127.0.0.1:${port}/x?y=1")
+[ "$www" = "308 https://matabar.online/x?y=1" ] || { echo "www did not redirect to the apex: $www" >&2; exit 1; }
+
 [ "$(docker exec "$name" id -un)" = "bun" ] || { echo "container does not run as the bun user" >&2; exit 1; }
 
 # Every executable named node must resolve to bun.
