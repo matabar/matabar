@@ -1,0 +1,45 @@
+name: Change request (intent)
+description: Propose a change. The issue is the source of truth for its intent; the pull request that implements it closes it.
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe what should change and why, not how to build it. The implementation plan goes in the pull request.
+        This repository is public: no personal data (email addresses, IP addresses) and no secrets.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is wrong or missing today, with evidence (files, runs, links).
+    validations:
+      required: true
+  - type: textarea
+    id: proposed-outcome
+    attributes:
+      label: Proposed outcome
+      description: What is true when this is done. Write it so a reviewer can check it.
+    validations:
+      required: true
+  - type: textarea
+    id: affected
+    attributes:
+      label: Affected users and systems
+      description: Who notices the change, and which projects, units, workflows or docs it touches.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: Rules from AGENTS.md, dependencies on other issues, what must not change.
+    validations:
+      required: true
+  - type: textarea
+    id: open-questions
+    attributes:
+      label: Open questions
+      description: Decisions left for the owner. Write "None" if there are none.
+    validations:
+      required: true
