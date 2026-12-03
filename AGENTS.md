@@ -11,7 +11,7 @@
     - Dedicated feature branches.
     - Atomic commits (following Conventional Commits).
     - Documentation updates per step.
-- **The plan lives in the pull request body**: The pull request template (`.github/pull_request_template.md`) holds the plan in four sections, Files that change, Order of work, Risks and Proof, after the `Closes #<n>` link to the intent issue, and a Verification section with the literal output of the local checks that were run (see Local checks). The plan is detailed enough that someone who never saw the conversation could carry it out. When the implementation departs from it, update the plan in the pull request body in the same pull request, so the body always matches the diff. No `plan.md` files are committed.
+- **The plan lives in the pull request body**: The pull request template (`.github/pull_request_template.md`) holds the `Closes #<n>` link to the intent issue, the plan in four sections (Files that change, Order of work, Risks, Proof), and a Verification section with the literal output of the local checks that were run (see Local checks). The plan is detailed enough that someone who never saw the conversation could carry it out. When the implementation departs from it, update the plan in the pull request body in the same pull request, so the body always matches the diff. No `plan.md` files are committed.
 - **Abstraction**: Plans should focus on architectural decisions and workflow, AVOIDING literal code snippets to prevent redundancy and keep plans focused on intent.
 
 ## Code Style & Conventions
