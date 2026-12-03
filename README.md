@@ -84,6 +84,8 @@ Claude Code sessions also run two hooks from `.claude/settings.json` (see AI Age
 
 ## AI Agent Conventions
 
+[AGENTS.md](AGENTS.md) (imported by `CLAUDE.md`) opens with "Start here": the commands, the definition of done (checks pass and their output goes in the pull request's Verification section; fix the code, not the test) and the mistakes agents have made in this repository. A mistake made twice is added there in the same pull request that fixes it.
+
 The official Nx agent support is committed: the Nx MCP server and skills for Claude Code (`.claude/settings.json` enables the `nx` plugin), Codex, Gemini and OpenCode (`.codex/`, `.gemini/`, `opencode.json`, `.agents/skills`, `.opencode/`). Refresh it with `npx nx configure-ai-agents`. These generated files still name `npx`/`node` (the Node exception in `AGENTS.md`).
 
 `.claude/settings.json` also carries a hand-written `permissions` block for Claude Code: it pre-approves the safe inner loop (`mise run check`, `mise run check:all`, the Nx check targets by name, exact read-only `git` commands and `gh` view, list, diff and checks commands) so sessions do not stop on prompts, and denies reading or editing local state, `.env`, `*.tfvars`, PEM, key and credential files. `mise run check` installs the pinned tools and lockfile dependencies as its first step. Changing commands (apply, push, merge, `gcloud` writes) still prompt. Allow rules take effect once you trust the folder; deny rules apply at once. The exact rules and their limits are in `AGENTS.md` (Secrets, Nx Agent Support).
