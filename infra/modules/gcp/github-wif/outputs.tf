@@ -4,32 +4,32 @@ output "pool_name" {
 }
 
 output "plan_workload_identity_provider" {
-  description = "Provider resource name for google-github-actions/auth on plan jobs. Store as the WIF_PLAN_PROVIDER repository variable."
+  description = "Provider resource name for google-github-actions/auth on plan jobs. The GitHub unit sets the WIF_PLAN_PROVIDER repository variable from env.hcl (it must match)."
   value       = google_iam_workload_identity_pool_provider.plan.name
 }
 
 output "apply_workload_identity_provider" {
-  description = "Provider resource name for google-github-actions/auth on apply jobs. Store as the WIF_APPLY_PROVIDER repository variable."
+  description = "Provider resource name for google-github-actions/auth on apply jobs. The GitHub unit sets the WIF_APPLY_PROVIDER repository variable from env.hcl (it must match)."
   value       = google_iam_workload_identity_pool_provider.apply.name
 }
 
 output "plan_service_account" {
-  description = "Plan service account email. Store as the WIF_PLAN_SERVICE_ACCOUNT repository variable."
+  description = "Plan service account email. The GitHub unit sets the WIF_PLAN_SERVICE_ACCOUNT repository variable from env.hcl (it must match)."
   value       = google_service_account.plan.email
 }
 
 output "apply_service_account" {
-  description = "Apply service account email. Store as the WIF_APPLY_SERVICE_ACCOUNT repository variable."
+  description = "Apply service account email. The GitHub unit sets the WIF_APPLY_SERVICE_ACCOUNT repository variable from env.hcl (it must match)."
   value       = google_service_account.apply.email
 }
 
 output "deploy_workload_identity_provider" {
-  description = "Provider resource name for google-github-actions/auth in the deploy workflow. Store as the WIF_DEPLOY_PROVIDER repository variable."
+  description = "Provider resource name for google-github-actions/auth in the deploy workflow. The GitHub unit sets the WIF_DEPLOY_PROVIDER repository variable from env.hcl (it must match)."
   value       = google_iam_workload_identity_pool_provider.deploy.name
 }
 
 output "deploy_service_account" {
-  description = "Deploy service account email. Store as the WIF_DEPLOY_SERVICE_ACCOUNT repository variable."
+  description = "Deploy service account email. The GitHub unit sets the WIF_DEPLOY_SERVICE_ACCOUNT repository variable from env.hcl (it must match)."
   value       = google_service_account.deploy.email
 }
 

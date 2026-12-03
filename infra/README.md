@@ -179,27 +179,36 @@ bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/m
 bun --bun nx run infra:tg -- --working-dir live/prod/github/repos init
 ```
 
-On a rebuild only, copy the `github-wif` outputs into repository variables on `matabar/matabar` (done 2026-11-27 with `gh variable set`; a hand step until #107 lands, see "Ready in code, waiting for the GitHub Apps"):
+The repository variables CI authenticates with (`WIF_PLAN_*`, `WIF_APPLY_*`,
+`WIF_DEPLOY_*`) and the GitHub Apps' client IDs (`GH_PLAN_APP_CLIENT_ID`,
+`GH_APPLY_APP_CLIENT_ID`) are managed by the GitHub unit (see "GitHub
+repositories"). The `WIF_*` values are built from `env.hcl`
+(`project_number` and the service account addresses) and the fixed pool and
+provider ids, never from `github-wif` outputs; the client IDs are written in
+the unit. CI cannot authenticate before they exist, so on a rebuild the first
+apply of the GitHub unit is a local one; the Deploy keeps them in line after
+that. In order:
 
-| Variable | Output |
-| --- | --- |
-| `WIF_PLAN_PROVIDER` | `plan_workload_identity_provider` |
-| `WIF_PLAN_SERVICE_ACCOUNT` | `plan_service_account` |
-| `WIF_APPLY_PROVIDER` | `apply_workload_identity_provider` |
-| `WIF_APPLY_SERVICE_ACCOUNT` | `apply_service_account` |
+1. Put the new project's number in `project_number` in `env.hcl` (a new
+   project gets a new number).
+2. Create the two GitHub Apps (see "GitHub Apps" under "Outside code") and put
+   their client IDs in the unit (`GH_PLAN_APP_CLIENT_ID`,
+   `GH_APPLY_APP_CLIENT_ID`). Commit both edits on a branch; CI cannot plan
+   them yet.
+3. Apply the GitHub unit locally, with the owner's own `gh` login for that
+   shell only. If the repository variables do not exist (a rebuild from
+   nothing), skip the import blocks, which would fail on a missing variable:
 
-Create the two GitHub Apps before the GitHub unit (see "GitHub Apps" under
-"Outside code"): the plan App's key and client ID let CI plan the unit, the
-apply App's let the approved apply change it. Without them the unit is left
-out of every CI run.
+   ```bash
+   export GITHUB_TOKEN="$(gh auth token)"   # not a TF_VAR; it is not written to state
+   GITHUB_UNIT_SKIP_IMPORTS=true bun --bun nx run infra:tg -- --working-dir live/prod/github/repos apply
+   ```
 
-To apply the GitHub unit locally instead, use the owner's own `gh` login for
-that shell only:
-
-```bash
-export GITHUB_TOKEN="$(gh auth token)"   # not a TF_VAR; it is not written to state
-bun --bun nx run infra:tg -- --working-dir live/prod/github/repos apply
-```
+   Without `GITHUB_UNIT_SKIP_IMPORTS` the imports adopt variables that still
+   exist and set their values; if only some exist, delete the rest with `gh variable delete` first. This apply also creates the `production` and
+   `github-plan` environments.
+4. Store the two Apps' keys (see "GitHub Apps"), then merge the branch from
+   steps 1 and 2 through a pull request.
 
 The GitHub unit imports `matabar/matabar` and its vulnerability alerts, turns
 protects `main`, and creates the
@@ -324,6 +333,20 @@ Administration read every plan proposed to set `allow_squash_merge`,
 that pull request plans get no GitHub token; until then it is a repository
 secret that same-repository pull request plans can use.
 
+**Actions variables.** The six `WIF_*` repository variables and the GitHub
+Apps' client IDs (`GH_PLAN_APP_CLIENT_ID`, `GH_APPLY_APP_CLIENT_ID`; public,
+written in the unit) are `github_actions_variable` resources
+(`actions_variables` in the unit). They
+were first set with `gh variable set` and were adopted with `import` blocks
+that the unit generates into `imports.tf`
+([#100](https://github.com/matabar/matabar/issues/100)). The values are built
+from `infra/live/prod/env.hcl`: `project_number`, the pool `github-actions`,
+the providers `github-plan`, `github-apply` and `github-deploy`, and the
+service account addresses. The module checks their shape (a full provider
+name, a service account email). They are CI's own credentials: a wrong value
+makes every plan and apply fail to authenticate, and CI cannot then repair
+it. Fix such a value with a local apply of this unit (see "Bootstrap and cutover").
+
 ## DNS
 
 `dns/matabar-online` publishes a public zone for `matabar.online` with DNSSEC
@@ -372,11 +395,10 @@ It also keeps the project roles of the deleted `firebase-adminsdk-fbsvc@`
 removed (see "Firebase service account and Hosting permissions").
 
 CI never plans or applies this unit. There are no JSON service-account keys.
-On a rebuild, the outputs go into GitHub repository variables (a hand step
-for now; see "Ready in code, waiting for the GitHub Apps")
-`WIF_PLAN_PROVIDER`, `WIF_PLAN_SERVICE_ACCOUNT`, `WIF_APPLY_PROVIDER`, and
-`WIF_APPLY_SERVICE_ACCOUNT`; the app deploy identity adds `WIF_DEPLOY_PROVIDER` and
-`WIF_DEPLOY_SERVICE_ACCOUNT`.
+The GitHub repository variables that point CI at these identities
+(`WIF_PLAN_*`, `WIF_APPLY_*`, `WIF_DEPLOY_*`) are managed by the GitHub unit
+from `env.hcl` (see "GitHub repositories"). A change of a pool, provider or
+service account id here must be matched there.
 
 `bootstrap/github-wif/terraform.tfstate` is gitignored and copied to
 `bootstrap-backup/` by the unit's `after_hook` (see "Bootstrap and cutover").
@@ -404,12 +426,7 @@ Owner steps, in order:
    terragrunt --working-dir infra/live/prod/gcp/europe-west3/bootstrap/github-wif apply
    ```
    Read the plan first: the project unit should only add two services; `github-wif` should add the custom role, its IAM member, a second custom role (`planRunReader`) and its member, four project role members (two apply, two plan), the deploy and runtime service accounts, the deploy provider and its binding, and two act-as bindings on the runtime account. Nothing existing changes or is destroyed.
-2. Copy the new `github-wif` outputs into repository variables on `matabar/matabar` (done 2026-12-02 with `gh variable set`; on a rebuild only, until #107 lands; see "Ready in code, waiting for the GitHub Apps"):
-
-   | Variable | Output |
-   | --- | --- |
-   | `WIF_DEPLOY_PROVIDER` | `deploy_workload_identity_provider` |
-   | `WIF_DEPLOY_SERVICE_ACCOUNT` | `deploy_service_account` |
+2. The `WIF_DEPLOY_PROVIDER` and `WIF_DEPLOY_SERVICE_ACCOUNT` repository variables are managed by the GitHub unit (see "GitHub repositories"); nothing is copied by hand.
 3. Make the apply service account a verified owner of `matabar.online` with the Site Verification API (done for `matabar.online` on 2026-12-02; a one-time fact, see "Outside code"). Cloud Run only lets a verified owner create a domain mapping, and the API verifies the domain for the service account itself, so no Search Console sign-in is involved. `siteverification.googleapis.com` is enabled by the project unit. Impersonating the apply service account needs `roles/iam.serviceAccountTokenCreator` on it, which nobody holds: add it for the owner in `github-wif` in a pull request (a binding with an IAM condition that expires), apply, make the calls, and remove it in a second pull request (on 2026-12-02 it was added and removed with `gcloud` instead; see "Outside code"). As the apply service account (with the OAuth scope `https://www.googleapis.com/auth/siteverification`), request a token for the domain (`getToken` with `verificationMethod: DNS_TXT`, site type `INET_DOMAIN`), publish the returned value in the DNS unit's `apex_txt` record set in a pull request (`site_verification_txt`; a second token goes into the same set's `rrdatas`; see "DNS"), and once the Deploy has applied it call `webResource.insert?verificationMethod=DNS_TXT` with the site `{"type": "INET_DOMAIN", "identifier": "matabar.online"}`. The token is tied to the verifying identity: do not use one shown to another account. The ownership itself is not in code (the plan identity cannot read a web resource it does not own); managing it is owner decision 1 in "Outside code".
 
    **Keep the apex TXT record.** It is the proof of ownership; deleting it can end the verification, and the next apply of a mapping would fail. It was first added by hand (2026-12-02) and is now the `apex_txt` record set of the DNS unit, adopted with an `import` block ([#100](https://github.com/matabar/matabar/issues/100)). Never remove its value from `site_verification_txt`. `siteverification.googleapis.com` is in `project_services` in `infra/live/prod/env.hcl` (see "Outside code").
@@ -535,7 +552,7 @@ If Google publishes an API for any of these, move that item into code and shrink
 
 ## Outside code: one-time facts and open owner decisions
 
-[#100](https://github.com/matabar/matabar/issues/100) inventoried everything in this stack that exists, or was removed, because someone used the console, `gcloud`, `gh` or a REST call instead of OpenTofu. Adopted into code so far: the apex TXT record, the API set (with a drift check), Firebase on the project and its Hosting site, the deleted `firebase-adminsdk-fbsvc@` account and its removed role grants, and the backup of the bootstrap state. What remains is below. Items that cannot be code change only by their documented steps; everything else is brought into code (with an `import` block where something exists) or through the owner decision it names, never fixed by hand.
+[#100](https://github.com/matabar/matabar/issues/100) inventoried everything in this stack that exists, or was removed, because someone used the console, `gcloud`, `gh` or a REST call instead of OpenTofu. Adopted into code so far: the apex TXT record, the API set (with a drift check), Firebase on the project and its Hosting site, the deleted `firebase-adminsdk-fbsvc@` account and its removed role grants, the backup of the bootstrap state, CI's GitHub token (two GitHub Apps instead of a personal access token) and the repository variables CI reads (`WIF_*`, the Apps' client IDs). What remains is below. Items that cannot be code change only by their documented steps; everything else is brought into code (with an `import` block where something exists) or through the owner decision it names, never fixed by hand.
 
 ### One-time facts (nothing to adopt)
 
@@ -550,17 +567,15 @@ Rebuilding the project repeats them; the drift plan cannot see them.
 
 ### Ready in code, waiting for the GitHub Apps
 
-The six `WIF_*` Actions variables (set with `gh variable set`; [#107](https://github.com/matabar/matabar/pull/107)) and the repository's security settings, Actions permissions and the labels `ci`, `dependencies`, `home` and `infra` (defaults, Dependabot and `gh label create`; [#108](https://github.com/matabar/matabar/pull/108)) are written as imports of their live values. The former `GH_ADMIN_TOKEN` could not read them (HTTP 403: it lacked the Variables and Issues permissions); the GitHub Apps can, and both pull requests land once CI uses the Apps. Until then they stay as they are; do not change them by hand, except to set the variables on a rebuild (see "Bootstrap and cutover").
+The repository's security settings, Actions permissions and the labels `ci`, `dependencies`, `home` and `infra` (defaults, Dependabot and `gh label create`; [#108](https://github.com/matabar/matabar/pull/108)) are written as imports of their live values. The former `GH_ADMIN_TOKEN` could not read them (HTTP 403: it lacked the Issues permission); the GitHub Apps can, and the pull request lands next. Until then they stay as they are; do not change them by hand.
 
 ### Not possible in code
 
 - **Google Auth Platform and the OAuth client**: see "The one console exception" (decided by the owner, [#67](https://github.com/matabar/matabar/issues/67)).
-- **GitHub Apps** `matabar-infra-plan` and `matabar-infra-apply`, owned by `matabar`, private, installed on `matabar/matabar` only, with the permissions in "GitHub repositories" (owner decision 5, 2026-12-03). GitHub has no API to register an App or create its private key, and a `github_actions_secret` would put the key in state. The keys are Actions secrets: `GH_PLAN_APP_PRIVATE_KEY` on the repository (it moves to the `github-plan` environment, created by the GitHub unit, in the next pull request), `GH_APPLY_APP_PRIVATE_KEY` on the `production` environment, so only the approved apply job can read it. The client IDs are the repository variables `GH_PLAN_APP_CLIENT_ID` and `GH_APPLY_APP_CLIENT_ID` (not secret). To create one, open `https://github.com/settings/apps/new` with the name, `public=false` and the permissions as URL parameters (plan App `administration=write&actions=read&issues=read`, apply App `administration=write&actions=read&issues=write`; set Variables in the form, and leave the webhook's "Active" box unticked), create it, generate a private key, install it on `matabar/matabar` only, then store the values without printing the key:
+- **GitHub Apps** `matabar-infra-plan` and `matabar-infra-apply`, owned by `matabar`, private, installed on `matabar/matabar` only, with the permissions in "GitHub repositories" (owner decision 5, 2026-12-03). GitHub has no API to register an App or create its private key, and a `github_actions_secret` would put the key in state. The keys are Actions secrets: `GH_PLAN_APP_PRIVATE_KEY` on the repository (it moves to the `github-plan` environment, created by the GitHub unit, in the next pull request), `GH_APPLY_APP_PRIVATE_KEY` on the `production` environment, so only the approved apply job can read it. The client IDs are the repository variables `GH_PLAN_APP_CLIENT_ID` and `GH_APPLY_APP_CLIENT_ID`, managed by the GitHub unit (see "Actions variables"); on a new App, put its client ID there in a pull request. To create one, open `https://github.com/settings/apps/new` with the name, `public=false` and the permissions as URL parameters (plan App `administration=write&actions=read&issues=read`, apply App `administration=write&actions=read&issues=write`; set Variables in the form, and leave the webhook's "Active" box unticked), create it, generate a private key, install it on `matabar/matabar` only, then store the keys without printing them:
 
   ```bash
-  gh variable set GH_PLAN_APP_CLIENT_ID --repo matabar/matabar --body <client id>
   gh secret set GH_PLAN_APP_PRIVATE_KEY --repo matabar/matabar < <downloaded .pem>
-  gh variable set GH_APPLY_APP_CLIENT_ID --repo matabar/matabar --body <client id>
   gh secret set GH_APPLY_APP_PRIVATE_KEY --repo matabar/matabar --env production < <downloaded .pem>
   ```
 
@@ -643,7 +658,7 @@ plan and apply.
 
 Tool versions are pinned in `infra/.tool-versions` (opentofu, terragrunt, tflint, trivy; bun comes from the root `.tool-versions`). To bump one, edit its line there. CI installs them with `jdx/mise-action` and `working_directory: infra` (through `setup-nx`). The `plan` check stays red until
 the `WIF_PLAN_PROVIDER` and `WIF_PLAN_SERVICE_ACCOUNT` repository variables
-exist.
+exist (the GitHub unit manages them; on a rebuild its first apply is local).
 
 A push to `main` runs Deploy. The `plan` job plans the units changed since
 the previous `main` commit (`github.event.before`) with the read-only
