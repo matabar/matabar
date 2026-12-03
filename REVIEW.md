@@ -16,7 +16,7 @@ Claude's managed Code Review on GitHub reads this file from the root of the base
 1. **Intent and plan**
    - The change does what the issue asks, and nothing the issue does not ask.
    - The diff matches the plan in the body (Files that change, Order of work). Where it departs, the plan was updated.
-   - Verification holds literal output of the checks that cover this diff (`AGENTS.md`, "Local checks"), not a summary or a placeholder.
+   - Verification holds literal output of the checks that cover this diff (`AGENTS.md`, "Verifying your work" and "Local checks"), not a summary or a placeholder.
 2. **One concern** (`AGENTS.md`, "Workflow & Git"): one change a reviewer can judge on its own; dependent work is stacked.
 3. **Bugs**: logic errors, broken behaviour, wrong paths or names, a reference to a file, target, job or section that does not exist.
 4. **Security** (`AGENTS.md`, "Secrets", "Public repository", "Nx in credentialed jobs", "CI Workflows"):
@@ -45,4 +45,4 @@ Findings:
 
 `approve` only when there is no Important finding and the whole diff was read. Write `Findings: none` when empty. A finding without a file and line is not actionable; for the pull request body or a commit message, name that instead of a path. The author fixes the findings and asks for a fresh review; the reviewer does not fix them.
 
-A mistake found twice goes into `AGENTS.md`, so the next change avoids it.
+A mistake found twice goes into `AGENTS.md`, "Things agents get wrong" (Start here), in the pull request that fixes it, so the next change avoids it.
