@@ -137,8 +137,20 @@ resource "google_iam_workload_identity_pool_provider" "plan" {
 
   # Do not map attribute.environment here. The apply service account is bound
   # to that attribute, and only the apply provider stamps it.
+  #
+  # google.subject is not assertion.sub here (#152). The repository uses
+  # GitHub's immutable subject format, so a push run's sub is
+  # repo:<owner>@<id>/<repo>@<id>:ref:<ref>, and a branch longer than 70
+  # characters takes it past Google's 127-byte limit on google.subject; the
+  # token exchange then fails. The run id, attempt and event name are bounded
+  # (under 60 bytes) and tell runs apart in audit logs; the run id leads to
+  # the ref, actor and workflow in GitHub. No binding uses this subject (the
+  # plan service account is bound to attribute.repository), so it grants
+  # nothing. string() keeps the expression valid whether a claim is a string
+  # or a number. The apply and deploy providers keep assertion.sub: they only
+  # accept refs/heads/main, whose sub is at most 64 bytes.
   attribute_mapping = {
-    "google.subject"             = "assertion.sub"
+    "google.subject"             = "\"gh-run:\" + string(assertion.run_id) + \":\" + string(assertion.run_attempt) + \":\" + assertion.event_name"
     "attribute.repository"       = "assertion.repository"
     "attribute.repository_owner" = "assertion.repository_owner"
   }

@@ -577,6 +577,24 @@ a Workload Identity pool and three CI service accounts (plus the app's runtime a
   revisions. Only a token from the deploy workflow on `refs/heads/main` can
   impersonate it (see "Cloud Run foundation").
 
+Each identity has its own pool provider (`github-plan`, `github-apply`,
+`github-deploy`). The service accounts are bound to a mapped attribute, never
+to `google.subject`: plan to `attribute.repository`, apply to
+`attribute.environment` (mapped only by `github-apply`), deploy to
+`attribute.job_workflow_ref` (mapped only by `github-deploy`). Google limits a mapped `google.subject`
+to 127 bytes. This repository uses GitHub's immutable OIDC subject
+(`repo:matabar@<owner id>/matabar@<repo id>:...`), so on a branch push the
+`sub` claim is 46 bytes plus the ref, and a branch name over 70 characters
+(a Dependabot bump of a composite action, for example) does not fit
+([#152](https://github.com/matabar/matabar/issues/152)). So `github-plan` maps
+`google.subject` to `gh-run:<run_id>:<run_attempt>:<event_name>` (under 60
+bytes, one value per run attempt): in Cloud Audit Logs a plan token's
+principal shows that value instead of the branch, and the run id leads to the
+ref, actor and workflow in GitHub. `github-apply` and `github-deploy` keep
+`assertion.sub`: they accept only `refs/heads/main`, whose `sub` is at most 64
+bytes. Changing a provider's `google.subject` changes no access, as long as no
+binding uses `principal://.../subject/...`; do not add one.
+
 It also keeps the project roles of the deleted `firebase-adminsdk-fbsvc@`
 removed (see "Firebase service account and Hosting permissions").
 
