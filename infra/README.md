@@ -60,6 +60,30 @@ dependency on the bucket:
 - `projects/matabar-prod/project` (the project must exist before the bucket)
 - `bootstrap/tfstate` (creates the bucket itself)
 
+**A new CI unit needs no hand step for its state.** On the first `init` of a
+unit with no state, the gcs backend writes an empty `default.tfstate`: it
+creates `<prefix>/default.tflock`, creates `<prefix>/default.tfstate` and
+deletes the lock, even with `-lock=false`. The first plan of a new unit runs
+as `github-tf-plan`, so `bootstrap/github-wif` gives that identity exactly
+this, on the state bucket and nothing else
+([#100](https://github.com/matabar/matabar/issues/100), gap 14, owner
+decision 2026-12-03):
+
+- custom role `stateSeedCreator` (`storage.objects.create`), with the IAM
+  condition `live/**/default.tfstate` or `live/**/default.tflock`;
+- custom role `stateLockRemover` (`storage.objects.delete`), with the IAM
+  condition `live/**/default.tflock`.
+
+It cannot overwrite or delete an existing state: GCS needs
+`storage.objects.delete` on an object to overwrite it, and the plan identity
+has that only for lock objects. `bootstrap-backup/` is outside `live/`. The
+remaining risk, accepted by the owner, is that code in a plan job could delete
+or create a lock object, and so break the lock of a running apply or block
+applies until `force-unlock`; plan jobs run only for the owner's branches and
+Dependabot, and applies are serialized by the Deploy workflow's concurrency
+group. IAM conditions on a bucket need uniform bucket-level access, which the
+bucket has.
+
 ## Project identity
 
 `infra/live/prod/env.hcl` is the only place that sets the project id and the billing
@@ -192,15 +216,8 @@ Two consequences:
 
 If these files predate the `infra/` layout, move them by hand from the old `live/...` unit directories to the matching `infra/live/...` directories. Git does not move untracked files.
 
-Seed the remote state of the two CI-managed units once, with the same user
-credentials. On the first `init` the GCS backend writes a lock to create the
-empty `default.tfstate`, and the read-only plan identity cannot write, so the
-first Deploy plan fails with `storage.objects.create` denied until this runs:
-
-```bash
-bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online init
-bun --bun nx run infra:tg -- --working-dir live/prod/github/repos init
-```
+The CI units' remote state needs no seeding: their first plan creates it (see
+"State Backend").
 
 The repository variables CI authenticates with (`WIF_PLAN_*`, `WIF_APPLY_*`,
 `WIF_DEPLOY_*`) and the GitHub Apps' client IDs (`GH_PLAN_APP_CLIENT_ID`,
@@ -435,7 +452,8 @@ with your user credentials after the project and the state bucket. It creates
 a Workload Identity pool and three CI service accounts (plus the app's runtime account):
 
 - `github-tf-plan` can read the project and the state bucket. Pull-request
-  plans use it and do not lock state.
+  plans use it and do not lock state. It may also create the empty state of a
+  new CI unit (see "State Backend").
 - `github-tf-apply` can write state and lock it. Only a token minted for
   `refs/heads/main` in the `production` GitHub environment can impersonate it.
 - `github-deploy-home` pushes the app image and deploys Cloud Run
@@ -549,28 +567,9 @@ Two CI-applied units in `europe-west4` (see "Cloud Run foundation" for the boots
 
 The service runs from the placeholder until the first deploy (run the deploy workflow, added by the next pull request of the phase, from the Actions tab once).
 
-**Owner step, once per new unit: seed the remote state.** A hand step that remains until owner decision 7 in "Outside code" is taken. The read-only plan identity cannot create the state lock object, so the first pull-request plan of a unit fails with `storage.objects.create` denied until the owner has run `init` with user credentials (the same step as for the DNS and GitHub units in "Bootstrap and cutover"):
-
-```bash
-terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/artifact-registry init
-terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home init
-```
-
-The domain mapping units (`apex-domain`, `www-domain`) need the same step:
-
-```bash
-terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/apex-domain init
-terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/www-domain init
-```
-
 ### Production addresses `matabar.online` and `www.matabar.online`
 
-Phase 2 of [#64](https://github.com/matabar/matabar/issues/64) ([#66](https://github.com/matabar/matabar/issues/66)). `cloud-run/apex-domain` and `cloud-run/www-domain` map the apex and `www` to the service `home`. They need the same owner steps as the preview mapping: the apply service account is already a verified owner of `matabar.online`, and each new unit needs a one-time `init` to seed its remote state:
-
-```bash
-terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/apex-domain init
-terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/www-domain init
-```
+Phase 2 of [#64](https://github.com/matabar/matabar/issues/64) ([#66](https://github.com/matabar/matabar/issues/66)). `cloud-run/apex-domain` and `cloud-run/www-domain` map the apex and `www` to the service `home`. The apply service account is already a verified owner of `matabar.online`, so they need no owner step. (Their remote state was seeded by hand with `init` before the plan identity could create a new unit's state; see "State Backend".)
 
 The mappings were created before the cutover, while DNS still pointed at the old host. Their `resource_records` list the records the DNS unit publishes; the cutover copied them. Google issues each managed certificate only after DNS points at it, so HTTPS on the apex fails for roughly 15 to 40 minutes after the cutover apply (plus resolver caching of the old records, TTL 3600). `www` is served by the same app, which redirects it to the apex (see `apps/home/README.md`).
 
@@ -640,7 +639,7 @@ Each becomes its own pull request once decided.
 4. **`roles/owner`** (gap 8): keep it as the creator grant, or manage it from an environment variable on the owner's machine (local state only).
 5. **`GH_ADMIN_TOKEN`** (gap 10): decided 2026-12-03: CI uses two GitHub Apps instead of the personal access token (see "GitHub Apps" above). Once a Deploy run has used them, the owner deletes the `GH_ADMIN_TOKEN` secret (`gh secret delete GH_ADMIN_TOKEN --repo matabar/matabar`) and revokes the token.
 6. **Registrar name servers** (gap 12): a local-only unit with `namecheap_domain_records` for the name servers (the DS record stays manual), or keep both manual (today).
-7. **Seeding the state of a new CI unit** (gap 14): today the owner runs `init` once per unit ("Owner step, once per new unit"), a hand step that should go; it was last done for `project-checks` (2026-12-03). Options: conditional object-create rights for the plan identity, letting the first apply create the state, or an Nx target for the step.
+7. **Seeding the state of a new CI unit** (gap 14): decided 2026-12-03: the plan identity may create a new unit's empty state and release its lock, through two conditional custom roles on the state bucket (see "State Backend"). No hand `init` is needed for a new CI unit.
 8. **The bootstrap tier** (gap 15): decided 2026-12-03: the three units stay local and owner-applied (AGENTS.md), their backup is automatic, and `infra:bootstrap-plan` / `infra:bootstrap-apply` run them in order (see "Bootstrap and cutover"). No scheduled local plan and no move of their state.
 
 ## Sign-in (`identity-platform`)
@@ -661,7 +660,7 @@ The authorized domains and the API key's referrers replace Identity Platform's d
 
 Owner steps, in order (the unit stops at each one that needs the owner):
 
-1. **Seed the unit's state** once, on the pull request branch that adds it, so CI can plan it: `terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/identity-platform init`.
+1. **State**: nothing to do; the unit's first CI plan creates it (see "State Backend").
 2. **Initialize Identity Platform** once, before the unit's import is planned. This is the call the provider would make, with the owner's own credentials (the token stays in a header and is not printed):
    ```bash
    curl -sS --fail-with-body -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "X-Goog-User-Project: matabar-online-prod" --json '{}' https://identitytoolkit.googleapis.com/v2/projects/matabar-online-prod/identityPlatform:initializeAuth
@@ -737,8 +736,8 @@ plan, which lands in public pull-request comments and the drift issue; that
 is not secret. Fix the project or the list,
 never the check. The unit lists `project` and `github-wif` in `dependencies`
 for ordering only. Its remote state was seeded once by hand with `init`
-(2026-12-03), like every new CI unit until owner decision 7 in "Outside code"
-is taken.
+(2026-12-03), before the plan identity could create a new unit's state (see
+"State Backend").
 
 A daily plan, also available from the Actions tab, plans every CI-managed
 unit. Drift opens or updates an issue titled `Drift detected in matabar`
