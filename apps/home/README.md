@@ -118,4 +118,4 @@ Run by the owner, at least once and after any change to `deploy-home.yml`. Only 
 
 | Date | Rolled back to | Rolled forward to | Runs | Result |
 | --- | --- | --- | --- | --- |
-| not yet rehearsed | | | | |
+| 2026-12-03 | `4e13de3` (`4e13de34ac7c20f08e07495feea0fc83d889cce4`), revision `home-00013-vfv` | `2dc654f` (`2dc654f241e3407c118af5cfbb9f344a82754be0`), revision `home-00014-m9h` | rollback [47155319021](https://github.com/matabar/matabar/actions/runs/47155319021), roll forward [47155473006](https://github.com/matabar/matabar/actions/runs/47155473006), drift [47155620103](https://github.com/matabar/matabar/actions/runs/47155620103) | Pass. Both deploys succeeded with the checkout, registry login, Buildx and build steps skipped; each time the service showed the image and `commit-sha` label, the latest revision took 100 % of traffic, and `https://matabar.online/` answered `200`. The drift plan showed no changes on all 8 units, `cloud-run/home` included; no drift issue was opened. |
