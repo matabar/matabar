@@ -323,8 +323,10 @@ Administration read every plan proposed to set `allow_squash_merge`,
 that pull request plans get no GitHub token; until then it is a repository
 secret that same-repository pull request plans can use.
 
-**Actions variables.** The six `WIF_*` repository variables are
-`github_actions_variable` resources (`actions_variables` in the unit). They
+**Actions variables.** The six `WIF_*` repository variables and the GitHub
+Apps' client IDs (`GH_PLAN_APP_CLIENT_ID`, `GH_APPLY_APP_CLIENT_ID`; public,
+written in the unit) are `github_actions_variable` resources
+(`actions_variables` in the unit). They
 were first set with `gh variable set` and were adopted with `import` blocks
 that the unit generates into `imports.tf`
 ([#100](https://github.com/matabar/matabar/issues/100)). The values are built
@@ -540,7 +542,7 @@ If Google publishes an API for any of these, move that item into code and shrink
 
 ## Outside code: one-time facts and open owner decisions
 
-[#100](https://github.com/matabar/matabar/issues/100) inventoried everything in this stack that exists, or was removed, because someone used the console, `gcloud`, `gh` or a REST call instead of OpenTofu. Adopted into code so far: the apex TXT record, the API set (with a drift check), Firebase on the project and its Hosting site, the deleted `firebase-adminsdk-fbsvc@` account and its removed role grants, and the backup of the bootstrap state. What remains is below. Items that cannot be code change only by their documented steps; everything else is brought into code (with an `import` block where something exists) or through the owner decision it names, never fixed by hand.
+[#100](https://github.com/matabar/matabar/issues/100) inventoried everything in this stack that exists, or was removed, because someone used the console, `gcloud`, `gh` or a REST call instead of OpenTofu. Adopted into code so far: the apex TXT record, the API set (with a drift check), Firebase on the project and its Hosting site, the deleted `firebase-adminsdk-fbsvc@` account and its removed role grants, the backup of the bootstrap state, CI's GitHub token (two GitHub Apps instead of a personal access token) and the repository variables CI reads (`WIF_*`, the Apps' client IDs). What remains is below. Items that cannot be code change only by their documented steps; everything else is brought into code (with an `import` block where something exists) or through the owner decision it names, never fixed by hand.
 
 ### One-time facts (nothing to adopt)
 
@@ -555,17 +557,15 @@ Rebuilding the project repeats them; the drift plan cannot see them.
 
 ### Ready in code, waiting for the GitHub Apps
 
-The six `WIF_*` Actions variables (set with `gh variable set`; [#107](https://github.com/matabar/matabar/pull/107)) and the repository's security settings, Actions permissions and the labels `ci`, `dependencies`, `home` and `infra` (defaults, Dependabot and `gh label create`; [#108](https://github.com/matabar/matabar/pull/108)) are written as imports of their live values. The former `GH_ADMIN_TOKEN` could not read them (HTTP 403: it lacked the Variables and Issues permissions); the GitHub Apps can, and both pull requests land once CI uses the Apps. Until then they stay as they are; do not change them by hand, except to set the variables on a rebuild (see "Bootstrap and cutover").
+The repository's security settings, Actions permissions and the labels `ci`, `dependencies`, `home` and `infra` (defaults, Dependabot and `gh label create`; [#108](https://github.com/matabar/matabar/pull/108)) are written as imports of their live values. The former `GH_ADMIN_TOKEN` could not read them (HTTP 403: it lacked the Issues permission); the GitHub Apps can, and the pull request lands next. Until then they stay as they are; do not change them by hand.
 
 ### Not possible in code
 
 - **Google Auth Platform and the OAuth client**: see "The one console exception" (decided by the owner, [#67](https://github.com/matabar/matabar/issues/67)).
-- **GitHub Apps** `matabar-infra-plan` and `matabar-infra-apply`, owned by `matabar`, private, installed on `matabar/matabar` only, with the permissions in "GitHub repositories" (owner decision 5, 2026-12-03). GitHub has no API to register an App or create its private key, and a `github_actions_secret` would put the key in state. The keys are Actions secrets: `GH_PLAN_APP_PRIVATE_KEY` on the repository (it moves to the `github-plan` environment, created by the GitHub unit, in the next pull request), `GH_APPLY_APP_PRIVATE_KEY` on the `production` environment, so only the approved apply job can read it. The client IDs are the repository variables `GH_PLAN_APP_CLIENT_ID` and `GH_APPLY_APP_CLIENT_ID` (not secret). To create one, open `https://github.com/settings/apps/new` with the name, `public=false` and the permissions as URL parameters (plan App `administration=write&actions=read&issues=read`, apply App `administration=write&actions=read&issues=write`; set Variables in the form, and leave the webhook's "Active" box unticked), create it, generate a private key, install it on `matabar/matabar` only, then store the values without printing the key:
+- **GitHub Apps** `matabar-infra-plan` and `matabar-infra-apply`, owned by `matabar`, private, installed on `matabar/matabar` only, with the permissions in "GitHub repositories" (owner decision 5, 2026-12-03). GitHub has no API to register an App or create its private key, and a `github_actions_secret` would put the key in state. The keys are Actions secrets: `GH_PLAN_APP_PRIVATE_KEY` on the repository (it moves to the `github-plan` environment, created by the GitHub unit, in the next pull request), `GH_APPLY_APP_PRIVATE_KEY` on the `production` environment, so only the approved apply job can read it. The client IDs are the repository variables `GH_PLAN_APP_CLIENT_ID` and `GH_APPLY_APP_CLIENT_ID`, managed by the GitHub unit (see "Actions variables"); on a new App, put its client ID there in a pull request. To create one, open `https://github.com/settings/apps/new` with the name, `public=false` and the permissions as URL parameters (plan App `administration=write&actions=read&issues=read`, apply App `administration=write&actions=read&issues=write`; set Variables in the form, and leave the webhook's "Active" box unticked), create it, generate a private key, install it on `matabar/matabar` only, then store the keys without printing them:
 
   ```bash
-  gh variable set GH_PLAN_APP_CLIENT_ID --repo matabar/matabar --body <client id>
   gh secret set GH_PLAN_APP_PRIVATE_KEY --repo matabar/matabar < <downloaded .pem>
-  gh variable set GH_APPLY_APP_CLIENT_ID --repo matabar/matabar --body <client id>
   gh secret set GH_APPLY_APP_PRIVATE_KEY --repo matabar/matabar --env production < <downloaded .pem>
   ```
 

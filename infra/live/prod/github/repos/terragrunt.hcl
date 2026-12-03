@@ -17,6 +17,10 @@ locals {
     WIF_APPLY_SERVICE_ACCOUNT  = "github-tf-apply@${local.env.project_id}.iam.gserviceaccount.com"
     WIF_DEPLOY_PROVIDER        = "${local.wif_pool}/providers/github-deploy"
     WIF_DEPLOY_SERVICE_ACCOUNT = local.env.home_deploy_service_account
+    # Client IDs of the GitHub Apps that mint CI's GitHub token (public; the
+    # keys are environment secrets, see infra/README.md "GitHub Apps").
+    GH_PLAN_APP_CLIENT_ID  = "Iv23lidllOAvQoph47kY"
+    GH_APPLY_APP_CLIENT_ID = "Iv23lizEZOZ4imTFS0Np"
   }
 }
 
