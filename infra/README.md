@@ -584,7 +584,7 @@ to `google.subject`: plan to `attribute.repository`, apply to
 `attribute.job_workflow_ref` (mapped only by `github-deploy`). Google limits a mapped `google.subject`
 to 127 bytes. This repository uses GitHub's immutable OIDC subject
 (`repo:matabar@<owner id>/matabar@<repo id>:...`), so on a branch push the
-`sub` claim is 46 bytes plus the ref, and a branch name over 70 characters
+`sub` claim is 45 bytes plus the ref, and a branch name over 71 characters
 (a Dependabot bump of a composite action, for example) does not fit
 ([#152](https://github.com/matabar/matabar/issues/152)). So `github-plan` maps
 `google.subject` to `gh-run:<run_id>:<run_attempt>:<event_name>` (under 60

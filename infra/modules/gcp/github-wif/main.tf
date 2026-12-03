@@ -140,7 +140,7 @@ resource "google_iam_workload_identity_pool_provider" "plan" {
   #
   # google.subject is not assertion.sub here (#152). The repository uses
   # GitHub's immutable subject format, so a push run's sub is
-  # repo:<owner>@<id>/<repo>@<id>:ref:<ref>, and a branch longer than 70
+  # repo:<owner>@<id>/<repo>@<id>:ref:<ref>, and a branch longer than 71
   # characters takes it past Google's 127-byte limit on google.subject; the
   # token exchange then fails. The run id, attempt and event name are bounded
   # (under 60 bytes) and tell runs apart in audit logs; the run id leads to
