@@ -346,8 +346,11 @@ or switch the session to a mode that prompts and let the agent retry.
 The hook looks at every command in the line (after `;`, `&&`, `||`, `|`,
 newlines, inside `( )`, `$( )`, backticks and `sh -c`/`eval`/`env -S`
 strings), through wrappers (`env`, `sudo`, `timeout`, `nohup`, `nice`,
-`xargs`, `watch`, `find -exec`, `mise exec --`, `bun --bun`, `bun x`, `bunx`,
-`npx`, `ssh`, a full path to the binary) and through quoting and escapes.
+`xargs`, `watch`, `find -exec`, `mise exec --`, `nix develop|shell --command`,
+`nix run <installable> -- <args>` (the installable's program is mapped from its
+attribute: `opentofu` is `tofu`, `google-cloud-sdk` is `gcloud`, and a known
+program name stands for itself), `nix-shell --run`, `direnv exec <dir>`,
+`bun --bun`, `bun x`, `bunx`, `npx`, `ssh`, a full path to the binary) and through quoting and escapes.
 
 | Tool | Gated |
 | --- | --- |

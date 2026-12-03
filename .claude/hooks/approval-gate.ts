@@ -10,7 +10,8 @@
 // The command is parsed as shell: chains (`;`, `&&`, `||`, `|`, newlines),
 // subshells, `$(...)` and backticks (also inside double quotes and unquoted
 // heredocs), quoting and escapes, `env`/`sudo`/`timeout`/`xargs`-style
-// wrappers, `mise exec --`, `bun --bun`/`bunx`/`npx`, and `sh -c`/`eval`
+// wrappers, `mise exec --`, `nix develop|shell --command`, `nix run`,
+// `direnv exec`, `bun --bun`/`bunx`/`npx`, and `sh -c`/`eval`
 // strings. When a part cannot be parsed, or the program is computed (a
 // variable, a glob), it asks if the command mentions a gated tool or verb.
 // Apart from the repository's three Terragrunt scripts and aliases or
@@ -536,6 +537,14 @@ class Analyser {
       case "mise":
       case "rtx":
         return this.mise(rest, seg, strict, assigns);
+      case "nix":
+        return this.nix(words, rest, seg, strict, assigns);
+      case "nix-shell":
+        return this.nixShell(rest, strict);
+      case "direnv":
+        // `direnv exec <dir> <command...>`; other subcommands run nothing.
+        if (rest[0]?.text === "exec") return this.program(rest.slice(2), seg, strict, assigns);
+        return;
       case "bun":
         return this.bun(rest, seg, strict, assigns);
       case "bunx":
@@ -650,6 +659,59 @@ class Analyser {
     if (cc && (dd < 0 || args.indexOf(cc) < dd)) return this.command(cc.text.slice("--command=".length), strict);
     if (dd >= 0) return this.program(args.slice(dd + 1), seg, strict, assigns);
     if (GATED_NAME.test(args.map((x) => x.text).join(" "))) this.gate([{ text: "mise", dynamic: false, quoted: false }, ...rest], "mise exec without `--`");
+  }
+
+  // `nix develop|shell ... --command|-c <command...>` runs the command;
+  // `nix run <installable> [-- args]` runs the installable's main program,
+  // which is mapped from its attribute name (NIX_PROGRAMS, or a known program
+  // of the same name). Anything else (`nix build`, `nix flake`) runs nothing.
+  nix(words: Word[], rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
+    const valued = ["--extra-experimental-features", "--option", "--override-input", "--inputs-from", "--arg", "--argstr", "-f", "--file", "--expr", "--profile", "--eval-store", "--store"];
+    const args = skipFlags(rest, valued);
+    const sub = args[0]?.text;
+    const afterSub = rest.slice(rest.findIndex((x) => x === args[0]) + 1);
+    if (sub === "develop" || sub === "shell") {
+      const c = afterSub.findIndex((x) => x.text === "--command" || x.text === "-c");
+      if (c >= 0) this.program(afterSub.slice(c + 1), seg, strict, assigns);
+      return;
+    }
+    if (sub !== "run") return;
+    let k = 0;
+    for (; k < afterSub.length; k++) {
+      const t = afterSub[k].text;
+      if (t === "--") break;
+      if (valued.includes(t)) {
+        k++;
+        continue;
+      }
+      if (!t.startsWith("-")) break;
+    }
+    const inst = afterSub[k];
+    if (!inst) return;
+    let tail = afterSub.slice(k + 1);
+    const dd = tail.findIndex((x) => x.text === "--");
+    if (dd >= 0) tail = tail.slice(dd + 1);
+    if (inst.dynamic || inst.text === "--") {
+      if (GATED_NAME.test(afterSub.map((x) => x.text).join(" ")) || tail.some((x) => DANGEROUS_VERBS.has(x.text))) {
+        this.gate([{ text: "nix", dynamic: false, quoted: false }, ...rest], "nix run of a computed installable");
+      }
+      return;
+    }
+    // `nixpkgs#opentofu`, `nixpkgs#legacyPackages.x86_64-linux.opentofu^out`.
+    const attr = (inst.text.split("#").pop() ?? "").replace(/\^.*$/, "").split(".").pop() ?? "";
+    const prog = NIX_PROGRAMS[attr] ?? attr;
+    if (KNOWN_PROGRAMS.has(prog)) {
+      const cmd = [{ text: prog, dynamic: false, quoted: false }, ...tail];
+      this.program(cmd, { words: cmd, bodies: [], pipedIn: false }, strict, assigns);
+      return;
+    }
+    if (GATED_NAME.test(inst.text)) this.gate([{ text: "nix", dynamic: false, quoted: false }, ...rest], "nix run of a gated tool");
+  }
+
+  // `nix-shell [-p pkgs] --run|--command '<command line>'`.
+  nixShell(rest: Word[], strict: boolean): void {
+    const c = rest.findIndex((x) => x.text === "--run" || x.text === "--command");
+    if (c >= 0) this.command(rest[c + 1]?.text ?? "", strict);
   }
 
   bun(rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
@@ -969,6 +1031,12 @@ class Analyser {
   }
 }
 
+// Nix attribute names whose main program has another name.
+const NIX_PROGRAMS: Record<string, string> = {
+  opentofu: "tofu",
+  "google-cloud-sdk": "gcloud",
+};
+
 const KNOWN_PROGRAMS = new Set([
   "terragrunt",
   "tofu",
@@ -984,6 +1052,9 @@ const KNOWN_PROGRAMS = new Set([
   "terragrunt-ci.sh",
   "env",
   "mise",
+  "nix",
+  "nix-shell",
+  "direnv",
   "bun",
   "bunx",
   "npx",
@@ -1018,7 +1089,7 @@ const CLOUD_READ = new Set("describe list get read info version help ls cat du s
 const RUNNERS = new Set(["bun", "bunx", "npx", "pnpx", "pnpm", "yarn", "mise"]);
 const RUNNER_WORDS = new Set(["x", "exec", "run", "dlx", "--"]);
 const WRAPPERS = new Set(
-  "env eval sudo doas xargs timeout nohup nice time stdbuf caffeinate ionice chronic unbuffer builtin command exec noglob watch ssh direnv op script parallel flock".split(" "),
+  "env eval sudo doas xargs timeout nohup nice time stdbuf caffeinate ionice chronic unbuffer builtin command exec noglob watch ssh direnv nix nix-shell op script parallel flock".split(" "),
 );
 const VALUED: Record<string, string[]> = {
   terragrunt: ["--log-level", "--working-dir", "--config", "--terragrunt-config", "--terragrunt-working-dir", "--chdir"],
