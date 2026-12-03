@@ -353,8 +353,8 @@ a Workload Identity pool and three CI service accounts (plus the app's runtime a
   revisions. Only a token from the deploy workflow on `refs/heads/main` can
   impersonate it (see "Cloud Run foundation").
 
-It also holds `firebase-adminsdk-fbsvc@`, created by Firebase and adopted
-disabled (see "Firebase service account and Hosting permissions").
+It also keeps the project roles of the deleted `firebase-adminsdk-fbsvc@`
+removed (see "Firebase service account and Hosting permissions").
 
 CI never plans or applies this unit. There are no JSON service-account keys.
 On a rebuild, the outputs go into GitHub repository variables (a hand step
@@ -435,16 +435,25 @@ Owner steps, in order:
 
 [#100](https://github.com/matabar/matabar/issues/100), gap 5 and the permissions for gaps 4 and 6.2. All in `bootstrap/github-wif`, which owns the project's service accounts and project IAM (CI must not administer either):
 
-- **`firebase-adminsdk-fbsvc@`** was created by Firebase when it was added to the project (2026-12-02) and disabled by hand with `gcloud` the same day. Nothing in this repository uses it and it has no user-managed keys. The unit adopts it with an `import` block (generated into `imports.tf`) as `google_service_account.firebase_admin_sdk`, **disabled**, with its live display name and description (`firebase_admin_sdk_service_account_id` turns this on).
-- Firebase also gave it project-wide `roles/iam.serviceAccountTokenCreator`, which would let it mint tokens for every service account, the apply identity included, if it were ever re-enabled. A `google_project_iam_member_remove` removes that binding and keeps it removed: if Firebase adds it back, the owner's next plan of this unit shows it.
-- Its `roles/firebase.sdkAdminServiceAgent` binding stays, and so does the account. Deleting the account, or removing that binding, is an owner decision (#95, section 3.1; #100, gap 5). To delete it, set `firebase_admin_sdk_service_account_id` to null and remove the unit's `generate "imports"` block in the same change (an import whose target has no configuration is an error); the plan then destroys the account, which Google keeps restorable for 30 days.
+- **`firebase-adminsdk-fbsvc@`** was created by Firebase when it was added to the project (2026-12-02), with project-wide `roles/iam.serviceAccountTokenCreator` (it could mint tokens for every service account, the apply identity included) and `roles/firebase.sdkAdminServiceAgent`. It was disabled with `gcloud` the same day, then adopted disabled by this unit ([#106](https://github.com/matabar/matabar/pull/106)). Nothing in this repository uses it, and Google sign-in was confirmed working with it disabled (2026-12-03), so it is **deleted** ([#95](https://github.com/matabar/matabar/issues/95) 3.1). Firebase creates this account when a project is created or Firebase is added to one; adding Firebase again would bring it back.
+- Two `google_project_iam_member_remove` resources (`firebase_admin_sdk_token_creator`, `firebase_admin_sdk_service_agent`) keep both roles removed for that account id (`firebase_admin_sdk_service_account_id`). If Firebase ever creates the account again and grants either role, the owner's next plan of this unit shows it. Google keeps a deleted account restorable for 30 days (`gcloud iam service-accounts undelete`), but restoring it would contradict this code: change the code instead.
+- **Deletion order.** The `roles/firebase.sdkAdminServiceAgent` binding must be removed before the account is deleted, or the project policy keeps a `deleted:serviceAccount:` entry. OpenTofu does not order the destroy of the account (removed from the configuration) after the create of the binding removal, so the owner applies in two steps (see "Owner steps" below).
 - **Plan identity**: `planRunReader` gains `firebasehosting.sites.get` (plans of the Firebase Hosting site in `identity-platform`) and `serviceusage.services.list` (the drift check of the enabled API set).
 - **Apply identity**: `identityPlatformConfigAdmin` gains `firebasehosting.sites.get` and `firebasehosting.sites.update`, for the same Hosting site. The default site cannot be created or deleted.
 
 Owner steps:
 
-1. Apply `bootstrap/github-wif` with user credentials (see "Bootstrap and cutover"). Expected plan: **1 to import** (the service account, no change), **1 to add** (the `google_project_iam_member_remove`), **2 to change** in place (`planRunReader` and `identityPlatformConfigAdmin`: permissions and description), **0 to destroy**.
-2. Test sign-in on `https://matabar.online` once (the Firebase Admin SDK account is not used by the app, so nothing should change), then tell the orchestrating session or the pull request.
+1. Remove the binding first, with user credentials (see "Bootstrap and cutover"):
+   ```bash
+   terragrunt --working-dir infra/live/prod/gcp/europe-west3/bootstrap/github-wif apply -target=google_project_iam_member_remove.firebase_admin_sdk_service_agent
+   ```
+   Expected plan: **1 to add** (`google_project_iam_member_remove.firebase_admin_sdk_service_agent[0]`), 0 to change, 0 to destroy. OpenTofu warns that the apply is targeted; that is expected here.
+2. Then apply the whole unit:
+   ```bash
+   terragrunt --working-dir infra/live/prod/gcp/europe-west3/bootstrap/github-wif apply
+   ```
+   Expected plan: 0 to add, 0 to change, **1 to destroy** (`google_service_account.firebase_admin_sdk[0]`).
+3. Check that `gcloud projects get-iam-policy matabar-online-prod` names no `firebase-adminsdk` member, that `https://matabar.online/__/auth/handler` still returns 200, and that a plan of the unit shows no changes. Then tell the orchestrating session or the pull request.
 
 ## Cloud Run service (`home`)
 
@@ -511,7 +520,7 @@ If Google publishes an API for any of these, move that item into code and shrink
 
 ## Outside code: one-time facts and open owner decisions
 
-[#100](https://github.com/matabar/matabar/issues/100) inventoried everything in this stack that exists, or was removed, because someone used the console, `gcloud`, `gh` or a REST call instead of OpenTofu. Adopted into code so far: the apex TXT record, the API set (with a drift check), Firebase on the project and its Hosting site, the `firebase-adminsdk-fbsvc@` account and its removed token creator grant, and the backup of the bootstrap state. What remains is below. Items that cannot be code change only by their documented steps; everything else is brought into code (with an `import` block where something exists) or through the owner decision it names, never fixed by hand.
+[#100](https://github.com/matabar/matabar/issues/100) inventoried everything in this stack that exists, or was removed, because someone used the console, `gcloud`, `gh` or a REST call instead of OpenTofu. Adopted into code so far: the apex TXT record, the API set (with a drift check), Firebase on the project and its Hosting site, the deleted `firebase-adminsdk-fbsvc@` account and its removed role grants, and the backup of the bootstrap state. What remains is below. Items that cannot be code change only by their documented steps; everything else is brought into code (with an `import` block where something exists) or through the owner decision it names, never fixed by hand.
 
 ### One-time facts (nothing to adopt)
 
@@ -540,7 +549,7 @@ The six `WIF_*` Actions variables (set with `gh variable set`; [#107](https://gi
 Each becomes its own pull request once decided.
 
 1. **Site Verification web resource** ([#100](https://github.com/matabar/matabar/issues/100), gap 2): manage it in a new CI unit with `google_site_verification_web_resource` (the plan identity would then have to become a verified owner, with write rights on the property), or keep it as the one-time fact above.
-2. **`firebase-adminsdk-fbsvc@`** (gap 5, [#95](https://github.com/matabar/matabar/issues/95) 3.1): keep it disabled as adopted, or delete it, and whether to remove its `roles/firebase.sdkAdminServiceAgent` binding (see "Firebase service account and Hosting permissions").
+2. **`firebase-adminsdk-fbsvc@`** (gap 5, [#95](https://github.com/matabar/matabar/issues/95) 3.1): decided 2026-12-03, deleted with both role bindings removed (see "Firebase service account and Hosting permissions"). The number stays so the other decisions keep theirs.
 3. **The deleted default Compute service account** (gap 7): optionally state the deletion in code with `google_project_default_service_accounts` (`action = "DELETE"`, `restore_policy = "NONE"`) in the project unit.
 4. **`roles/owner`** (gap 8): keep it as the creator grant, or manage it from an environment variable on the owner's machine (local state only).
 5. **`GH_ADMIN_TOKEN`** (gap 10): keep the PAT, move CI to a GitHub App (the workflow already prefers `GH_APP_ID` and `GH_APP_PRIVATE_KEY`), or apply the GitHub unit only locally.
