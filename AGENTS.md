@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Start here
-The day-one essentials. Each line points to the section below that holds the full rule; if they ever disagree, that section wins.
+The day-one essentials. Where a line names a section below, that section holds the full rule; if they ever disagree, that section wins.
 
 **Commands** (run from the repository root unless noted; details in Code Style & Conventions, "Local checks", and the root `README.md`):
 - `mise run install`: install every pinned tool and the lockfile dependencies.
@@ -15,13 +15,13 @@ The day-one essentials. Each line points to the section below that holds the ful
 - When a check or test fails, fix the code, not the test: never weaken, skip or delete a test, check or rule to make it pass. Change a test only when the intended behaviour changed, and say so in the plan.
 - Docs are part of done: the README of each project you touched, and this file when a rule changes (Documentation).
 
-**Things agents get wrong** (each seen in this repo; a mistake made twice is added here in the same pull request that fixes it):
+**Things agents get wrong** (each seen in this repo, in work or in review; a mistake made twice is added here in the same pull request that fixes it):
 - A `--project` flag held in an unquoted shell variable was dropped by zsh, and changing `gcloud` commands ran against the wrong project: write `--project=<id>` literally on every changing command.
 - Resources were made in the console or with one-off commands: every resource is an OpenTofu unit, and what exists is adopted with an `import` block (Infrastructure Conventions, "Infrastructure as code, one exception").
-- Work started on `main` in the main checkout: branch `feature/<name>` from `main`, in a worktree (Workflow & Git).
+- Work started on `main` in the main checkout: work on a `feature/<name>` branch, from `main` or from the pull request it stacks on (Workflow & Git, "Branching").
 - Sessions ended their turn "waiting for CI": watch the checks to the end, fix failures, and finish the task in the same turn.
 - A stale Terragrunt-generated file in `.terragrunt-cache` broke a plan: delete the unit's `.terragrunt-cache` and run again; never edit generated files there.
-- Bucket IAM bindings were applied before new custom roles had propagated (#121): make a binding on a new custom role wait for it (`time_sleep` on the role ids), never re-apply until it passes.
+- Bucket IAM bindings were applied before new custom roles had propagated (#121): make a binding on a new custom role wait for it (`time_sleep` on the role ids, as in `infra/modules/gcp/github-wif`); do not just re-apply until it passes.
 - Reading `dependency.*.outputs` from a bootstrap-tier unit: take shared values from `infra/live/prod/env.hcl` (Infrastructure Conventions, "Bootstrap outputs").
 - A file path passed unquoted to a shell target allowed command injection (#146): pass only validated plain paths to `nx:run-commands` targets.
 
