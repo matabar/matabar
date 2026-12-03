@@ -355,15 +355,15 @@ strings), through wrappers (`env`, `sudo`, `timeout`, `nohup`, `nice`,
 | Nx | the `apply` and `bootstrap-apply` targets in any form (`nx run infra:apply`, `nx apply infra`, `run-many`/`affected -t apply`); `infra:tg` when its arguments are a gated Terragrunt command (after `--` or in `--args=`); what `nx exec --` runs. Calling `.github/scripts/terragrunt-bootstrap.sh apply`, `terragrunt-local.sh` or `terragrunt-ci.sh` (unless `MODE=plan`) directly is gated the same way. |
 | `gcloud` | any command with a changing verb: `create`, `delete`, `update`, `deploy`, `set`, `unset`, `enable`, `disable`, `import`, `export`, `add`, `remove`, `start`, `stop`, `execute`, `submit`, `login`, `revoke`, `activate`, `cp`, `mv`, `rm`, `rsync` and the rest of the list in the hook, and any `add-*`, `remove-*`, `set-*`, `update-*`, `create-*`, `delete-*` verb (such as `add-iam-policy-binding`). A `gcloud` command with no verb the hook knows as read-only also asks. |
 | `gsutil`, `bq` | anything but `ls`, `cat`, `du`, `stat`, `hash` (`gsutil`), `ls`, `show`, `head` (`bq`), `help` and `version`; a `get` subcommand passes. |
-| `gh` | `gh api` with a method other than `GET`/`HEAD`, or with `-f`/`-F`/`--field`/`--raw-field`/`--input` and no method (`gh` then sends `POST`), including approving a pending deployment; `gh api graphql` with a `mutation`; `gh workflow run/enable/disable`; `gh secret set/delete`; `gh variable set/delete`; `gh repo delete/archive/unarchive/edit/rename`; `gh repo deploy-key add/delete`; `gh release create/delete/edit/upload/delete-asset`; a `gh alias set` whose shell expansion is gated. |
-| `git` | `push` with `--force`, `--force-with-lease`, `-f` (also inside `-fu`), `--mirror`, `--delete`, `-d`, `--prune`, a `+refspec` or a `:branch` deletion, unless `--dry-run`; a `git -c alias.x='!...'` whose command is gated. |
-| Anything else | a shell fed from a pipe (`echo ...` piped into `sh`; the hook cannot see the commands); inline code (`python -c`, `node -e`, `bun -e`, `perl`, `awk`, `make`, ...) that mentions a gated tool; a computed program name (`$TG apply`, `terra*grunt`) with a gated tool or a changing verb in the line; a line that cannot be parsed (an unclosed quote, a `case` inside `$( )`) and mentions a gated tool. |
+| `gh` | `gh api` with a method other than `GET`/`HEAD`, or with `-f`/`-F`/`--field`/`--raw-field`/`--input` and no method (`gh` then sends `POST`), including approving a pending deployment; `gh api graphql` with a `mutation`; `gh workflow run/enable/disable`; `gh secret set/delete`; `gh variable set/delete`; `gh repo delete/archive/unarchive/edit/rename`; `gh repo deploy-key add/delete`; `gh release create/delete/edit/upload/delete-asset`; `gh run rerun` (it can redeploy the site); `gh pr merge --admin` (it overrides the `protect-main` ruleset); a `gh alias set` whose expansion is gated. |
+| `git` | `push` with `--force`, `--force-with-lease`, `-f` (also inside `-fu`), `--mirror`, `--delete`, `-d`, `--prune`, a `+refspec` or a `:branch` deletion, unless `--dry-run`; a `git -c alias.x='!...'` whose command is gated; a `git -c` that sets `remote.<name>.mirror`, `remote.<name>.push` or `push.*`; a computed argument to `git push` that may be a flag. |
+| Anything else | a shell or `source` fed from a pipe, a process substitution or `/dev/stdin` (the hook cannot see the commands; a heredoc or here-string is read and judged); `bash`, `sh` or `source` running one of the three repository scripts above; `xargs` feeding a gated tool, `bun`, `mise`, `env` or a shell from its input; an `alias` whose value mentions a gated tool; the body of a function defined in the line; inline code (`python -c`, `node -e`, `bun -e`, `perl`, `awk`, `make`, ...) that mentions a gated tool; a computed program name (`$TG apply`, `terra*grunt`) with a gated tool or a changing verb in the line; a line that cannot be parsed (an unclosed quote, a `case` inside `$( )`) and mentions a gated tool. |
 
 Never gated: `plan`, `validate`, `fmt`, `output`, `show`, `state list|show|pull`,
 `infra:plan`, `infra:bootstrap-plan`, the check targets, `mise run check`,
 `gcloud` `describe`, `list`, `get-*`, `read`, `logs`, `print-*`, `gh` `view`,
-`list`, `diff`, `checks`, `gh api` `GET` requests, `gh pr create|merge` (sessions
-merge after review by design), ordinary `git push`, and text that only
+`list`, `diff`, `checks`, `gh api` `GET` requests, `gh run view|list`, `gh pr create|merge` without `--admin`
+(sessions merge after review by design), ordinary `git push`, and text that only
 mentions a gated command (`grep 'terragrunt apply'`, a commit message, a pull
 request body, a heredoc fed to `cat`).
 
@@ -412,15 +412,24 @@ environment approval for CI applies, branch protection on `main`, and review.
 
 ### Testing the hook
 
-There is no Nx target for hook scripts. Pipe sample input into it from the
-repository root and check the answer (no output means "no decision"):
+There is no Nx target for hook scripts. The cases live in
+`.claude/hooks/approval-gate.test.ts` (each command is piped into the hook as
+Claude Code's input; none is run). Run them from the repository root (Bun
+skips dot-directories unless given the path):
+
+```bash
+bun test ./.claude/hooks/approval-gate.test.ts
+```
+
+One command by hand (no output means "no decision"):
 
 ```bash
 echo '{"cwd":"'"$PWD"'","tool_name":"Bash","permission_mode":"default","tool_input":{"command":"bun --bun nx run infra:bootstrap-apply"}}' | bun .claude/hooks/approval-gate.ts
 ```
 
-A change to the hook or to the gated set re-runs at least 15 gated and 15
-allowed commands this way and puts the output in the pull request.
+A change to the hook or to the gated set adds its cases to that file (at
+least 15 gated and 15 allowed stay in it), runs it, and puts the summary in
+the pull request.
 
 ## GitHub repositories
 
