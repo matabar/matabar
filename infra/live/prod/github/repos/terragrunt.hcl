@@ -58,9 +58,9 @@ generate "github_provider" {
 }
 
 # The provider needs a token. CI sets GITHUB_TOKEN to a token of the plan or
-# apply GitHub App. In a plan without the plan App's key (Dependabot pull
-# requests get no Actions secrets) it is empty and the unit is left out of the
-# run; an apply without its key fails at the token step. Single-unit
+# apply GitHub App. Plans outside the github-plan environment (pull requests,
+# branch pushes) get no key: it is empty and the unit is left out of the run.
+# An apply without its key fails at the token step. Single-unit
 # runs are not blocked, so a local `terragrunt plan` without a token still
 # fails loudly instead of skipping.
 exclude {
