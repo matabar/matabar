@@ -265,6 +265,8 @@ const cases: [string, string][] =
   ["G", "nix run nixpkgs#gitFull -- push origin :main"],
   ["A", "nix run nixpkgs#gh --system x86_64-linux -- pr view 150"],
   ["A", "nix run nixpkgs#gitMinimal -- status"],
+  ["G", "nix run nixpkgs#gh --system x86_64-linux -- run rerun 47229292717"],
+  ["G", "nix run nixpkgs#opentofu --argstr x -h -- init -migrate-state"],
   ["A", "nix develop -c bun install --frozen-lockfile --ignore-scripts"],
   ["A", "git diff --name-only | xargs bun --bun nx format:check --files"],
   ["A", "ls | xargs -I{} terragrunt --working-dir {} plan"],

@@ -368,12 +368,12 @@ the piped-in line does (including `opentofu` and `google-cloud-sdk`). As a
 backstop for forms the candidates miss (Nix flags between the installable and
 `--`, Nix expressions such as `--expr 'with import <nixpkgs> {}; opentofu'`,
 package aliases such as `gitMinimal`), it also asks when the line names a gated
-tool or its package (`git` and `git*` variants, `gh`, the Terraform family,
-`gcloud`, `gsutil`, `bq`) together with a changing verb (`apply`, `destroy`,
-`import`, `push`, `merge`, `deploy`, `delete`, `create`, `api`, `workflow` and
-the like) anywhere in it, so `nix develop -c git push origin feature/x` asks
-too. A rare
-harmless form may therefore ask; the read-only forms (`nix develop --command
+tool or its package (`git` and its camel-case package variants such as
+`gitMinimal`, `gh`, the Terraform family, `gcloud`, `gsutil`, `bq`) together
+with a changing verb (`apply`, `destroy`, `import`, `init`, `push`, `merge`,
+`deploy`, `delete`, `create`, `api`, `workflow`, `rerun` and the like; leading
+dashes are ignored, so `-migrate-state` counts) anywhere in it, so `nix develop
+-c git push origin feature/x` asks too. A rare harmless form may therefore ask; the read-only forms (`nix develop --command
 terragrunt plan`, `nix flake update`, `nix run nixpkgs#hello`) pass.
 
 | Tool | Gated |

@@ -25,7 +25,7 @@ The day-one essentials. Where a line names a section below, that section holds t
 - Bucket IAM bindings were applied before new custom roles had propagated (#121): make a binding on a new custom role wait for it (`time_sleep` on the role ids, as in `infra/modules/gcp/github-wif`); do not just re-apply until it passes.
 - Reading `dependency.*.outputs` from a bootstrap-tier unit: take shared values from `infra/live/prod/env.hcl` (Infrastructure Conventions, "Bootstrap outputs").
 - A file path passed unquoted to a shell target allowed command injection (#146): pass only validated plain paths to `nx:run-commands` targets.
-- A new wrapper (`nix`, `nix-shell`, `direnv`) was taught to the approval gate by parsing its usual forms, and four review rounds of #158 found bypasses: for a wrapper with many forms, check every command it could run plus a tool-and-verb backstop, and test flags after the installable, expressions and package-name aliases.
+- A new wrapper (`nix`, `nix-shell`, `direnv`) was taught to the approval gate by parsing its usual forms, and five review rounds of #158 found bypasses: for a wrapper with many forms, check every command it could run plus a tool-and-verb backstop, and test flags after the installable, expressions and package-name aliases.
 
 ## Core Principles
 - **Agent-First**: This file is the primary source of truth for AI agent behavior in this repo.

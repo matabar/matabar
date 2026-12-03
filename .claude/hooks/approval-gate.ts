@@ -12,8 +12,9 @@
 // heredocs), quoting and escapes, `env`/`sudo`/`timeout`/`xargs`-style
 // wrappers, `mise exec --`, `bun --bun`/`bunx`/`npx`, and `sh -c`/`eval`
 // strings. `nix`, `nix-shell` and `direnv` are not parsed: every
-// command their line could run is checked, and the line asks when it
-// names a gated tool and a changing verb (see nixLike). When a part
+// command their line could run is checked, a word none of those covers
+// asks when it mentions a gated tool, and the line asks when it names a
+// gated tool and a changing verb (see nixLike). When a part
 // cannot be parsed, or the program is computed (a variable, a glob), it
 // asks if the command mentions a gated tool or verb.
 // Apart from the repository's three Terragrunt scripts and aliases or
@@ -734,7 +735,7 @@ class Analyser {
     // (f) the backstop for forms the candidates miss (Nix flags between the
     //     installable and `--`, Nix expressions, package aliases such as
     //     gitMinimal): a gated tool and a changing verb anywhere in the line.
-    const tokens = [...words.map((x) => x.text), ...seg.bodies].join(" ").split(/[^A-Za-z0-9_-]+/);
+    const tokens = [...words.map((x) => x.text), ...seg.bodies].join(" ").split(/[^A-Za-z0-9_-]+/).map((t) => t.replace(/^-+/, ""));
     if (tokens.some((t) => NIX_TOOL.test(t)) && tokens.some((t) => NIX_CHANGING.has(t))) {
       return this.gate(words, "a nix command that names a gated tool and a changing verb");
     }
@@ -1072,7 +1073,7 @@ class Analyser {
 // Words that name a gated tool or its Nix package (gitMinimal, gitFull, ...).
 const NIX_TOOL = /^(terragrunt|tofu|opentofu|terraform|gcloud|google-cloud-sdk|gsutil|bq|gh|git([A-Z].*)?)$/;
 // Words that make a nix line naming a gated tool ask (rule (f) in nixLike).
-const NIX_CHANGING = new Set([...DANGEROUS_VERBS, "refresh", "test", "merge", "admin", "release", "workflow", "secret", "variable", "api", "repo"]);
+const NIX_CHANGING = new Set([...DANGEROUS_VERBS, "refresh", "test", "init", "new", "migrate", "bootstrap", "migrate-state", "force-copy", "rerun", "alias", "merge", "admin", "release", "workflow", "secret", "variable", "api", "repo"]);
 
 // Nix attribute names whose main program has another name.
 const NIX_PROGRAMS: Record<string, string> = {
