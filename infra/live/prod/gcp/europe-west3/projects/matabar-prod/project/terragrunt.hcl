@@ -58,6 +58,10 @@ inputs = {
 
   # Firebase was added to the project by initializeAuth (#67); adopted below.
   firebase_enabled = true
+
+  # The default Compute Engine account was deleted with gcloud (#95); keep it
+  # deleted in code (#100).
+  delete_default_service_accounts = true
 }
 
 # Adopt what exists already (#100): the three dependency APIs and Firebase on
