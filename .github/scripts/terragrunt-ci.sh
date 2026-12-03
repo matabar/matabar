@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run `terragrunt run --all` for CI and do the two things Terragrunt cannot:
-# set a `changes` output and render the log as Markdown for the PR comment and
-# the drift issue.
+# set a `changes` output and render the log as Markdown for the PR comment
+# (the drift issue body is rendered from plan.txt by render-drift-issue.sh).
 #
 # Everything else is Terragrunt's own configuration, passed by the workflow as
 # environment variables: TG_FILTER (unit selection), TG_NON_INTERACTIVE,
