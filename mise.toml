@@ -17,8 +17,10 @@ depends = ["install:tools"]
 run = "bun install --frozen-lockfile --ignore-scripts"
 
 # mise resolves tools from the directory a command runs in (and its parents),
-# so each project's checks run from that project's directory via `mise exec`;
-# the root config alone only provides bun.
+# so each group of checks runs from the directory whose pins it needs via
+# `mise exec`; the root config alone only provides bun. Lines are split by tool pins, not by
+# project: every line covers every project that has those targets, so a new
+# project is checked with no change here unless it brings its own pins.
 [tasks.check]
 description = "Run the pull request checks locally on the projects affected by your changes"
 depends = ["install"]
@@ -34,9 +36,9 @@ description = "Run every check on every project, ignoring what changed"
 depends = ["install"]
 run = """
 set -e
-(cd infra && mise exec -- bun --bun nx run-many -p infra -t fmt validate tflint trivy)
-(cd apps/home && mise exec -- bun --bun nx run-many -p home -t test build image)
-bun --bun nx run-many -p ui,home -t lint typecheck
+(cd infra && mise exec -- bun --bun nx run-many -t fmt validate tflint trivy)
+(cd apps/home && mise exec -- bun --bun nx run-many -t test build image)
+bun --bun nx run-many -t lint typecheck
 """
 
 [tasks.pre-commit]
