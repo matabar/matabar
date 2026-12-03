@@ -1013,60 +1013,81 @@ function xargsReplace(args: Word[]): string | null {
   return null;
 }
 
-const TF_READ = new Set("plan validate output show init fmt providers version graph console hcl render find list info help".split(" "));
-const NX_READ = new Set("fmt validate tflint trivy lint typecheck test build image links-external plan bootstrap-plan show graph fmt-fix".split(" "));
+const TF_READ = new Set("plan validate output show fmt providers version graph console hcl render find list info help".split(" "));
 const CLOUD_READ = new Set("describe list get read info version help ls cat du stat hash show head logs".split(" "));
-const RUNNERS = new Set(["bun", "bunx", "npx", "pnpx", "pnpm", "yarn", "mise", "x", "exec", "run", "dlx"]);
+const RUNNERS = new Set(["bun", "bunx", "npx", "pnpx", "pnpm", "yarn", "mise"]);
+const RUNNER_WORDS = new Set(["x", "exec", "run", "dlx", "--"]);
+const WRAPPERS = new Set(
+  "env eval sudo doas xargs timeout nohup nice time stdbuf caffeinate ionice chronic unbuffer builtin command exec noglob watch ssh direnv op script parallel flock".split(" "),
+);
+const VALUED: Record<string, string[]> = {
+  terragrunt: ["--log-level", "--working-dir", "--config", "--terragrunt-config", "--terragrunt-working-dir", "--chdir"],
+  gcloud: "--format --filter --sort-by --region --project --zone --limit --page-size --flatten --location --account --configuration --verbosity --impersonate-service-account --billing-project".split(" "),
+  git: ["-C", "-c", "--git-dir", "--work-tree", "--namespace"],
+  gh: ["-R", "--repo"],
+};
 
 // Why a command run by xargs could become a gated one from its input, or null
-// when its verb is written in the line and read-only (`xargs grep`,
-// `xargs -I{} terragrunt --working-dir {} validate`).
+// when it is one of the read-only forms written in full in the line
+// (`xargs grep`, `xargs bunx eslint`,
+// `xargs -I{} terragrunt --working-dir {} validate`). xargs appends words
+// from its input (stdin, a redirect, -a), so for a gated tool only an
+// explicit read-only verb passes.
 function xargsRisk(prog: Word[], repl: string | null): string | null {
   if (prog.length === 0) return null; // echo
   const b = basename(prog[0].text);
-  if (SHELLS.has(b) || b === "env" || b === "eval" || b === "sudo" || b === "xargs" || b === "timeout" || b === "nohup") return `a command line to ${b}`;
-  // Positionals; a replace string right after a flag is that flag's value.
+  if (SHELLS.has(b) || WRAPPERS.has(b)) return `a command line to ${b}`;
+  if (RUNNERS.has(b)) {
+    let k = 1;
+    while (k < prog.length && (prog[k].text.startsWith("-") || RUNNER_WORDS.has(prog[k].text))) k++;
+    if (k >= prog.length) return `the program run by ${b}`;
+    const next = basename(prog[k].text);
+    if (KNOWN_PROGRAMS.has(next) || SHELLS.has(next) || WRAPPERS.has(next)) return xargsRisk(prog.slice(k), repl);
+    return null;
+  }
+  const family = ["terragrunt", "terragrunt-local.sh", "tofu", "terraform"].includes(b) ? "terragrunt" : b;
+  const valued = VALUED[family] ?? [];
+  // Positionals, without flag values; the replace string as a flag value
+  // (`--working-dir {}`) is a value too.
   const pos: string[] = [];
   for (let k = 1; k < prog.length; k++) {
     const t = prog[k].text;
-    const prev = prog[k - 1].text;
+    if (valued.includes(t)) {
+      k++;
+      continue;
+    }
     if (t.startsWith("-")) continue;
+    const prev = prog[k - 1].text;
     if (t === repl && k > 1 && prev.startsWith("-") && !prev.includes("=")) continue;
     pos.push(t);
   }
-  if (RUNNERS.has(b)) {
-    const j = prog.findIndex((x, i) => i > 0 && (KNOWN_PROGRAMS.has(basename(x.text)) || SHELLS.has(basename(x.text))));
-    if (j > 0) return xargsRisk(prog.slice(j), repl);
-    return pos.length === 0 ? `the program run by ${b}` : null;
-  }
-  // The verb: the first positional that is not the replace string; a
-  // standalone replace string before it means the input picks the verb.
-  const verbBefore = (read: Set<string>): boolean => {
-    for (const p of pos) {
-      if (p === repl) return false;
-      if (read.has(p) || /^(get|list|describe|print|search)-/.test(p)) return true;
-    }
-    return false;
-  };
-  switch (b) {
+  const verb = pos[0];
+  switch (family) {
     case "terragrunt":
-    case "terragrunt-local.sh":
-    case "tofu":
-    case "terraform":
-      if (pos.includes("state") && !pos.some((p) => ["list", "show", "pull"].includes(p))) return `a ${b} state command`;
-      return verbBefore(TF_READ) ? null : `the ${b} command`;
-    case "nx":
-      return prog.slice(1).some((x) => [...NX_READ].some((t) => x.text === t || x.text.endsWith(`:${t}`))) && !pos.includes(repl ?? "\0") ? null : "the Nx target";
+      if (verb === "state") return ["list", "show", "pull"].includes(pos[1] ?? "") ? null : "a state command";
+      return verb !== undefined && verb !== repl && TF_READ.has(verb) ? null : `the ${b} command`;
+    case "nx": {
+      // Only `nx show`, `nx format:check` and `nx run <project>:<read target>`;
+      // lists (-t, -p) take more words from the input.
+      if (verb === "show" || verb === "format:check") return null;
+      const m = verb === "run" ? pos[1]?.match(/^[^:]+:([^:]+)/) : null;
+      if (m && !["apply", "bootstrap-apply", "tg"].includes(m[1]) && pos[1] !== repl) return null;
+      return "the Nx target or its arguments";
+    }
     case "gcloud":
     case "gsutil":
     case "bq":
-      return verbBefore(CLOUD_READ) ? null : `the ${b} command`;
+      for (const p of pos) {
+        if (p === repl) return `the ${b} command`;
+        if (CLOUD_READ.has(p) || /^(get|list|describe|print|search)-/.test(p)) return null;
+      }
+      return `the ${b} command`;
     case "git":
-      if (pos[0] === undefined || pos[0] === repl || pos[0] === "push") return "git push arguments or the git command";
-      return null;
+      return verb === undefined || verb === repl || verb === "push" ? "git push arguments or the git command" : null;
     case "gh":
-      if (pos[0] === undefined || pos[1] === undefined || pos[0] === repl || pos[1] === repl) return "the gh command";
-      if (pos[0] === "api" && (repl === null || pos.includes(repl))) return "gh api arguments";
+      if (verb === undefined || pos[1] === undefined || verb === repl || pos[1] === repl) return "the gh command";
+      if (verb === "api") return "gh api arguments";
+      if (verb === "pr" && pos[1] === "merge") return "gh pr merge flags (--admin)";
       return null;
     case "terragrunt-bootstrap.sh":
     case "terragrunt-ci.sh":
