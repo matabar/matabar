@@ -33,7 +33,7 @@ Future deployables go under `apps/<name>` and shared code under `packages/<name>
 
 | Project | Targets | Tags |
 | --- | --- | --- |
-| `infra` | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only) | `type:infra`, `scope:platform` |
+| `infra` | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only); `bootstrap-plan`, `bootstrap-apply` (the three bootstrap units in order, local only) | `type:infra`, `scope:platform` |
 | `home` | `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network) | `type:app`, `scope:home` |
 | `ui` | `lint`, `typecheck` | `type:package`, `scope:ui` |
 | `auth` | `lint`, `typecheck`, `test` | `type:package`, `scope:auth` |

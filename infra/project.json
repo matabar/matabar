@@ -107,6 +107,22 @@
         "cwd": "{projectRoot}",
         "command": "../.github/scripts/terragrunt-local.sh"
       }
+    },
+    "bootstrap-plan": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "../.github/scripts/terragrunt-bootstrap.sh plan"
+      }
+    },
+    "bootstrap-apply": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "../.github/scripts/terragrunt-bootstrap.sh apply"
+      }
     }
   }
 }
