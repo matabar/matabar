@@ -1,7 +1,9 @@
 name: Deploy home
 
 # Builds the apps/home container, pushes it to Artifact Registry and deploys a
-# new Cloud Run revision. The file name is part of the Workload Identity trust
+# new Cloud Run revision. A manual dispatch with image_tag set is the rollback:
+# it skips the checkout and the build and deploys an image that is already in
+# Artifact Registry (see apps/home/README.md, "Roll back"). The file name is part of the Workload Identity trust
 # of the deploy service account (infra/modules/gcp/github-wif): renaming it
 # breaks authentication until that unit is applied again. Never trigger it with
 # pull_request_target: that runs on the default branch with its credentials.
@@ -20,6 +22,12 @@ on:
       - .dockerignore
       - .github/workflows/deploy-home.yml
   workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Roll back or forward without a build: the full commit SHA of an earlier deploy (its image tag). Leave empty to build and deploy this commit."
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -35,6 +43,9 @@ env:
   GCP_REGION: europe-west4
   CLOUD_RUN_SERVICE: home
   IMAGE: europe-west4-docker.pkg.dev/matabar-online-prod/home/home
+  # The tag to deploy: the rollback input when given, else this commit (push
+  # events have no inputs, so it is always this commit there).
+  IMAGE_TAG: ${{ inputs.image_tag || github.sha }}
 
 jobs:
   deploy:
@@ -48,7 +59,10 @@ jobs:
       contents: read
       id-token: write
     steps:
+      # The build steps run only without image_tag; a rollback runs no
+      # repository code at all.
       - name: Checkout
+        if: inputs.image_tag == ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -64,6 +78,7 @@ jobs:
           token_format: access_token
 
       - name: Log in to Artifact Registry
+        if: inputs.image_tag == ''
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.GCP_REGION }}-docker.pkg.dev
@@ -71,21 +86,28 @@ jobs:
           password: ${{ steps.auth.outputs.access_token }}
 
       - name: Set up Docker Buildx
+        if: inputs.image_tag == ''
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build and push the image
+        if: inputs.image_tag == ''
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: apps/home/Dockerfile
           push: true
-          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          tags: ${{ env.IMAGE }}:${{ env.IMAGE_TAG }}
           provenance: false
 
+      # Cloud Run fails without a change if the tag does not exist. Traffic is
+      # not touched: the new revision gets all of it, as on every deploy.
       - name: Deploy a new revision
         uses: google-github-actions/deploy-cloudrun@2028e2d7d30a78c6910e0632e48dd561b064884d # v3.0.1
         with:
           service: ${{ env.CLOUD_RUN_SERVICE }}
           region: ${{ env.GCP_REGION }}
           project_id: ${{ env.GCP_PROJECT }}
-          image: ${{ env.IMAGE }}:${{ github.sha }}
+          image: ${{ env.IMAGE }}:${{ env.IMAGE_TAG }}
+          # The action labels the service with the workflow's commit; label it
+          # with the commit of the image that actually runs.
+          labels: commit-sha=${{ env.IMAGE_TAG }}
