@@ -62,10 +62,9 @@ jobs:
       contents: read
       id-token: write
     env:
-      # The secrets context is not available in step conditions. Dependabot
-      # pull requests get no Actions secrets: their plan runs without a
-      # GitHub token and the GitHub unit excludes itself.
-      HAS_APP_KEY: ${{ (inputs.mode == 'apply' && secrets.GH_APPLY_APP_PRIVATE_KEY || secrets.GH_PLAN_APP_PRIVATE_KEY) != '' }}
+      # The secrets context is not available in step conditions. Indexed by
+      # name, so a missing apply key never falls back to the plan key.
+      HAS_APP_KEY: ${{ secrets[inputs.mode == 'apply' && 'GH_APPLY_APP_PRIVATE_KEY' || 'GH_PLAN_APP_PRIVATE_KEY'] != '' }}
       # Nx runs here with cloud credentials: no Nx Cloud, no daemon, no
       # dotenv files. AGENTS.md (PR Checks) has the full rule. Run Nx on Bun.
       NX_NO_CLOUD: "true"
@@ -102,16 +101,18 @@ jobs:
       # mirror the plan and apply identities: plan uses the read-only App,
       # whose key is a repository secret; apply uses the writing App, whose
       # key is a secret of the production environment, so only the approved
-      # apply job can read it. The token is scoped to this repository.
+      # apply job can read it. With no owner or repositories input the token
+      # covers the current repository only. A plan without its key (Dependabot
+      # pull requests get no Actions secrets) skips this step: GITHUB_TOKEN is
+      # empty and the GitHub unit excludes itself. An apply without its key
+      # fails here rather than skip the unit after an approved plan.
       - name: Create GitHub App token
         id: app
-        if: env.HAS_APP_KEY == 'true'
+        if: env.HAS_APP_KEY == 'true' || inputs.mode == 'apply'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ inputs.mode == 'apply' && vars.GH_APPLY_APP_CLIENT_ID || vars.GH_PLAN_APP_CLIENT_ID }}
-          private-key: ${{ inputs.mode == 'apply' && secrets.GH_APPLY_APP_PRIVATE_KEY || secrets.GH_PLAN_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: ${{ github.event.repository.name }}
+          client-id: ${{ vars[inputs.mode == 'apply' && 'GH_APPLY_APP_CLIENT_ID' || 'GH_PLAN_APP_CLIENT_ID'] }}
+          private-key: ${{ secrets[inputs.mode == 'apply' && 'GH_APPLY_APP_PRIVATE_KEY' || 'GH_PLAN_APP_PRIVATE_KEY'] }}
 
       # The only Nx call in this job. infra:plan and infra:apply check the
       # Workload Identity settings, then run .github/scripts/terragrunt-ci.sh.
@@ -131,7 +132,8 @@ jobs:
           TF_INPUT: "false"
           TF_CLI_ARGS_plan: ${{ !inputs.lock && '-lock=false' || '' }}
           # Read by the GitHub provider only; never written to state. Empty
-          # without an App key, and the GitHub unit then excludes itself.
+          # in a plan without the plan App key; the GitHub unit then excludes
+          # itself.
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
         run: bun --bun nx run "infra:${NX_TARGET}" --skip-nx-cache --loadDotEnvFiles=false
 
