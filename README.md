@@ -23,7 +23,7 @@ Future deployables go under `apps/<name>` and shared code under `packages/<name>
 
 ## Contributing
 
-- **Intent**: every change starts from a GitHub issue, the source of truth for its intent. Open it with the **Change request (intent)** form (Problem, Proposed outcome, Affected users and systems, Constraints, Open questions). The owner accepts it with a comment or rejects it by closing it as not planned. The pull request that implements it says `Closes #<n>` in its body. No `intent.md` files are committed.
+- **Intent**: every non-trivial change starts from a GitHub issue, the source of truth for its intent. Open it with the **Change request (intent)** form (Problem, Proposed outcome, Affected users and systems, Constraints, Open questions). The owner accepts it with a comment or rejects it by closing it as not planned. The pull request that implements it says `Closes #<n>` in its body. No `intent.md` or `spec.md` files are committed.
 - **Branches**: work on `feature/<name>`; never commit directly to `main`. One concern per pull request. Stack dependent work on the previous branch.
 - **Commits**: Conventional Commits. The scope is optional; if present it is one of `infra`, `home`, `ui`, `auth`, `ci`, `deps`, `repo`, or a new `apps/<name>` or `packages/<name>` directory name. The full list is in [AGENTS.md](AGENTS.md) and is enforced on the pull request title by the `title` job of the PR checks workflow, which feeds `ci`. Pull requests are squash-merged only, so the title becomes the commit subject on `main`.
 - **Documentation**: each project documents itself in its own README. Update the README of the project you change, and keep this file and `AGENTS.md` in sync.

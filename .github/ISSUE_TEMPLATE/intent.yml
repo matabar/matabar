@@ -1,6 +1,5 @@
 name: Change request (intent)
 description: Propose a change. The issue is the source of truth for its intent; the pull request that implements it closes it.
-title: "<type>: <short description of the change>"
 labels:
   - enhancement
 body:
