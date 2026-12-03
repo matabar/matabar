@@ -27,7 +27,7 @@ This skill is a checklist, not a rulebook. The rules live in `AGENTS.md` and the
 
 Check each item against the rule it names; do not restate the rule in comments.
 
-- Each new action is pinned to a full commit SHA with a version comment, so the `github-actions` entry in `.github/dependabot.yml` can keep it current ("Adopting an action").
+- Each new action is pinned to a full commit SHA with a version comment, so the `github-actions` entry in `.github/dependabot.yml` can keep it current; that holds in a workflow and in a composite action under `.github/actions/` ("Adopting an action").
 - Job `permissions` are minimal; secrets and cloud credentials go only to the official action for that purpose ("Adopting an action").
 - No multi-line `run`, no inline `actions/github-script` code, no shell `||` fallbacks in a step; expressions in `env` and `with` are fine ("No inline logic").
 - Nx runs as `bun --bun nx ...`, never `npx` or `bunx`; tools come from `.tool-versions` through `jdx/mise-action` or `setup-nx`, not a hand-written list ("Tools").
