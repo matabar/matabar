@@ -25,7 +25,9 @@ import { join } from "node:path";
 import { readInput, repoRoot } from "./lib";
 
 type Word = { text: string; dynamic: boolean; quoted: boolean };
-type Seg = { words: Word[]; bodies: string[]; pipedIn: boolean };
+// pipedIn: stdin comes from a pipe; procIn: an argument is a process
+// substitution `<(...)` (a file holding generated text).
+type Seg = { words: Word[]; bodies: string[]; pipedIn: boolean; procIn?: boolean };
 
 // Any of these in a command that cannot be fully parsed makes the hook ask.
 const GATED_NAME =
@@ -144,9 +146,13 @@ class Parser {
     const s = this.s;
     const c = s[this.i];
     if (s[this.i + 1] === "(") {
-      // Process substitution: a command list that runs.
+      // Process substitution: a command list that runs. Commands inside
+      // `>(...)` read the outer command's output, like a pipe.
       this.i += 2;
+      const start = this.segs.length;
       this.list(")");
+      seg.procIn = true;
+      if (c === ">" && this.segs[start]) this.segs[start].pipedIn = true;
       return;
     }
     if (c === "<" && s.startsWith("<<<", this.i)) {
@@ -450,7 +456,13 @@ class Analyser {
       return;
     }
     const first = w[k].text;
-    if (["for", "select", "function"].includes(first)) return;
+    if (first === "function") {
+      // `function f { ...; }` or `function f() ...`: analyse the body.
+      const body = w.slice(k + 2);
+      if (body.length > 0) this.segment({ ...seg, words: body }, strict);
+      return;
+    }
+    if (["for", "select"].includes(first)) return;
     if (first === "case") {
       this.unsure = true;
       return;
@@ -502,13 +514,20 @@ class Analyser {
         const r = skipFlags(rest, ["-s", "-k", "--signal", "--kill-after"]);
         return this.program(r.slice(1), seg, strict, assigns); // r[0] is the duration
       }
-      case "xargs":
-        return this.program(
-          skipFlags(rest, ["-I", "-L", "-n", "-P", "-s", "-d", "-E", "-a", "-J", "-R", "-S", "--max-args", "--max-procs", "--delimiter", "--arg-file", "--replace"]),
-          seg,
-          strict,
-          assigns,
-        );
+      case "xargs": {
+        const prog = skipFlags(rest, ["-I", "-L", "-n", "-P", "-s", "-d", "-E", "-a", "-J", "-R", "-S", "--max-args", "--max-procs", "--delimiter", "--arg-file", "--replace"]);
+        const before = this.findings.length;
+        this.program(prog, seg, strict, assigns);
+        if (this.findings.length > before) return;
+        // Arguments come from stdin or a file: a gated tool or a shell run
+        // this way cannot be judged from the line.
+        const fed = seg.pipedIn || seg.procIn || seg.bodies.length > 0 || rest.some((x) => /^(-a|--arg-file)/.test(x.text));
+        const b = prog[0] ? basename(prog[0].text) : "";
+        if (fed && (XARGS_GATED.has(b) || SHELLS.has(b) || ((b === "gh" || b === "git") && prog.length === 1))) {
+          this.gate(words, "xargs supplies the arguments of a gated tool or a shell from its input");
+        }
+        return;
+      }
       case "watch":
         return this.command(skipFlags(rest, ["-n", "-d", "--interval", "--differences"]).map((x) => x.text).join(" "), strict);
       case "eval":
@@ -526,6 +545,7 @@ class Analyser {
       case "yarn":
       case "npm":
         if (rest[0] && ["exec", "dlx", "x"].includes(rest[0].text)) return this.runner(rest.slice(1), seg, strict, assigns);
+        if (rest[0] && KNOWN_PROGRAMS.has(basename(rest[0].text))) return this.program(rest, seg, strict, assigns); // `pnpm nx ...`
         return;
       case "terragrunt":
       case "terragrunt-local.sh":
@@ -553,7 +573,14 @@ class Analyser {
         return this.git(words, rest);
     }
     if (SHELLS.has(name)) return this.shell(words, rest, seg);
-    if (name === "source" || name === ".") return; // a script file: not followed
+    if (name === "source" || name === ".") return this.source(words, rest, seg);
+    if (name === "alias") {
+      for (const a of rest) {
+        const m = a.text.match(/^[^=]+=(.*)$/s);
+        if (m && GATED_NAME.test(m[1])) this.gate(words, "an alias for a gated tool");
+      }
+      return;
+    }
     if (CODE_RUNNERS.has(name)) {
       const all = [...words.map((x) => x.text), ...seg.bodies].join("\n");
       if (GATED_NAME.test(all)) this.gate(words, `${name} code that mentions a gated tool`);
@@ -603,8 +630,16 @@ class Analyser {
   }
 
   mise(rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
-    const sub = rest.findIndex((x) => !x.text.startsWith("-"));
-    if (sub < 0 || !["exec", "x"].includes(rest[sub].text)) return; // tasks, install, ...
+    let sub = 0;
+    for (; sub < rest.length; sub++) {
+      const t = rest[sub].text;
+      if (["-C", "--cd", "-E", "--env", "-j", "--jobs", "-P", "--profile", "--log-level"].includes(t)) {
+        sub++;
+        continue;
+      }
+      if (!t.startsWith("-")) break;
+    }
+    if (sub >= rest.length || !["exec", "x"].includes(rest[sub].text)) return; // tasks, install, ...
     const args = rest.slice(sub + 1);
     const dd = args.findIndex((x) => x.text === "--");
     const c = args.findIndex((x) => x.text === "-c" || x.text === "--command");
@@ -620,8 +655,9 @@ class Analyser {
     let k = 0;
     for (; k < rest.length; k++) {
       const t = rest[k].text;
-      if (["-e", "--eval", "-p", "--print"].includes(t)) {
-        const code = rest[k + 1]?.text ?? "";
+      const inline = t.match(/^--(?:eval|print)=(.*)$/s);
+      if (inline || /^-[a-zA-Z]*[ep][a-zA-Z]*$/.test(t) || ["--eval", "--print"].includes(t)) {
+        const code = inline ? inline[1] : (rest[k + 1]?.text ?? "");
         if (GATED_NAME.test(code)) this.gate([{ text: "bun", dynamic: false, quoted: false }, ...rest], "bun code that mentions a gated tool");
         return;
       }
@@ -671,17 +707,36 @@ class Analyser {
         continue;
       }
       if (t.startsWith("-") || t.startsWith("+")) continue;
-      return; // a script file: not followed
+      return this.script(words, rest.slice(k), seg);
     }
-    // Reads commands from stdin.
+    this.stdinCommands(words, seg);
+  }
+
+  // `source file` / `. file`.
+  source(words: Word[], rest: Word[], seg: Seg): void {
+    if (rest.length === 0) return this.stdinCommands(words, seg); // `source <(...)`
+    return this.script(words, rest, seg);
+  }
+
+  // A shell or `source` running a file: the repository's own scripts are
+  // judged like the script name; stdin and process substitutions are judged
+  // as commands the hook cannot see; other files are not followed.
+  script(words: Word[], rest: Word[], seg: Seg): void {
+    const f = rest[0].text;
+    if (/^\/dev\/(stdin|fd\/\d+)$/.test(f) || f === "-") return this.stdinCommands(words, seg);
+    if (KNOWN_PROGRAMS.has(basename(f))) return this.program(rest, seg, true, new Map());
+  }
+
+  stdinCommands(words: Word[], seg: Seg): void {
     if (seg.bodies.length > 0) {
       for (const b of seg.bodies) this.command(b, true);
       return;
     }
-    if (seg.pipedIn) this.gate(words, "a shell that reads commands from a pipe; the hook cannot see them");
+    if (seg.pipedIn || seg.procIn) this.gate(words, "a shell that reads commands from a pipe or a process substitution; the hook cannot see them");
   }
 
   terraform(words: Word[], rest: Word[], terragrunt: boolean): void {
+    if (rest.some((x) => ["-h", "-help", "--help"].includes(x.text))) return;
     if (rest.some((x) => x.dynamic && !x.text.startsWith("-"))) {
       if (rest.some((x) => DANGEROUS_VERBS.has(x.text)) || rest.every((x) => x.dynamic || x.text.startsWith("-"))) {
         this.gate(words, "computed arguments to a Terraform-family tool");
@@ -771,7 +826,16 @@ class Analyser {
   }
 
   gcloud(words: Word[], rest: Word[], strict: boolean): void {
-    const pos = rest.filter((x) => !x.text.startsWith("-")).map((x) => x.text);
+    // Values of common flags written with a space are not verbs.
+    const valued = new Set(
+      "--format --filter --sort-by --region --project --zone --limit --page-size --flatten --location --account --configuration --verbosity --impersonate-service-account --billing-project".split(" "),
+    );
+    const pos: string[] = [];
+    for (let k = 0; k < rest.length; k++) {
+      const t = rest[k].text;
+      if (valued.has(t)) k++;
+      else if (!t.startsWith("-")) pos.push(t);
+    }
     const mutating = new Set(
       "create delete update deploy set unset enable disable import export patch replace apply start stop restart reset resize move rollback undelete cancel execute submit upload attach detach activate login revoke publish ack rotate destroy restore promote failover install remove add cp mv rm rsync suspend resume sign approve reject".split(
         " ",
@@ -807,20 +871,34 @@ class Analyser {
       if (!t.startsWith("-")) pos.push(t);
     }
     const [a, b] = pos;
-    if (a === "api") return this.ghApi(words, rest, pos);
+    if (a === "api") {
+      // Endpoint: the first positional that is not a flag value.
+      const apiPos: string[] = [];
+      const valued = ["-R", "--repo", "--jq", "-q", "-H", "--header", "-t", "--template", "--hostname", "--cache", "-p", "--preview", "-X", "--method", "-f", "-F", "--field", "--raw-field", "--input"];
+      for (let k = 0; k < rest.length; k++) {
+        const t = rest[k].text;
+        if (valued.includes(t)) k++;
+        else if (!t.startsWith("-")) apiPos.push(t);
+      }
+      return this.ghApi(words, rest, apiPos);
+    }
+    if (a === "pr" && b === "merge" && rest.some((x) => x.text === "--admin")) {
+      return this.gate(words, "gh pr merge --admin overrides the protect-main ruleset");
+    }
     const writes: Record<string, string[]> = {
       workflow: ["run", "enable", "disable"],
       secret: ["set", "delete", "remove"],
       variable: ["set", "delete", "remove"],
       repo: ["delete", "archive", "unarchive", "edit", "rename"],
       release: ["create", "delete", "edit", "upload", "delete-asset"],
+      run: ["rerun"],
     };
     if (a !== undefined && writes[a]?.includes(b ?? "")) return this.gate(words, `gh ${a} ${b} changes GitHub settings or runs a workflow`);
     if (a === "repo" && b === "deploy-key" && ["add", "delete"].includes(pos[2] ?? "")) return this.gate(words, "gh repo deploy-key changes access");
     if (a === "alias" && b === "set") {
       const exp = pos[3] ?? "";
       if (exp.startsWith("!") || rest.some((x) => x.text === "--shell" || x.text === "-s")) this.command(exp.replace(/^!/, ""), true);
-      else if (GATED_NAME.test(exp)) this.gate(words, "a gh alias for a gated command");
+      else this.gh(words, new Parser(exp).words());
     }
   }
 
@@ -836,10 +914,10 @@ class Analyser {
       else if (["-f", "-F", "--field", "--raw-field", "--input"].includes(t)) {
         fields = true;
         const v = rest[++k];
-        if (t === "--input" || (v && /\bmutation\b/.test(v.text)) || v?.dynamic) mutation = true;
+        if (t === "--input" || (v && /\bmutation\b|^query=@/.test(v.text)) || v?.dynamic) mutation = true;
       } else if ((m = t.match(/^(?:-f|-F|--field=|--raw-field=|--input=)(.+)$/s))) {
         fields = true;
-        if (t.startsWith("--input") || /\bmutation\b/.test(m[1]) || rest[k].dynamic) mutation = true;
+        if (t.startsWith("--input") || /\bmutation\b|^query=@/.test(m[1]) || rest[k].dynamic) mutation = true;
       }
     }
     const endpoint = pos[1] ?? "";
@@ -859,6 +937,7 @@ class Analyser {
         const v = rest[++k]?.text ?? "";
         const bang = v.match(/^alias\.[^=]*=!(.*)$/s);
         if (bang) this.command(bang[1], true);
+        else if (/^remote\.[^=]*\.(mirror|push)=/i.test(v) || /^push\./i.test(v)) this.gate(words, "git -c that changes what push sends");
         else if (GATED_NAME.test(v)) this.gate(words, "git -c that mentions a gated tool");
         continue;
       }
@@ -874,6 +953,7 @@ class Analyser {
     if (args.some((x) => x.text === "-n" || x.text === "--dry-run")) return;
     const force = args.find((x) => {
       const t = x.text;
+      if (x.dynamic && (t.startsWith("-") || t.startsWith("\0"))) return true;
       if (/^--(force|force-with-lease|mirror|delete|prune)(=|$)/.test(t)) return true;
       if (/^-[a-zA-Z]+$/.test(t) && /[fd]/.test(t)) return true;
       return !t.startsWith("-") && (t.startsWith("+") || t.startsWith(":"));
@@ -909,8 +989,12 @@ const KNOWN_PROGRAMS = new Set([
 
 function basename(t: string): string {
   const i = t.lastIndexOf("/");
-  return i >= 0 ? t.slice(i + 1) : t;
+  const b = i >= 0 ? t.slice(i + 1) : t;
+  return /^nx\.[cm]?js$/.test(b) ? "nx" : b;
 }
+
+// Programs that xargs must not feed from its input.
+const XARGS_GATED = new Set(["terragrunt", "tofu", "terraform", "nx", "gcloud", "gsutil", "bq", "bun", "bunx", "npx", "mise", "env", "eval", "terragrunt-local.sh", "terragrunt-bootstrap.sh", "terragrunt-ci.sh"]);
 
 // Drop leading flags (and the values of the named flags) up to the program.
 function skipFlags(words: Word[], valued: string[]): Word[] {
