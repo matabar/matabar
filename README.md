@@ -45,6 +45,8 @@ Every pull request, and every push that is not to `main`, starts with a `changes
 
 **Every task through Nx.** Checks, plan, apply, formatting, manual Terragrunt and the site build are Nx targets. Plan and apply run in jobs that hold cloud credentials, so those jobs follow the rules in [AGENTS.md](AGENTS.md#ci-workflows) ("Nx in credentialed jobs"): install Nx before authentication, run one `nx run infra:<mode>` after it, no `affected`/`show`/`graph`, no Nx Cloud, daemon, cache or dotenv loading, and an `nx-config` job that rejects `plugins` in `nx.json`. Outside Nx stay only published actions, toolchain install/bootstrap, the glue scripts `nx-affected-projects.sh` and `find-open-issue.sh`, the `nx.json` check, and the `main` guard in the pre-commit hook.
 
+Adding or changing a workflow, job or CI script: the Claude Code skill [`ci-workflow`](./.claude/skills/ci-workflow/SKILL.md) walks the rules in [AGENTS.md](AGENTS.md#ci-workflows) and ends with the checks that cover `.github/`. It only points there; the rules stay in `AGENTS.md`.
+
 The infra jobs (and `plan / terragrunt`) are described in [infra/README.md](infra/README.md#plan-deploy-and-drift), the site jobs in [apps/home/README.md](apps/home/README.md#checks).
 
 Run the checks locally, before pushing:
@@ -87,7 +89,7 @@ The official Nx agent support is committed: the Nx MCP server and skills for Cla
 
 This repository follows strict conventions for AI agents as defined in [AGENTS.md](./AGENTS.md).
 
-Repository-owned skills live under `.claude/skills/` (not touched by `nx configure-ai-agents`): [`terragrunt-unit`](./.claude/skills/terragrunt-unit/SKILL.md) walks the rules for adding or changing a Terragrunt unit (see [infra/README.md](./infra/README.md)).
+Repository-owned skills live under `.claude/skills/` (not touched by `nx configure-ai-agents`): [`terragrunt-unit`](./.claude/skills/terragrunt-unit/SKILL.md) walks the rules for adding or changing a Terragrunt unit (see [infra/README.md](./infra/README.md)), and [`ci-workflow`](./.claude/skills/ci-workflow/SKILL.md) the rules for adding or changing a workflow, job, composite action or CI script (see "Nx and pull request checks" above).
 
 **Key Rules:**
 
