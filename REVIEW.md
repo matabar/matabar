@@ -2,7 +2,7 @@
 
 What every pull request review in this repository checks, by a person or an agent. Read it in full before each review. The rules it names live in `AGENTS.md`; this file points to them and does not restate them. If this file and `AGENTS.md` disagree, `AGENTS.md` wins.
 
-Claude's managed Code Review on GitHub reads this file from the root of the base branch and uses the same severities; it keeps its own output format. The local `/code-review` command does not read it, so a reviewer agent is given this file explicitly. Keep it to review instructions; project context stays in `AGENTS.md`.
+Claude's managed Code Review on GitHub reads this file from the root of the base branch and uses the same severities; it keeps its own output format. The local `/code-review` command does not read it; the checked-in `reviewer` subagent (`.claude/agents/reviewer.md`) reads it on every run, after the `verifier` subagent (`.claude/agents/verifier.md`) has re-run the checks in the Verification section (the flow is in `AGENTS.md`, Workflow & Git, "Review and merge flow"). Keep it to review instructions; project context stays in `AGENTS.md`.
 
 ## Before you start
 
