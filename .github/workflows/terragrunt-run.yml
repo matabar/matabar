@@ -90,7 +90,6 @@ jobs:
       - name: Setup tools and Nx
         uses: ./.github/actions/setup-nx
         with:
-          working_directory: infra
           set_shas: "false"
 
       - name: Authenticate to Google Cloud
