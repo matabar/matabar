@@ -179,7 +179,7 @@ bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/m
 bun --bun nx run infra:tg -- --working-dir live/prod/github/repos init
 ```
 
-On a rebuild only, copy the `github-wif` outputs into repository variables on `matabar/matabar` (done 2026-11-27 with `gh variable set`; a hand step until #107 or owner decision 5 lands, see "Ready in code, waiting for the token decision"):
+On a rebuild only, copy the `github-wif` outputs into repository variables on `matabar/matabar` (done 2026-11-27 with `gh variable set`; a hand step until #107 lands, see "Ready in code, waiting for the GitHub Apps"):
 
 | Variable | Output |
 | --- | --- |
@@ -188,26 +188,18 @@ On a rebuild only, copy the `github-wif` outputs into repository variables on `m
 | `WIF_APPLY_PROVIDER` | `apply_workload_identity_provider` |
 | `WIF_APPLY_SERVICE_ACCOUNT` | `apply_service_account` |
 
-Create a fine-grained PAT before the GitHub unit (permissions under
-[GitHub repositories](#github-repositories)). This repository cannot create
-that credential, and a GitHub App installation token cannot create a
-repository under a personal account. Store it as the `GH_ADMIN_TOKEN`
-Actions secret, not in git:
+Create the two GitHub Apps before the GitHub unit (see "GitHub Apps" under
+"Outside code"): the plan App's key and client ID let CI plan the unit, the
+apply App's let the approved apply change it. Without them the unit is left
+out of every CI run.
+
+To apply the GitHub unit locally instead, use the owner's own `gh` login for
+that shell only:
 
 ```bash
-gh secret set GH_ADMIN_TOKEN --repo matabar/matabar   # paste when prompted
-```
-
-To apply the GitHub unit locally instead, export the token for that shell only:
-
-```bash
-export GITHUB_TOKEN=...   # not a TF_VAR; it is not written to state
+export GITHUB_TOKEN="$(gh auth token)"   # not a TF_VAR; it is not written to state
 bun --bun nx run infra:tg -- --working-dir live/prod/github/repos apply
 ```
-
-The run workflow still accepts GitHub App secrets (`GH_APP_ID`,
-`GH_APP_PRIVATE_KEY`) and prefers them over `GH_ADMIN_TOKEN` when set. That
-only works once `matabar.online` exists.
 
 The GitHub unit imports `matabar/matabar` and its vulnerability alerts, turns
 protects `main`, and creates the
@@ -257,7 +249,7 @@ its `apply` job in the `production` environment after reading the `plan` job.
 - `gcloud auth login` and Application Default Credentials
 - Granting `roles/billing.user` on the billing account
 - Choosing an organization or folder parent, if the Google account requires one
-- Creating the fine-grained PAT and storing it as `GH_ADMIN_TOKEN` (see "Outside code")
+- Creating the two GitHub Apps and storing their keys (see "GitHub Apps" under "Outside code")
 - The Namecheap nameserver change and DS record (see "Outside code")
 - Approving the `production` deployment
 - An ImprovMX account, if email forwarding is wanted
@@ -276,10 +268,13 @@ Do not read outputs from the local-backend units (`project`, `bootstrap/*`). The
 ## GitHub repositories
 
 `infra/live/prod/github/repos` uses the `integrations/github` provider. The token is
-the `GITHUB_TOKEN` environment variable. Use a fine-grained PAT owned by
-`matabar`: a GitHub App installation token cannot create a repository under a
-personal account, so it can manage `matabar.online` only after it exists. The
-token is not a Terraform variable and is not written to state.
+the `GITHUB_TOKEN` environment variable. In CI it is an installation token of
+one of two GitHub Apps, minted for this repository only: the read-only plan App
+for every plan (pull request, drift, Deploy), the apply App for the approved
+apply (see "GitHub Apps" under "Outside code"). An App token cannot create a
+repository under a personal account; none is needed, since the unit imports the
+one that holds this code. The token is not a Terraform variable and is not
+written to state.
 
 The unit imports `matabar/matabar` (public, so rulesets and environment
 reviewers work on GitHub Free).
@@ -303,11 +298,18 @@ were forgotten from state with `removed` blocks (`destroy = false`), then the
 old repositories were deleted by hand (2026-11-27). The blocks are gone now.
 Do not recreate those repositories or reuse their resource addresses.
 
-Fine-grained PAT: resource owner `matabar`, **All repositories**, with
-repository permissions Administration (read and write), Environments (read and
-write), Contents (read and write, needed for
-`auto_init`), and Metadata (read). Administration write on all repositories is
-what lets the token create `matabar.online` and turn on vulnerability alerts. An existing token may still carry the permission the retired static hosting needed; it can be dropped.
+App permissions (repository permissions; Metadata read comes with every
+App). Each line is what the unit manages and the endpoints it calls:
+
+| Permission | Plan App | Apply App | Used for |
+| --- | --- | --- | --- |
+| Administration | read | write | repository settings (including `security_and_analysis`), vulnerability alerts, Dependabot security updates, the ruleset, Actions and workflow permissions, creating or updating the environment |
+| Actions | read | read | reading the environment and its branch policy |
+| Variables | read | write | the Actions variables ([#107](https://github.com/matabar/matabar/pull/107)) |
+| Issues | read | write | the labels ([#108](https://github.com/matabar/matabar/pull/108)) |
+
+Nothing else: no Contents, Environments, Secrets or Workflows permission, and
+no webhook.
 
 ## DNS
 
@@ -389,7 +391,7 @@ Owner steps, in order:
    terragrunt --working-dir infra/live/prod/gcp/europe-west3/bootstrap/github-wif apply
    ```
    Read the plan first: the project unit should only add two services; `github-wif` should add the custom role, its IAM member, a second custom role (`planRunReader`) and its member, four project role members (two apply, two plan), the deploy and runtime service accounts, the deploy provider and its binding, and two act-as bindings on the runtime account. Nothing existing changes or is destroyed.
-2. Copy the new `github-wif` outputs into repository variables on `matabar/matabar` (done 2026-12-02 with `gh variable set`; on a rebuild only, until #107 or owner decision 5 lands; see "Ready in code, waiting for the token decision"):
+2. Copy the new `github-wif` outputs into repository variables on `matabar/matabar` (done 2026-12-02 with `gh variable set`; on a rebuild only, until #107 lands; see "Ready in code, waiting for the GitHub Apps"):
 
    | Variable | Output |
    | --- | --- |
@@ -524,14 +526,23 @@ Rebuilding the project repeats them; the drift plan cannot see them.
 - **`cloud-run/home-domain`** was destroyed with a local `terragrunt destroy` before its unit was deleted ([#66](https://github.com/matabar/matabar/issues/66)). Through OpenTofu, but run by hand, because CI never destroys a removed unit.
 - **Removals with `gcloud` during the cleanup of [#95](https://github.com/matabar/matabar/issues/95)** (2026-12-02): `roles/editor` was removed from the default Compute Engine service account and the account was deleted; four service agent bindings were removed (Compute twice: `compute.serviceAgent` and `compute.instanceGroupManagerServiceAgent`; Container Registry; Pub/Sub); 26 APIs were disabled (`compute`, `containerregistry`, `pubsub`, the BigQuery family and others; list in #95). These come back only if their APIs are enabled again, which the `project-checks` drift check reports. Recording the default service account's deletion in code is owner decision 3.
 
-### Ready in code, waiting for the token decision
+### Ready in code, waiting for the GitHub Apps
 
-The six `WIF_*` Actions variables (set with `gh variable set`; [#107](https://github.com/matabar/matabar/pull/107)) and the repository's security settings, Actions permissions and the labels `ci`, `dependencies`, `home` and `infra` (defaults, Dependabot and `gh label create`; [#108](https://github.com/matabar/matabar/pull/108)) are written as imports of their live values, but CI's `GH_ADMIN_TOKEN` cannot read them (HTTP 403: it lacks the Variables and Issues permissions). They wait for owner decision 5. Until then they stay as they are; do not change them by hand, except to set the variables on a rebuild (see "Bootstrap and cutover").
+The six `WIF_*` Actions variables (set with `gh variable set`; [#107](https://github.com/matabar/matabar/pull/107)) and the repository's security settings, Actions permissions and the labels `ci`, `dependencies`, `home` and `infra` (defaults, Dependabot and `gh label create`; [#108](https://github.com/matabar/matabar/pull/108)) are written as imports of their live values. The former `GH_ADMIN_TOKEN` could not read them (HTTP 403: it lacked the Variables and Issues permissions); the GitHub Apps can, and both pull requests land once CI uses the Apps. Until then they stay as they are; do not change them by hand, except to set the variables on a rebuild (see "Bootstrap and cutover").
 
 ### Not possible in code
 
 - **Google Auth Platform and the OAuth client**: see "The one console exception" (decided by the owner, [#67](https://github.com/matabar/matabar/issues/67)).
-- **`GH_ADMIN_TOKEN`**, the fine-grained personal access token CI uses for the GitHub unit. GitHub has no API to create a personal access token, and a `github_actions_secret` would put the value in state. Its permissions are listed in "GitHub repositories". Rotation: create a new fine-grained token with the same permissions and an expiry, store it with `gh secret set GH_ADMIN_TOKEN --repo matabar/matabar` (hidden prompt), re-run the Deploy workflow, then revoke the old token. The token's expiry date is not recorded in this public repository; the owner tracks it.
+- **GitHub Apps** `matabar-infra-plan` (read-only) and `matabar-infra-apply`, owned by `matabar`, private, installed on `matabar/matabar` only, with the permissions in "GitHub repositories" (owner decision 5, 2026-12-03). GitHub has no API to register an App or create its private key, and a `github_actions_secret` would put the key in state. The keys are Actions secrets: `GH_PLAN_APP_PRIVATE_KEY` on the repository, `GH_APPLY_APP_PRIVATE_KEY` on the `production` environment, so only the approved apply job can read it. The client IDs are the repository variables `GH_PLAN_APP_CLIENT_ID` and `GH_APPLY_APP_CLIENT_ID` (not secret). To create one, open `https://github.com/settings/apps/new` with the name, `public=false` and the permissions as URL parameters (for example `administration=read&actions=read&issues=read`; check Variables in the form), create it, generate a private key, install it on `matabar/matabar` only, then store the values without printing the key:
+
+  ```bash
+  gh variable set GH_PLAN_APP_CLIENT_ID --repo matabar/matabar --body <client id>
+  gh secret set GH_PLAN_APP_PRIVATE_KEY --repo matabar/matabar < <downloaded .pem>
+  gh variable set GH_APPLY_APP_CLIENT_ID --repo matabar/matabar --body <client id>
+  gh secret set GH_APPLY_APP_PRIVATE_KEY --repo matabar/matabar --env production < <downloaded .pem>
+  ```
+
+  Delete the `.pem` files afterwards. Rotation: generate a new key on the App's page, store it with the same `gh secret set`, re-run the Deploy workflow, then delete the old key on the App's page.
 - **The registrar (Namecheap)**: the four Cloud DNS name servers and the DS record (key tag, algorithm 13, digest type 2) were entered in Namecheap's web UI. The `namecheap/namecheap` provider has no DS resource, and its API only answers allow-listed client IPs, so it cannot run in CI. Both change only when the zone is recreated or its key-signing key rotates; `dnssec_ds_records` (DNS unit output) gives the DS values.
 - **The creator's `roles/owner`** on the project, granted by Google at creation. The member is an email address, which this public repository does not hold. It is the break-glass access to everything else.
 
@@ -543,7 +554,7 @@ Each becomes its own pull request once decided.
 2. **`firebase-adminsdk-fbsvc@`** (gap 5, [#95](https://github.com/matabar/matabar/issues/95) 3.1): keep it disabled as adopted, or delete it, and whether to remove its `roles/firebase.sdkAdminServiceAgent` binding (see "Firebase service account and Hosting permissions").
 3. **The deleted default Compute service account** (gap 7): optionally state the deletion in code with `google_project_default_service_accounts` (`action = "DELETE"`, `restore_policy = "NONE"`) in the project unit.
 4. **`roles/owner`** (gap 8): keep it as the creator grant, or manage it from an environment variable on the owner's machine (local state only).
-5. **`GH_ADMIN_TOKEN`** (gap 10): keep the PAT, move CI to a GitHub App (the workflow already prefers `GH_APP_ID` and `GH_APP_PRIVATE_KEY`), or apply the GitHub unit only locally.
+5. **`GH_ADMIN_TOKEN`** (gap 10): decided 2026-12-03: CI uses two GitHub Apps instead of the personal access token (see "GitHub Apps" above). Once a Deploy run has used them, the owner deletes the `GH_ADMIN_TOKEN` secret (`gh secret delete GH_ADMIN_TOKEN --repo matabar/matabar`) and revokes the token.
 6. **Registrar name servers** (gap 12): a local-only unit with `namecheap_domain_records` for the name servers (the DS record stays manual), or keep both manual (today).
 7. **Seeding the state of a new CI unit** (gap 14): today the owner runs `init` once per unit ("Owner step, once per new unit"), a hand step that should go; it was last done for `project-checks` (2026-12-03). Options: conditional object-create rights for the plan identity, letting the first apply create the state, or an Nx target for the step.
 8. **The bootstrap tier** (gap 15): the three units stay local and owner-applied (AGENTS.md); their backup is automatic. Possible additions are an Nx target that applies them in order and a scheduled local plan, since CI never plans them. Moving their state into the bucket would remove the local `remote_state` overrides, which AGENTS.md forbids today.
@@ -599,7 +610,7 @@ lock. `plan` uses Workload Identity and does not lock state.
 - A change under `infra/` that no unit reads selects no unit, and the plan is empty.
 - A change to CI tooling (`.github/scripts/`, the workflows) or to `infra/.tool-versions` selects no unit either, so a tool bump PR shows an empty plan. This is deliberate: the `validate` job runs on every unit when an infra tool version changes (Nx marks `infra` affected, and only `infra`; it checks the configuration with `-backend=false`, it is not a plan), and the daily drift plan plans every unit and opens an issue if a tool or workflow change altered a plan. Run the Deploy or Drift workflow from the Actions tab for an immediate full plan.
 - A unit deleted in the range is **not** planned or applied: Terragrunt excludes it unless `--filter-allow-destroy` is given, and CI never passes that flag. Destroying a removed unit stays a deliberate manual step.
-- The three bootstrap units exclude themselves when `CI=true` (local state). The GitHub unit excludes itself when `GITHUB_TOKEN` is empty, which is the case when neither the GitHub App nor `GH_ADMIN_TOKEN` is configured; the workflow sets `GITHUB_TOKEN` to the App token or the PAT.
+- The three bootstrap units exclude themselves when `CI=true` (local state). The GitHub unit excludes itself when `GITHUB_TOKEN` is empty. The workflow sets it to a token of the plan App (plan) or the apply App (apply); it is empty when that App's key is not available, as in Dependabot pull requests, which get no Actions secrets.
 - `plan` and `apply` are Nx targets (`infra:plan`, `infra:apply`, uncached). Each checks the Workload Identity settings (`require-workload-identity.sh`), then runs `terragrunt-ci.sh`. The reusable workflow `terragrunt-run.yml` installs tools and Nx (`setup-nx` with `set_shas: "false"`) before authenticating, then makes one call, `bun --bun nx run infra:<mode> --skip-nx-cache --loadDotEnvFiles=false`, with `NX_NO_CLOUD`, `NX_DAEMON=false` and `NX_LOAD_DOT_ENV_FILES=false`. Order of its steps: checkout, fetch main, setup tools and Nx, Google auth, App token, `nx run`, upload log. The rules for Nx in a credentialed job are in [AGENTS.md](../AGENTS.md#ci-workflows). Run locally with `TG_FILTER=... PROVIDER=x SERVICE_ACCOUNT=y bun --bun nx run infra:plan` (it writes `.github/ci-out/plan.md`; a failing unit exits non-zero).
 - `terragrunt-ci.sh` is the only custom code left. It runs `terragrunt run --all`, sets the `changes` output by searching the log for `Plan: N to ...`, and renders `plan.md`. The run report has per-unit results but no "has changes" field, and `-detailed-exitcode` cannot be used: the aggregate exit code is 2 even when another unit failed with 1, which would hide the failure.
 
