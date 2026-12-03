@@ -17,8 +17,8 @@ depends = ["install:tools"]
 run = "bun install --frozen-lockfile --ignore-scripts"
 
 # mise resolves tools from the directory a command runs in (and its parents),
-# so each project's checks run from that project's directory via `mise exec`;
-# the root config alone only provides bun. Lines are split by tool pins, not by
+# so each group of checks runs from the directory whose pins it needs via
+# `mise exec`; the root config alone only provides bun. Lines are split by tool pins, not by
 # project: every line covers every project that has those targets, so a new
 # project is checked with no change here unless it brings its own pins.
 [tasks.check]
