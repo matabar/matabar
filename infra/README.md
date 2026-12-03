@@ -205,7 +205,7 @@ that. In order:
    ```
 
    Without `GITHUB_UNIT_SKIP_IMPORTS` the imports adopt variables that still
-   exist and set their values. This apply also creates the `production` and
+   exist and set their values; if only some exist, delete the rest with `gh variable delete` first. This apply also creates the `production` and
    `github-plan` environments.
 4. Store the two Apps' keys (see "GitHub Apps"), then merge the branch from
    steps 1 and 2 through a pull request.
@@ -345,7 +345,7 @@ the providers `github-plan`, `github-apply` and `github-deploy`, and the
 service account addresses. The module checks their shape (a full provider
 name, a service account email). They are CI's own credentials: a wrong value
 makes every plan and apply fail to authenticate, and CI cannot then repair
-it. Fix such a value with a local apply of this unit (below).
+it. Fix such a value with a local apply of this unit (see "Bootstrap and cutover").
 
 ## DNS
 
