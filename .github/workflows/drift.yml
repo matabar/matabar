@@ -60,16 +60,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/find-open-issue.sh
 
-      # plan.md is rendered by terragrunt-ci.sh: the plan log in a code block,
-      # cut at the size limit. `changes` is true when the plan adds, changes,
-      # destroys or imports anything, or a check block fails.
+      # `changes` is true when the plan adds, changes, destroys or imports
+      # anything, or a check block fails. The body has the sections of the
+      # intent form, with the drifting units and the plan log as evidence.
+      - name: Render the drift issue
+        if: needs.plan.outputs.changes == 'true'
+        env:
+          PLAN_LOG: plan-log/plan.txt
+          OUT: plan-log/drift-issue.md
+        run: .github/scripts/render-drift-issue.sh
+
       - name: Open or update the drift issue
         if: needs.plan.outputs.changes == 'true'
         uses: peter-evans/create-issue-from-file@fca9117c27cdc29c6c4db3b86c48e4115a786710 # v6.0.0
         with:
           title: Drift detected in matabar
-          content-filepath: plan-log/plan.md
+          content-filepath: plan-log/drift-issue.md
           issue-number: ${{ steps.find.outputs.number }}
+          labels: infra
 
       - name: Close the drift issue
         if: needs.plan.outputs.changes != 'true' && steps.find.outputs.number != ''

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run `terragrunt run --all` for CI and do the two things Terragrunt cannot:
-# set a `changes` output and render the log as Markdown for the PR comment and
-# the drift issue.
+# set a `changes` output and render the log as Markdown for the PR comment
+# (the drift issue body is rendered from plan.txt by render-drift-issue.sh).
 #
 # Everything else is Terragrunt's own configuration, passed by the workflow as
 # environment variables: TG_FILTER (unit selection), TG_NON_INTERACTIVE,
@@ -41,6 +41,8 @@ terragrunt run --all -- "$mode" 2>&1 | tee -a "$log"
 # A failed `check` assertion (project-checks) is drift too: it is only a
 # warning, so the plan itself would report no changes. (A check whose request
 # fails cannot pass silently: that data source is top-level, so the plan fails.)
+# render-drift-issue.sh reads the drifting units with the same pattern: change
+# both together.
 changes=false
 if [ "$mode" = plan ] && grep -Eq 'Plan: .*\b[1-9][0-9]* to (import|add|change|destroy)|Check block assertion failed' "$log"; then
   changes=true
