@@ -96,7 +96,7 @@
       "cache": false,
       "options": {
         "cwd": "{workspaceRoot}",
-        "command": ".github/scripts/fmt-fix.sh {args.files}",
+        "command": ".github/scripts/fmt-fix.sh '{args.files}'",
         "forwardAllArgs": false
       }
     },

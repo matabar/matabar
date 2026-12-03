@@ -49,6 +49,7 @@ files=""
 for f in $STAGED; do
   [ -f "$f" ] || continue
   case "$f" in
+    *[!A-Za-z0-9._/-]*) echo "pre-commit: skipping $f (characters outside [A-Za-z0-9._/-])" >&2 ;;
     infra/*.tf | infra/*.hcl) files="${files:+$files,}$f" ;;
   esac
 done
