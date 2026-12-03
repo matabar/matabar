@@ -180,25 +180,35 @@ bun --bun nx run infra:tg -- --working-dir live/prod/github/repos init
 ```
 
 The repository variables CI authenticates with (`WIF_PLAN_*`, `WIF_APPLY_*`,
-`WIF_DEPLOY_*`) are managed by the GitHub unit (see "GitHub repositories").
-They are built from `env.hcl` (`project_number` and the service account
-addresses) and the fixed pool and provider ids, never from `github-wif`
-outputs. On a rebuild from nothing, CI cannot authenticate before they
-exist, so the first apply of the GitHub unit is the local one below; the
-Deploy keeps them in line after that.
+`WIF_DEPLOY_*`) and the GitHub Apps' client IDs (`GH_PLAN_APP_CLIENT_ID`,
+`GH_APPLY_APP_CLIENT_ID`) are managed by the GitHub unit (see "GitHub
+repositories"). The `WIF_*` values are built from `env.hcl`
+(`project_number` and the service account addresses) and the fixed pool and
+provider ids, never from `github-wif` outputs; the client IDs are written in
+the unit. CI cannot authenticate before they exist, so on a rebuild the first
+apply of the GitHub unit is a local one; the Deploy keeps them in line after
+that. In order:
 
-Create the two GitHub Apps before the GitHub unit (see "GitHub Apps" under
-"Outside code"): the plan App's key and client ID let CI plan the unit, the
-apply App's let the approved apply change it. Without them the unit is left
-out of every CI run.
+1. Put the new project's number in `project_number` in `env.hcl` (a new
+   project gets a new number).
+2. Create the two GitHub Apps (see "GitHub Apps" under "Outside code") and put
+   their client IDs in the unit (`GH_PLAN_APP_CLIENT_ID`,
+   `GH_APPLY_APP_CLIENT_ID`). Commit both edits on a branch; CI cannot plan
+   them yet.
+3. Apply the GitHub unit locally, with the owner's own `gh` login for that
+   shell only. If the repository variables do not exist (a rebuild from
+   nothing), skip the import blocks, which would fail on a missing variable:
 
-To apply the GitHub unit locally instead, use the owner's own `gh` login for
-that shell only:
+   ```bash
+   export GITHUB_TOKEN="$(gh auth token)"   # not a TF_VAR; it is not written to state
+   GITHUB_UNIT_SKIP_IMPORTS=true bun --bun nx run infra:tg -- --working-dir live/prod/github/repos apply
+   ```
 
-```bash
-export GITHUB_TOKEN="$(gh auth token)"   # not a TF_VAR; it is not written to state
-bun --bun nx run infra:tg -- --working-dir live/prod/github/repos apply
-```
+   Without `GITHUB_UNIT_SKIP_IMPORTS` the imports adopt variables that still
+   exist and set their values. This apply also creates the `production` and
+   `github-plan` environments.
+4. Store the two Apps' keys (see "GitHub Apps"), then merge the branch from
+   steps 1 and 2 through a pull request.
 
 The GitHub unit imports `matabar/matabar` and its vulnerability alerts, turns
 protects `main`, and creates the
