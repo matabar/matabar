@@ -53,4 +53,4 @@ From the repository root:
 bun --bun nx run-many -p infra -t fmt validate tflint trivy
 ```
 
-`mise run check` covers the same targets for every affected project. Fix a failing check in the unit, not in the check. Read the plan on the pull request (`plan-comment`) before asking for review. These checks and review are the backstop; this skill is advisory.
+`bun run check` covers the same targets for every affected project. Fix a failing check in the unit, not in the check. Read the plan on the pull request (`plan-comment`) before asking for review. These checks and review are the backstop; this skill is advisory.
