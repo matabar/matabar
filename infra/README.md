@@ -99,8 +99,8 @@ code with `google_project_default_service_accounts` (`action = "DELETE"`,
 `restore_policy = "NONE"`, `delete_default_service_accounts = true`). The
 resource acts only when it is created: it deletes any default account it finds
 (none today, so the first apply changes nothing live). If the Compute API is
-ever enabled again, Google recreates that account; `project-checks` reports
-the API, and recreating this resource deletes the account. Expected owner plan
+ever enabled again, a default account may come back; `project-checks` reports
+the API, and replacing this resource (`-replace`) deletes such an account. Expected owner plan
 for that change: 1 to add, 0 to change or destroy.
 
 Linking billing requires `roles/billing.user` on billing account
