@@ -212,9 +212,9 @@ that. In order:
    through a pull request. Until the keys are stored, the drift and Deploy
    plans fail at the token step, and so does an apply.
 
-The GitHub unit imports `matabar/matabar` and its vulnerability alerts, turns
-protects `main`, and creates the
-`production` environment with `matabar` as the required reviewer.
+The GitHub unit imports `matabar/matabar` and its vulnerability alerts,
+protects `main`, and creates the `production` environment (with `matabar` as
+the required reviewer) and the `github-plan` environment.
 
 Then publish the zone:
 
