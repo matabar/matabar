@@ -6,7 +6,7 @@ when_to_use: Use when asked to "add a unit for X", "add a Terragrunt module", "c
 
 # Adding or changing a Terragrunt unit
 
-This skill is a checklist, not a rulebook. The rules live in `AGENTS.md` and `infra/README.md`; read the named sections there and follow them as written. If this list and those files disagree, the files win: fix this list in the same pull request.
+This skill is a checklist, not a rulebook. The rules live in `AGENTS.md` and `infra/README.md`; read the named sections there and follow them as written. If this list and those files disagree, the files win. Change a rule there, not here; update this list only when a section it names moves or is renamed, in the same pull request.
 
 ## 1. Read the rules first
 
@@ -17,7 +17,7 @@ This skill is a checklist, not a rulebook. The rules live in `AGENTS.md` and `in
 ## 2. Decide where the unit goes
 
 - Tier: CI-applied (GCS backend from `infra/root.hcl`) or bootstrap tier (local backend). A new unit is CI-applied unless `AGENTS.md` "Bootstrap Tier" says otherwise; never add a local-backend unit without the owner's decision.
-- Path and region: follow "Live Layout" in `AGENTS.md`. Copy the `include`, `locals` and `terraform.source` shape of a sibling unit in the same directory rather than inventing one.
+- Path and region: follow "Live Layout" in `AGENTS.md` and the live list in `infra/README.md` "Directory Structure" (which also holds the non-GCP units, such as `github/repos`). Copy the `include`, `locals` and `terraform.source` shape of a sibling unit in the same directory rather than inventing one.
 - Module: reuse one under `infra/modules/` if it fits; a new module goes under `infra/modules/<provider>/<name>` and into the module list in `infra/README.md` "Directory Structure".
 
 ## 3. Write the unit
@@ -39,7 +39,7 @@ These are the places past changes missed. Each is a separate change in code, oft
 - The plan and apply identities need roles to read and change the new resources (`bootstrap/github-wif`, `infra/README.md` "GitHub Actions identity").
 - Anything that must stay outside code needs the owner's decision recorded in `infra/README.md` "Outside code" before it is merged.
 
-If the change needs a bootstrap-tier apply, say so in the pull request: the owner applies it locally (`AGENTS.md`, "Apply Order"). Never run `apply`, `infra:apply`, `infra:bootstrap-apply` or a changing `gcloud` or `gh api` command yourself.
+If the change needs a bootstrap-tier apply, say so in the pull request: the owner applies the bootstrap tier locally, never from a cloud agent, and CI applies the rest after merge (`AGENTS.md`, "Apply Order").
 
 ## 5. Document
 
