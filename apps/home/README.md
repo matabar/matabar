@@ -77,5 +77,45 @@ Why no Node, and what was proven: Next.js 16 builds and serves in production mod
 
 - **No long-lived keys.** The job authenticates with Workload Identity Federation as the service account `github-deploy-home` (repository variables `WIF_DEPLOY_PROVIDER` and `WIF_DEPLOY_SERVICE_ACCOUNT`). Google trusts only tokens from `refs/heads/main` whose workflow is exactly `.github/workflows/deploy-home.yml`; renaming the file means applying `infra/modules/gcp/github-wif` again. The service account can push to one repository and deploy one service, nothing else.
 - **No approval gate.** Unlike infrastructure applies, a deploy does not wait for the `production` environment: a merge to `main` is the approval.
-- **Who owns the image.** OpenTofu creates the service with a placeholder image and ignores later image changes; this workflow sets the image (see [`infra/README.md`](../../infra/README.md#cloud-run-service-home)). To roll back, re-run the workflow on an older commit from the Actions tab, or deploy an older image tag with `gcloud run deploy`.
+- **Who owns the image.** OpenTofu creates the service with a placeholder image and ignores later image changes; this workflow sets the image (see [`infra/README.md`](../../infra/README.md#cloud-run-service-home)). To go back to an earlier image, see "Roll back" below.
 - The workflow never uses `pull_request_target`, and it runs only in this repository on `main`.
+
+## Roll back
+
+One action, no rebuild: dispatch **Deploy home** from `main` with the input `image_tag` set to the full (lowercase, 40-character) commit SHA of an earlier deploy. Every deploy pushes its image tagged with its commit, so that SHA names an image that is already in Artifact Registry. From the Actions tab ("Run workflow", branch `main`, fill in `image_tag`), or:
+
+```bash
+gh workflow run deploy-home.yml --ref main -f image_tag=<earlier-sha>
+```
+
+The run skips the checkout and the Docker build and deploys `…/home/home:<earlier-sha>` as a new revision of `home`, which takes all traffic as on every deploy. The service is labelled `commit-sha=<earlier-sha>`. Rolling forward is the same action with a newer SHA; an empty `image_tag` builds and deploys the head of `main`.
+
+- **Same workflow, same identity.** It is a `workflow_dispatch` input of `deploy-home.yml`, so it runs as `github-deploy-home` under the existing Workload Identity trust (`main`, this file). No new workflow, no new permission and no bootstrap apply. The rollback runs no repository code: only `google-github-actions/auth` and `deploy-cloudrun`.
+- **Which images exist.** Artifact Registry keeps the 10 most recent images regardless of age and deletes older ones after 30 days (`infra/README.md`, "Cloud Run service"). A tag that no longer exists makes the deploy step fail, and nothing changes. List the tags, newest first (read-only):
+
+  ```bash
+  gcloud artifacts docker images list europe-west4-docker.pkg.dev/matabar-online-prod/home/home --project=matabar-online-prod --include-tags --sort-by=~UPDATE_TIME --limit=10 --format='table(tags,updateTime)'
+  ```
+
+- **What it rolls back.** The image only: the app code and its dependencies. The service configuration (scaling, CPU, memory, runtime account, IAM) is OpenTofu's and stays as it is; roll that back with a pull request in `infra/`.
+- **What a rollback does to OpenTofu.** Nothing: the plan of `cloud-run/home` stays clean and no apply undoes it. OpenTofu ignores the image, the revision name and the revision labels and annotations; service labels are non-authoritative in the Google provider (only `environment` and `managed_by` are managed, so the action's `managed-by` and `commit-sha` labels are not drift); and the rollback does not change traffic, which stays "latest revision, 100 %" as OpenTofu created it. The daily drift plan therefore reports nothing.
+- **One run at a time.** The workflow's concurrency group keeps one running and one pending run; a newer pending run replaces the older one. Dispatch a rollback when no deploy is running or queued, and check that its run is the one that finished.
+- **It holds until the next deploy.** The next push to `main` that changes the app (see "Deploy") builds and deploys the head of `main` again. Revert the bad change on `main` in a pull request before that, or the rollback is undone by the next merge.
+- **Why not move traffic to an old revision.** `deploy-cloudrun` can pin traffic (`revision_traffic`), but a pinned service gives every later deploy's revision no traffic until someone moves it back, so a normal deploy would silently not go live. Redeploying the old image keeps "latest takes all traffic" true at all times, at the cost of a new revision (a cold start on the first request).
+
+### Rehearsal
+
+Run by the owner, at least once and after any change to `deploy-home.yml`. Only steps 2 and 4 change production; the others are read-only.
+
+1. **Note the current and previous image.** List the tags (command above). `CURRENT` is the newest tag, the one the service runs; check it with
+   `gcloud run services describe home --project=matabar-online-prod --region=europe-west4 --format='value(spec.template.spec.containers[0].image,metadata.labels.commit-sha,status.traffic)'`.
+   `PREVIOUS` is the next tag in the list.
+2. **Roll back.** `gh workflow run deploy-home.yml --ref main -f image_tag=PREVIOUS`, then `gh run watch` on that run. Expected: the run succeeds in about a minute; "Checkout", "Log in to Artifact Registry", "Set up Docker Buildx" and "Build and push the image" are skipped.
+3. **Check the rollback.** The `describe` command from step 1 shows the image `…/home/home:PREVIOUS`, the label `commit-sha` = `PREVIOUS`, and all traffic on the latest revision (`latestRevision: true`, percent 100). `curl -sS -o /dev/null -w '%{http_code}\n' https://matabar.online/` prints `200`.
+4. **Roll forward.** `gh workflow run deploy-home.yml --ref main -f image_tag=CURRENT`. Expected: as in step 2; the `describe` command shows `CURRENT` again, and the site answers `200`.
+5. **Check OpenTofu sees no drift.** `gh workflow run drift.yml --ref main`. Expected: the run succeeds, the plan of `cloud-run/home` has no changes, and no drift issue is opened or updated.
+6. **Record it** in the table below in a pull request (date, the two SHAs, the run ids).
+
+| Date | Rolled back to | Rolled forward to | Runs | Result |
+| --- | --- | --- | --- | --- |
+| not yet rehearsed | | | | |
