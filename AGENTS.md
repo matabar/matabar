@@ -11,6 +11,7 @@
     - Dedicated feature branches.
     - Atomic commits (following Conventional Commits).
     - Documentation updates per step.
+- **The plan lives in the pull request body**: The pull request template (`.github/pull_request_template.md`) holds the `Closes #<n>` link to the intent issue, the plan in four sections (Files that change, Order of work, Risks, Proof), and a Verification section with the literal output of the local checks that were run (see Local checks). The plan is detailed enough that someone who never saw the conversation could carry it out. When the implementation departs from it, update the plan in the pull request body in the same pull request, so the body always matches the diff. No `plan.md` files are committed.
 - **Abstraction**: Plans should focus on architectural decisions and workflow, AVOIDING literal code snippets to prevent redundancy and keep plans focused on intent.
 
 ## Code Style & Conventions
@@ -63,6 +64,7 @@
 - **Branching**: 
     - Mandatory `feature/<name>` branches.
     - **One concern per pull request**. Do not mix unrelated changes. A PR must be reviewable on its own.
+    - **Pull request body**: Fill in the pull request template (plan, issue link, verification output); see "The plan lives in the pull request body" under Planning & Strategy.
     - **Stack dependent work**. Branch from the previous PR and target that branch. Independent work branches from `main`.
     - **NO DIRECT COMMITS TO MAIN**: Committing directly to the `main` branch is strictly forbidden. 
     - **Enforcement**: The `protect-main` ruleset requires pull requests. A local pre-commit hook gives early feedback; install it with `mise generate git-pre-commit --write --task=pre-commit` (the `pre-commit` task in `mise.toml`, no hand-written hook scripts). All changes must be merged via pull requests or internal branch merges following a successful plan and validation.
@@ -74,7 +76,7 @@
     - `auth`: `packages/auth`.
     - `ci`: `.github/workflows`, `.github/actions`, `.github/scripts`.
     - `deps`: dependency and tool-version bumps (`dependabot.yml`, any `.tool-versions`).
-    - `repo`: repo-wide files (`AGENTS.md`, `README.md`, `CODEOWNERS`, `mise.toml`, `.gitignore`, `.github/ISSUE_TEMPLATE`).
+    - `repo`: repo-wide files (`AGENTS.md`, `README.md`, `CODEOWNERS`, `mise.toml`, `.gitignore`, `.github/ISSUE_TEMPLATE`, `.github/pull_request_template.md`).
     - A new `apps/<name>` or `packages/<name>` uses its directory name as scope. Do not use sub-areas such as `github`, `dns`, or `hooks`; put those in the description.
     - Enforced on the **pull request title** by the `title` job in `.github/workflows/pr-checks.yml` (`amannn/action-semantic-pull-request`), which feeds `ci`. Its `scopes` input must match this list: adding an `apps/<name>` or `packages/<name>` project adds its scope there and here, in the same PR.
     - **Merge method**: squash only (ruleset and repository settings in `infra/`), so the pull request title is the commit subject on `main` and the title check covers every commit. Individual commit messages inside a PR are not checked.
