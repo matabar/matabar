@@ -31,10 +31,10 @@ Check each item against the rule it names; do not restate the rule in comments.
 - Job `permissions` are minimal; secrets and cloud credentials go only to the official action for that purpose ("Adopting an action").
 - No multi-line `run`, no inline `actions/github-script` code, no shell `||` fallbacks in a step; expressions in `env` and `with` are fine ("No inline logic").
 - Nx runs as `bun --bun nx ...`, never `npx` or `bunx`; tools come from `.tool-versions` through `jdx/mise-action` or `setup-nx`, not a hand-written list ("Tools").
-- A new job in `pr-checks.yml` is gated on the `changes` output, and is listed in both `needs` and `allowed-skips` of the final `ci` job. `ci` stays the only required check; never add a job name to the ruleset's `required_checks` ("PR Checks").
+- A new project job in `pr-checks.yml` is gated on the `changes` output. Every new job goes in the `needs` of the final `ci` job, and in its `allowed-skips` only if it may skip (`nx-config` may not). `ci` stays the only required check; never add a job name to the ruleset's `required_checks` ("PR Checks").
 - Only `plan-comment` writes to the pull request, and fork pull requests get no credentials ("PR Checks").
 - Unit selection stays Terragrunt's Git filter; never add path filters or hand-written selection ("Unit selection").
-- A new scope, project or tool pin changes its own list in `AGENTS.md` and the `title` job's `scopes` together ("Commit scopes").
+- A new `apps/<name>` or `packages/<name>` project adds its scope to `AGENTS.md` and to the `title` job's `scopes` together ("Commit scopes"); a new tool pin follows "Tools".
 
 ## 4. Document
 
@@ -42,7 +42,7 @@ Update the README that describes the workflow (root `README.md` for the PR check
 
 ## 5. Run the checks
 
-A change under `.github/workflows`, `.github/actions` or `.github/scripts` is a shared input (`ciConfig` in `nx.json`), so it affects every project. From the repository root:
+A change under `.github/workflows`, `.github/actions`, `.github/scripts` or to `.github/dependabot.yml` is a shared input (`ciConfig` in `nx.json`), so it affects every project. From the repository root:
 
 ```bash
 mise run check
