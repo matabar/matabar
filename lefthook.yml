@@ -1,5 +1,7 @@
 # Git hooks (Lefthook, pinned in package.json and bun.lock). Install once per
 # clone with: bun --bun lefthook install (see README.md, "Git hook").
+# doublestar: `**/` also matches no directory, so infra/root.hcl is formatted.
+glob_matcher: doublestar
 pre-commit:
   commands:
     no-commit-on-main:

@@ -8,7 +8,7 @@ commit personal data.
 
 ## Layout
 
-The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `REVIEW.md`, `CODEOWNERS`, `.tool-versions` (bun only, until mise is removed), `mise.toml`, `flake.nix`, `flake.lock`, `.envrc`, `package.json`, `bun.lock`, `nx.json`, `CLAUDE.md`, `tsconfig.common.json`, `eslint.config.mjs`, `.gitignore`, `.env.example`). Each project lives in its own directory and keeps its own README; this file stays a map.
+The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `REVIEW.md`, `CODEOWNERS`, `.tool-versions` (bun only, until mise is removed), `mise.toml`, `flake.nix`, `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`, `bun.lock`, `nx.json`, `CLAUDE.md`, `tsconfig.common.json`, `eslint.config.mjs`, `.gitignore`, `.env.example`). Each project lives in its own directory and keeps its own README; this file stays a map.
 
 | Path | Project | Docs |
 | --- | --- | --- |
