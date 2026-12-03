@@ -27,9 +27,10 @@ try {
   const rel = repoRelative(root, path);
   const isInfra = rel.startsWith("infra/") && /\.(tf|hcl)$/.test(rel);
   const isCache = /(^|\/)\.(terraform|terragrunt-cache)\//.test(rel);
-  // fmt-fix receives the path unquoted in a shell command (Nx {args.files}),
-  // so only plain names are passed: anything else (spaces, commas, $, quotes)
-  // is left unformatted rather than risk shell injection through a file name.
+  // fmt-fix puts the path inside single quotes in a shell command (Nx
+  // {args.files}); a single quote in a name would end that quoting before the
+  // script's own check runs, so only plain names are passed: anything else
+  // (spaces, commas, $, quotes) is left unformatted.
   const plain = /^[A-Za-z0-9._/-]+$/.test(rel);
   if (!isInfra || isCache || !plain) process.exit(0);
 
