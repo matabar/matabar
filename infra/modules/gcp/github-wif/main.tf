@@ -64,9 +64,23 @@ resource "google_project_iam_custom_role" "state_lock_remover" {
   permissions = ["storage.objects.delete"]
 }
 
+# A new custom role is not usable in a bucket binding for a short while: the
+# first apply failed with "Role ... does not exist in the resource's
+# hierarchy" and converged on a second apply about 30 seconds later. Wait
+# before binding the roles, so a rebuild converges in one apply. Replaced (and
+# waits again) only if a role is recreated.
+resource "time_sleep" "state_roles_propagation" {
+  create_duration = "60s"
+
+  triggers = {
+    state_seed_creator = google_project_iam_custom_role.state_seed_creator.id
+    state_lock_remover = google_project_iam_custom_role.state_lock_remover.id
+  }
+}
+
 resource "google_storage_bucket_iam_member" "plan_state_seed" {
   bucket = var.state_bucket
-  role   = google_project_iam_custom_role.state_seed_creator.id
+  role   = time_sleep.state_roles_propagation.triggers["state_seed_creator"]
   member = "serviceAccount:${google_service_account.plan.email}"
 
   condition {
@@ -78,7 +92,7 @@ resource "google_storage_bucket_iam_member" "plan_state_seed" {
 
 resource "google_storage_bucket_iam_member" "plan_state_unlock" {
   bucket = var.state_bucket
-  role   = google_project_iam_custom_role.state_lock_remover.id
+  role   = time_sleep.state_roles_propagation.triggers["state_lock_remover"]
   member = "serviceAccount:${google_service_account.plan.email}"
 
   condition {

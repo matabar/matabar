@@ -82,7 +82,10 @@ or create a lock object, and so break the lock of a running apply or block
 applies until `force-unlock`; plan jobs run only for the owner's branches and
 Dependabot, and applies are serialized by the Deploy workflow's concurrency
 group. IAM conditions on a bucket need uniform bucket-level access, which the
-bucket has.
+bucket has. A new custom role takes a moment before a binding accepts it (the
+first apply failed with "Role ... does not exist in the resource's hierarchy"),
+so the module waits 60 seconds (`time_sleep`, `hashicorp/time`) between
+creating the two roles and binding them; a rebuild converges in one apply.
 
 ## Project identity
 
