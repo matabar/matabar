@@ -53,8 +53,8 @@ updates:
         update-types:
           - version-update:semver-major
 
-  # The base image of the apps/home container (the Bun tag follows the dev
-  # shell's Bun in flake.lock; bump both together).
+  # The base image of the apps/home container (the Bun tag follows the root
+  # .tool-versions until mise is removed; bump both together).
   - package-ecosystem: docker
     directory: /apps/home
     schedule:

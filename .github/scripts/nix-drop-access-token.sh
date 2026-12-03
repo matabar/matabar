@@ -8,7 +8,10 @@
 set -euo pipefail
 
 conf=/etc/nix/nix.conf
-[ -f "$conf" ] || exit 0
+if [ ! -f "$conf" ]; then
+  echo "nix-drop-access-token: $conf is missing, so the token cannot be checked" >&2
+  exit 1
+fi
 sudo sed -i '/^[[:space:]]*access-tokens[[:space:]]*=/d' "$conf"
 if grep -q 'access-tokens' "$conf"; then
   echo "nix-drop-access-token: an access token is still in $conf" >&2

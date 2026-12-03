@@ -349,7 +349,12 @@ strings), through wrappers (`env`, `sudo`, `timeout`, `nohup`, `nice`,
 `nix run <installable> -- <args>` (the installable's program is mapped from its
 attribute: `opentofu` is `tofu`, `google-cloud-sdk` is `gcloud`, and a known
 program name stands for itself), `nix-shell --run`, `direnv exec <dir>`,
-`bun --bun`, `bun x`, `bunx`, `npx`, `ssh`, a full path to the binary) and through quoting and escapes.
+`bun --bun`, `bun x`, `bunx`, `npx`, `ssh`, a full path to the binary) and through quoting and escapes. The `nix` handling fails safe: only the precise
+forms above are parsed; any other `nix` or `nix-shell` command (an unlisted
+flag, another subcommand, an unrecognised installable, no command, commands on
+stdin or in a heredoc) asks when a word, an installable attribute, a
+`github:` reference, a heredoc body or the piped-in line mentions a gated tool
+(including `opentofu` and `google-cloud-sdk`), and passes otherwise.
 
 | Tool | Gated |
 | --- | --- |

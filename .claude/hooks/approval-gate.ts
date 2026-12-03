@@ -35,6 +35,8 @@ type Seg = { words: Word[]; bodies: string[]; pipedIn: boolean; procIn?: boolean
 // Any of these in a command that cannot be fully parsed makes the hook ask.
 const GATED_NAME =
   /terragrunt|\btofu\b|terraform|gcloud|gsutil|\bbq\b|infra:(apply|bootstrap-apply|tg)\b|bootstrap-apply|\bgh\s+(api|workflow|secret|variable|repo)\b|git\s+push|push\s+(-f|--force|--mirror|--delete)/;
+// GATED_NAME plus the Nix attribute names of the same tools.
+const GATED_NIX = new RegExp(`${GATED_NAME.source}|opentofu|google-cloud-sdk`);
 // Verbs that, after a computed program name, make the hook ask.
 const DANGEROUS_VERBS = new Set([
   "apply",
@@ -540,7 +542,7 @@ class Analyser {
       case "nix":
         return this.nix(words, rest, seg, strict, assigns);
       case "nix-shell":
-        return this.nixShell(rest, strict);
+        return this.nixShell(words, rest, seg, strict);
       case "direnv":
         // `direnv exec <dir> <command...>`; other subcommands run nothing.
         if (rest[0]?.text === "exec") return this.program(rest.slice(2), seg, strict, assigns);
@@ -666,15 +668,19 @@ class Analyser {
     if (GATED_NAME.test(args.map((x) => x.text).join(" "))) this.gate([{ text: "mise", dynamic: false, quoted: false }, ...rest], "mise exec without `--`");
   }
 
-  // `nix develop|shell ... --command|-c <command...>` runs the command;
-  // `nix run <installable> [-- args]` runs the installable's main program,
-  // which is mapped from its attribute name (NIX_PROGRAMS, or a known program
-  // of the same name). Anything else (`nix build`, `nix flake`) runs nothing.
+  // `nix develop|shell|env shell ... --command|-c <command...>` runs the
+  // command; `nix run <installable> [-- args]` runs the installable's main
+  // program, mapped from its attribute name (NIX_PROGRAMS, or a known program
+  // or shell of the same name); `nix-shell --run|--command '<line>'` runs the
+  // line. Only these precise forms are parsed. Every other form (a flag not
+  // listed here, another subcommand, an unrecognised installable, no command,
+  // commands on stdin) fails safe: see nixFallback.
   nix(words: Word[], rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
-    // Flags that take a value, and those that take two (Nix manual).
+    // Flags that take one value, and those that take two (Nix manual).
     const one = ["--extra-experimental-features", "--inputs-from", "-f", "--file", "--expr", "--profile", "--eval-store", "--store", "--update-input", "--reference-lock-file", "--output-lock-file", "-I", "--include", "-j", "--max-jobs", "--log-format"];
     const two = ["--option", "--arg", "--argstr", "--override-input", "--redirect", "--arg-from-file", "--arg-from-stdin"];
-    // Index of the first word at or after `from` that is not a flag or its values.
+    // Index of the first word at or after `from` that is not a known flag or
+    // its values; -1 when a flag is not known.
     const skip = (from: number): number => {
       let k = from;
       for (; k < rest.length; k++) {
@@ -682,11 +688,13 @@ class Analyser {
         if (t === "--") break;
         if (two.includes(t)) k += 2;
         else if (one.includes(t)) k += 1;
-        else if (!t.startsWith("-")) break;
+        else if (t.startsWith("-")) return -1;
+        else break;
       }
       return k;
     };
     let i = skip(0);
+    if (i < 0) return this.nixFallback(words, seg);
     let sub = rest[i]?.text;
     if (sub === "env" && rest[i + 1]?.text === "shell") {
       i++; // `nix env shell` is `nix shell`
@@ -695,48 +703,50 @@ class Analyser {
     const afterSub = rest.slice(i + 1);
     if (sub === "develop" || sub === "shell") {
       const c = afterSub.findIndex((x) => x.text === "--command" || x.text === "-c");
-      if (c >= 0) this.program(afterSub.slice(c + 1), seg, strict, assigns);
-      else this.scan(afterSub);
-      return;
+      if (c >= 0) return this.program(afterSub.slice(c + 1), seg, strict, assigns);
+      return this.nixFallback(words, seg);
     }
-    if (sub !== "run") return this.scan(rest);
-    const runRest = afterSub;
+    if (sub !== "run") return this.nixFallback(words, seg);
     let k = 0;
-    for (; k < runRest.length; k++) {
-      const t = runRest[k].text;
+    for (; k < afterSub.length; k++) {
+      const t = afterSub[k].text;
       if (t === "--") break;
       if (two.includes(t)) k += 2;
       else if (one.includes(t)) k += 1;
-      else if (!t.startsWith("-")) break;
+      else if (t.startsWith("-")) return this.nixFallback(words, seg);
+      else break;
     }
-    // Words after the installable (and any `--`) are the program's arguments.
-    const inst = runRest[k];
-    if (!inst) return;
-    let tail = runRest.slice(k + 1);
+    const inst = afterSub[k];
+    if (!inst || inst.dynamic || inst.text === "--") return this.nixFallback(words, seg);
+    let tail = afterSub.slice(k + 1);
     const dd = tail.findIndex((x) => x.text === "--");
     if (dd >= 0) tail = tail.slice(dd + 1);
-    if (inst.dynamic || inst.text === "--") {
-      if (GATED_NAME.test(runRest.map((x) => x.text).join(" ")) || tail.some((x) => DANGEROUS_VERBS.has(x.text))) {
-        this.gate([{ text: "nix", dynamic: false, quoted: false }, ...rest], "nix run of a computed installable");
-      }
-      return;
-    }
     // `nixpkgs#opentofu`, `nixpkgs#legacyPackages.x86_64-linux.opentofu^out`.
-    const attr = (inst.text.split("#").pop() ?? "").replace(/\^.*$/, "").split(".").pop() ?? "";
+    const attr = inst.text.includes("#") ? (inst.text.split("#").pop() ?? "").replace(/\^.*$/, "").split(".").pop() ?? "" : "";
     const prog = NIX_PROGRAMS[attr] ?? attr;
     if (KNOWN_PROGRAMS.has(prog) || SHELLS.has(prog)) {
       const cmd = [{ text: prog, dynamic: false, quoted: false }, ...tail];
-      this.program(cmd, { words: cmd, bodies: [], pipedIn: false }, strict, assigns);
-      return;
+      return this.program(cmd, { ...seg, words: cmd }, strict, assigns);
     }
-    if (GATED_NAME.test(inst.text)) this.gate([{ text: "nix", dynamic: false, quoted: false }, ...rest], "nix run of a gated tool");
-    else this.scan(tail);
+    this.nixFallback(words, seg);
   }
 
   // `nix-shell [-p pkgs] --run|--command '<command line>'`.
-  nixShell(rest: Word[], strict: boolean): void {
+  nixShell(words: Word[], rest: Word[], seg: Seg, strict: boolean): void {
     const c = rest.findIndex((x) => x.text === "--run" || x.text === "--command");
-    if (c >= 0) this.command(rest[c + 1]?.text ?? "", strict);
+    if (c >= 0 && rest[c + 1]) return this.command(rest[c + 1].text, strict);
+    this.nixFallback(words, seg);
+  }
+
+  // A nix command the hook could not parse precisely: it asks when any word
+  // (an installable's attribute or a `github:owner/repo` included), a heredoc
+  // body or the line feeding it through a pipe or process substitution
+  // mentions a gated tool.
+  nixFallback(words: Word[], seg: Seg): void {
+    const own = [...words.map((x) => x.text), ...seg.bodies].join(" ");
+    if (GATED_NIX.test(own) || ((seg.pipedIn || seg.procIn) && GATED_NIX.test(this.raw))) {
+      this.gate(words, "a nix command the hook cannot fully parse that mentions a gated tool");
+    }
   }
 
   bun(rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
