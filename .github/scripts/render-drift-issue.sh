@@ -42,6 +42,16 @@ if [ "$(wc -c < "$PLAN_LOG")" -gt "$log_limit" ]; then
   truncated=" The log is cut at ${log_limit} bytes; the full log is the run's \`terragrunt-plan\` artifact."
 fi
 
+# Print the log, cut at whole lines when it is too long (a byte cut could
+# split a multi-byte character such as OpenTofu's box drawing).
+print_log() {
+  if [ -n "$truncated" ]; then
+    head -c "$log_limit" "$PLAN_LOG" | sed '$d'
+  else
+    cat "$PLAN_LOG"
+  fi
+}
+
 {
   cat <<EOF
 _Opened by the daily drift plan (\`.github/workflows/drift.yml\`) in the shape of the change request (intent) form. Run: ${run_url}_
@@ -78,10 +88,10 @@ ${units:-- See the plan log below.}
 
 Full plan of every CI-managed unit.${truncated}
 
-\`\`\`\`
+\`\`\`\`\`
 EOF
-  head -c "$log_limit" "$PLAN_LOG"
-  printf '\n````\n\n</details>\n'
+  print_log
+  printf '\n`````\n\n</details>\n'
 } > "$OUT"
 
 echo "Drift issue body written to ${OUT}:"

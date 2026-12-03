@@ -41,6 +41,8 @@ terragrunt run --all -- "$mode" 2>&1 | tee -a "$log"
 # A failed `check` assertion (project-checks) is drift too: it is only a
 # warning, so the plan itself would report no changes. (A check whose request
 # fails cannot pass silently: that data source is top-level, so the plan fails.)
+# render-drift-issue.sh reads the drifting units with the same pattern: change
+# both together.
 changes=false
 if [ "$mode" = plan ] && grep -Eq 'Plan: .*\b[1-9][0-9]* to (import|add|change|destroy)|Check block assertion failed' "$log"; then
   changes=true
