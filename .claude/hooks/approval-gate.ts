@@ -10,9 +10,9 @@
 // The command is parsed as shell: chains (`;`, `&&`, `||`, `|`, newlines),
 // subshells, `$(...)` and backticks (also inside double quotes and unquoted
 // heredocs), quoting and escapes, `env`/`sudo`/`timeout`/`xargs`-style
-// wrappers, `mise exec --`, `nix develop|shell --command`, `nix run`,
-// `direnv exec`, `bun --bun`/`bunx`/`npx`, and `sh -c`/`eval`
-// strings. When a part cannot be parsed, or the program is computed (a
+// wrappers, `mise exec --`, `bun --bun`/`bunx`/`npx`, and `sh -c`/`eval`
+// strings. `nix`, `nix-shell` and `direnv` are not parsed: every command
+// their line could run is checked (see nixLike). When a part cannot be parsed, or the program is computed (a
 // variable, a glob), it asks if the command mentions a gated tool or verb.
 // Apart from the repository's three Terragrunt scripts and aliases or
 // functions defined in the same line, it does not follow scripts, aliases,
@@ -671,41 +671,61 @@ class Analyser {
   // Instead every candidate command the line could run is analysed, and the
   // line is gated when any candidate is gated (an over-approximation: a rare
   // harmless form may ask):
-  //   (a) every suffix that starts at a known program or shell word;
+  //   (a) every suffix that starts at a known program or shell word, or at a
+  //       computed word (`"$TG"`, `$(...)`, a glob), which then gets the
+  //       computed-program check;
   //   (b) every word with whitespace, as a command string (`--run 'tofu apply'`);
-  //   (c) every installable-like word (`...#attr`, `github:owner/repo`) whose
-  //       attribute maps to a program (NIX_PROGRAMS or a known program or
-  //       shell): that program followed by all later words, `--` removed;
+  //   (c) every installable-like word (`...#attr`, `github:owner/repo`, or a
+  //       bare attribute such as `opentofu` in `-p opentofu`) whose attribute
+  //       maps to a program (NIX_PROGRAMS or a known program or shell): that
+  //       program followed by all later words, `--` removed;
   //   (d) heredoc bodies, as commands;
-  //   (e) when no candidate was found, or the line is fed by a pipe or process
-  //       substitution: the name check (nixFallback), which
-  //       also looks at the line feeding a pipe or process substitution.
+  //   (e) the name check: any word that is none of the above and mentions a
+  //       gated tool (`tofu${IFS}destroy`), and, when no candidate was found
+  //       or the line is fed by a pipe or process substitution, the whole
+  //       line (nixFallback), which also looks at the line feeding a pipe or
+  //       process substitution.
   nixLike(words: Word[], rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
     let candidates = 0;
     const run = (cmd: Word[]): void => {
       candidates++;
       this.program(cmd, { ...seg, words: cmd }, strict, assigns);
     };
+    const unchecked: string[] = [];
     for (let j = 0; j < rest.length; j++) {
       const w = rest[j];
       const b = basename(w.text);
-      if (KNOWN_PROGRAMS.has(b) || SHELLS.has(b)) run(rest.slice(j));
+      let checked = false;
+      if (KNOWN_PROGRAMS.has(b) || SHELLS.has(b) || w.dynamic) {
+        checked = true;
+        run(rest.slice(j));
+      }
       if (/\s/.test(w.text)) {
+        checked = true;
         candidates++;
         this.command(w.text, strict);
       }
-      const ref = w.text.includes("#") ? w.text.split("#").pop() ?? "" : /^github:/.test(w.text) ? w.text : "";
+      const ref = w.text.includes("#")
+        ? (w.text.split("#").pop() ?? "")
+        : /^github:/.test(w.text) || !w.text.startsWith("-")
+          ? w.text
+          : "";
       if (ref !== "") {
         const attr = ref.replace(/\^.*$/, "").split(/[./]/).pop() ?? "";
         const prog = NIX_PROGRAMS[attr] ?? attr;
-        if (KNOWN_PROGRAMS.has(prog) || SHELLS.has(prog)) {
+        if (prog !== b && (KNOWN_PROGRAMS.has(prog) || SHELLS.has(prog))) {
+          checked = true;
           run([{ text: prog, dynamic: false, quoted: false }, ...rest.slice(j + 1).filter((x) => x.text !== "--")]);
         }
       }
+      if (!checked) unchecked.push(w.text);
     }
     for (const body of seg.bodies) {
       candidates++;
       this.command(body, true);
+    }
+    if (GATED_NIX.test(unchecked.join(" "))) {
+      return this.gate(words, "a nix command with a word the hook cannot analyse that mentions a gated tool");
     }
     if (candidates === 0 || seg.pipedIn || seg.procIn) this.nixFallback(words, seg);
   }

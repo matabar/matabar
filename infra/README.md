@@ -352,16 +352,19 @@ strings), through wrappers (`env`, `sudo`, `timeout`, `nohup`, `nice`,
 the hook over-approximates: it classifies no word as subcommand, flag value or
 installable, and checks every candidate command the line could run. The line is
 gated when any candidate is gated: every suffix of the words that starts at a
-known program or shell (judged as if run alone, so `nix develop -c gh pr merge
+known program or shell, or at a computed word such as `"$TG"` or `$(...)`, which
+gets the computed-program check (judged as if run alone, so `nix develop -c gh pr merge
 150 --admin` and `direnv exec . terragrunt apply` are caught); every word with
 whitespace, as a command string (`--run 'tofu apply'`); every installable-like
-word (`...#attr`, `github:owner/repo`) whose attribute maps to a program
+word (`...#attr`, `github:owner/repo`, or a bare attribute such as the
+`opentofu` in `nix-shell -p opentofu`) whose attribute maps to a program
 (`opentofu` is `tofu`, `google-cloud-sdk` is `gcloud`, a known program or shell
 name stands for itself), run with all later words and every `--` removed (`nix
 run nixpkgs#opentofu destroy -- -auto-approve` is `tofu destroy -auto-approve`);
-and heredoc bodies. When no candidate is found, or the line is fed by a pipe or
-process substitution, it asks if a word, attribute, body or the piped-in line
-mentions a gated tool (including `opentofu` and `google-cloud-sdk`). A rare
+and heredoc bodies. It also asks when a word that is none of these mentions a
+gated tool (`--run 'tofu${IFS}destroy'`), and, when no candidate is found or the
+line is fed by a pipe or process substitution, when any word, attribute, body or
+the piped-in line does (including `opentofu` and `google-cloud-sdk`). A rare
 harmless form may therefore ask; the read-only forms (`nix develop --command
 terragrunt plan`, `nix flake update`, `nix run nixpkgs#hello`) pass.
 
