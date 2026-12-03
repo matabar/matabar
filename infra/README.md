@@ -345,16 +345,25 @@ or switch the session to a mode that prompts and let the agent retry.
 The hook looks at every command in the line (after `;`, `&&`, `||`, `|`,
 newlines, inside `( )`, `$( )`, backticks and `sh -c`/`eval`/`env -S`
 strings), through wrappers (`env`, `sudo`, `timeout`, `nohup`, `nice`,
-`xargs`, `watch`, `find -exec`, `mise exec --`, `nix develop|shell --command`,
-`nix run <installable> -- <args>` (the installable's program is mapped from its
-attribute: `opentofu` is `tofu`, `google-cloud-sdk` is `gcloud`, and a known
-program name stands for itself), `nix-shell --run`, `direnv exec <dir>`,
-`bun --bun`, `bun x`, `bunx`, `npx`, `ssh`, a full path to the binary) and through quoting and escapes. The `nix` handling fails safe: only the precise
-forms above are parsed; any other `nix` or `nix-shell` command (an unlisted
-flag, another subcommand, an unrecognised installable, no command, commands on
-stdin or in a heredoc) asks when a word, an installable attribute, a
-`github:` reference, a heredoc body or the piped-in line mentions a gated tool
-(including `opentofu` and `google-cloud-sdk`), and passes otherwise.
+`xargs`, `watch`, `find -exec`, `mise exec --`, `bun --bun`, `bun x`, `bunx`,
+`npx`, `ssh`, a full path to the binary) and through quoting and escapes.
+
+`nix`, `nix-shell` and `direnv` have too many command-line forms to parse, so
+the hook over-approximates: it classifies no word as subcommand, flag value or
+installable, and checks every candidate command the line could run. The line is
+gated when any candidate is gated: every suffix of the words that starts at a
+known program or shell (judged as if run alone, so `nix develop -c gh pr merge
+150 --admin` and `direnv exec . terragrunt apply` are caught); every word with
+whitespace, as a command string (`--run 'tofu apply'`); every installable-like
+word (`...#attr`, `github:owner/repo`) whose attribute maps to a program
+(`opentofu` is `tofu`, `google-cloud-sdk` is `gcloud`, a known program or shell
+name stands for itself), run with all later words and every `--` removed (`nix
+run nixpkgs#opentofu destroy -- -auto-approve` is `tofu destroy -auto-approve`);
+and heredoc bodies. When no candidate is found, or the line is fed by a pipe or
+process substitution, it asks if a word, attribute, body or the piped-in line
+mentions a gated tool (including `opentofu` and `google-cloud-sdk`). A rare
+harmless form may therefore ask; the read-only forms (`nix develop --command
+terragrunt plan`, `nix flake update`, `nix run nixpkgs#hello`) pass.
 
 | Tool | Gated |
 | --- | --- |
