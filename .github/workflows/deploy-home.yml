@@ -3,10 +3,11 @@ name: Deploy home
 # Builds the apps/home container, pushes it to Artifact Registry and deploys a
 # new Cloud Run revision. A manual dispatch with image_tag set is the rollback:
 # it skips the checkout and the build and deploys an image that is already in
-# Artifact Registry (see apps/home/README.md, "Roll back"). The file name is part of the Workload Identity trust
-# of the deploy service account (infra/modules/gcp/github-wif): renaming it
-# breaks authentication until that unit is applied again. Never trigger it with
-# pull_request_target: that runs on the default branch with its credentials.
+# Artifact Registry (see apps/home/README.md, "Roll back"). The file name is
+# part of the Workload Identity trust of the deploy service account
+# (infra/modules/gcp/github-wif): renaming it breaks authentication until that
+# unit is applied again. Never trigger it with pull_request_target: that runs
+# on the default branch with its credentials.
 on:
   push:
     branches:
