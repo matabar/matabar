@@ -131,8 +131,17 @@ is not required. If Google says `matabar-online-prod` is taken, change
 Manual Terragrunt commands run through Nx: `infra:tg` passes its arguments to `terragrunt` and refuses to run when `CI=true`. Run them from the `infra/` directory (so mise resolves the tools), with unit paths relative to `infra/`, using user credentials (not Workload Identity):
 
 ```bash
-bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/project apply
-bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/bootstrap/tfstate apply
+bun --bun nx run infra:bootstrap-plan    # plan project, tfstate, github-wif in that order
+bun --bun nx run infra:bootstrap-apply   # apply them in that order; stops at the first failure
+```
+
+`infra:bootstrap-plan` and `infra:bootstrap-apply` run the three bootstrap
+units one after the other in apply order (`.github/scripts/terragrunt-bootstrap.sh`),
+each with its own confirmation, and refuse to run in CI like `infra:tg`.
+Arguments after `--` go to every unit (for example
+`bun --bun nx run infra:bootstrap-plan -- -refresh-only`). One unit on its own:
+
+```bash
 bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/bootstrap/github-wif apply
 ```
 
@@ -618,7 +627,7 @@ Each becomes its own pull request once decided.
 5. **`GH_ADMIN_TOKEN`** (gap 10): decided 2026-12-03: CI uses two GitHub Apps instead of the personal access token (see "GitHub Apps" above). Once a Deploy run has used them, the owner deletes the `GH_ADMIN_TOKEN` secret (`gh secret delete GH_ADMIN_TOKEN --repo matabar/matabar`) and revokes the token.
 6. **Registrar name servers** (gap 12): a local-only unit with `namecheap_domain_records` for the name servers (the DS record stays manual), or keep both manual (today).
 7. **Seeding the state of a new CI unit** (gap 14): today the owner runs `init` once per unit ("Owner step, once per new unit"), a hand step that should go; it was last done for `project-checks` (2026-12-03). Options: conditional object-create rights for the plan identity, letting the first apply create the state, or an Nx target for the step.
-8. **The bootstrap tier** (gap 15): the three units stay local and owner-applied (AGENTS.md); their backup is automatic. Possible additions are an Nx target that applies them in order and a scheduled local plan, since CI never plans them. Moving their state into the bucket would remove the local `remote_state` overrides, which AGENTS.md forbids today.
+8. **The bootstrap tier** (gap 15): decided 2026-12-03: the three units stay local and owner-applied (AGENTS.md), their backup is automatic, and `infra:bootstrap-plan` / `infra:bootstrap-apply` run them in order (see "Bootstrap and cutover"). No scheduled local plan and no move of their state.
 
 ## Sign-in (`identity-platform`)
 
