@@ -24,6 +24,11 @@ runs:
     # authentication) and exports its PATH and variables to the later steps.
     - name: Load dev shell
       uses: nicknovitski/nix-develop@9be7cfb4b10451d3390a75dc18ad0465bed4932a # v1.2.1
+    # install-nix-action always writes the job's GITHUB_TOKEN into nix.conf;
+    # nothing fetches after the dev shell is realised, so remove it.
+    - name: Drop the Nix access token
+      shell: bash
+      run: .github/scripts/nix-drop-access-token.sh
     - name: Install Nx
       shell: bash
       run: bun install --frozen-lockfile --ignore-scripts
