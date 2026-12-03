@@ -110,3 +110,18 @@ resource "github_repository_environment" "deploy" {
     custom_branch_policies = false
   }
 }
+
+# Holds the plan GitHub App's key (GH_PLAN_APP_PRIVATE_KEY). That App needs
+# Administration write, because GitHub returns the merge settings only to an
+# admin, so its key is kept from pull request branches: only protected
+# branches (main) may deploy to this environment. No reviewers: the drift and
+# Deploy plans run unattended.
+resource "github_repository_environment" "plan" {
+  repository  = github_repository.this.name
+  environment = var.plan_environment
+
+  deployment_branch_policy {
+    protected_branches     = true
+    custom_branch_policies = false
+  }
+}

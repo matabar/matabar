@@ -24,6 +24,12 @@ variable "production_environment" {
   default     = "production"
 }
 
+variable "plan_environment" {
+  type        = string
+  description = "Environment that holds the plan GitHub App's key. Only protected branches (main) may use it, so pull request plans never get that token."
+  default     = "github-plan"
+}
+
 variable "required_checks" {
   type        = list(string)
   description = "Status check contexts required before merging to the default branch."

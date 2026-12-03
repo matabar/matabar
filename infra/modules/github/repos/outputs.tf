@@ -12,3 +12,8 @@ output "reviewer" {
   description = "GitHub login required to approve production deployments."
   value       = data.github_user.reviewer.login
 }
+
+output "plan_environment" {
+  description = "Environment that holds the plan GitHub App's key."
+  value       = github_repository_environment.plan.environment
+}

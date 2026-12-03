@@ -26,7 +26,7 @@ former repositories, including the private archive, have been deleted.
   - `infra/modules/gcp/cloud-run-domain-mapping`: Cloud Run domain mapping (preview feature)
   - `infra/modules/gcp/project-checks`: read-only `check` blocks for project settings no CI unit manages (today the enabled API set)
   - `infra/modules/gcp/identity-platform`: Identity Platform (Google sign-in only), the OAuth client secret container, and the browser API key
-  - `infra/modules/github/repos`: This repository: vulnerability alerts, branch rules, and the production environment
+  - `infra/modules/github/repos`: This repository: vulnerability alerts, branch rules, and the `production` and `github-plan` environments
 - `.github/workflows/`: `pr-checks` (Nx-driven fmt, validate, tflint, trivy, plus plan), `deploy` (plan and gated apply on `main`), `drift` (daily plan), and `terragrunt-run` (shared plan/apply).
 - `infra/live/`: Live infrastructure configurations.
   - `infra/live/prod/env.hcl`: Project id, billing account, and organization parent
@@ -269,8 +269,9 @@ Do not read outputs from the local-backend units (`project`, `bootstrap/*`). The
 
 `infra/live/prod/github/repos` uses the `integrations/github` provider. The token is
 the `GITHUB_TOKEN` environment variable. In CI it is an installation token of
-one of two GitHub Apps, minted for this repository only: the read-only plan App
-for every plan (pull request, drift, Deploy), the apply App for the approved
+one of two GitHub Apps, minted for this repository only: the plan App
+for the drift and Deploy plans (pull request plans leave this unit out once
+the key is in `github-plan`), the apply App for the approved
 apply (see "GitHub Apps" under "Outside code"). An App token cannot create a
 repository under a personal account; none is needed, since the unit imports the
 one that holds this code. The token is not a Terraform variable and is not
@@ -292,6 +293,11 @@ environment requires the GitHub user `matabar` to approve a deployment.
 `prevent_self_review` is false so the only maintainer can approve an apply
 they started. Deployments are limited to the protected default branch.
 
+The `github-plan` environment holds the plan App's key (see "GitHub Apps"
+under "Outside code"). It has no reviewers, and only protected branches (that
+is `main`) may use it, so the drift and Deploy plans can read the key and a
+pull request branch cannot.
+
 Migration from the two-repository layout: the former `personal-infra` and
 `matabar.online` resources (repositories, alerts, rulesets, environment)
 were forgotten from state with `removed` blocks (`destroy = false`), then the
@@ -303,13 +309,19 @@ App). Each line is what the unit manages and the endpoints it calls:
 
 | Permission | Plan App | Apply App | Used for |
 | --- | --- | --- | --- |
-| Administration | read | write | repository settings (including `security_and_analysis`), vulnerability alerts, Dependabot security updates, the ruleset, Actions and workflow permissions, creating or updating the environment |
+| Administration | write | write | repository settings (including `security_and_analysis`), vulnerability alerts, Dependabot security updates, the ruleset, Actions and workflow permissions, creating or updating the environment |
 | Actions | read | read | reading the environment and its branch policy |
 | Variables | read | write | the Actions variables ([#107](https://github.com/matabar/matabar/pull/107)) |
 | Issues | read | write | the labels ([#108](https://github.com/matabar/matabar/pull/108)) |
 
 Nothing else: no Contents, Environments, Secrets or Workflows permission, and
-no webhook.
+no webhook. The plan App needs Administration **write** although it never
+writes: GitHub returns a repository's merge settings (and
+`security_and_analysis`) only to a token with admin or push access, and with
+Administration read every plan proposed to set `allow_squash_merge`,
+`delete_branch_on_merge` and the merge commit messages again (owner decision,
+2026-12-03). That is why its key lives in the `github-plan` environment and
+pull request plans get no GitHub token.
 
 ## DNS
 
@@ -542,11 +554,11 @@ The six `WIF_*` Actions variables (set with `gh variable set`; [#107](https://gi
 ### Not possible in code
 
 - **Google Auth Platform and the OAuth client**: see "The one console exception" (decided by the owner, [#67](https://github.com/matabar/matabar/issues/67)).
-- **GitHub Apps** `matabar-infra-plan` (read-only) and `matabar-infra-apply`, owned by `matabar`, private, installed on `matabar/matabar` only, with the permissions in "GitHub repositories" (owner decision 5, 2026-12-03). GitHub has no API to register an App or create its private key, and a `github_actions_secret` would put the key in state. The keys are Actions secrets: `GH_PLAN_APP_PRIVATE_KEY` on the repository, `GH_APPLY_APP_PRIVATE_KEY` on the `production` environment, so only the approved apply job can read it. The client IDs are the repository variables `GH_PLAN_APP_CLIENT_ID` and `GH_APPLY_APP_CLIENT_ID` (not secret). To create one, open `https://github.com/settings/apps/new` with the name, `public=false` and the permissions as URL parameters (plan App `administration=read&actions=read&issues=read`, apply App `administration=write&actions=read&issues=write`; set Variables in the form, and leave the webhook's "Active" box unticked), create it, generate a private key, install it on `matabar/matabar` only, then store the values without printing the key:
+- **GitHub Apps** `matabar-infra-plan` and `matabar-infra-apply`, owned by `matabar`, private, installed on `matabar/matabar` only, with the permissions in "GitHub repositories" (owner decision 5, 2026-12-03). GitHub has no API to register an App or create its private key, and a `github_actions_secret` would put the key in state. The keys are environment secrets, so only jobs on `main` can read them: `GH_PLAN_APP_PRIVATE_KEY` on `github-plan` (drift and Deploy plans), `GH_APPLY_APP_PRIVATE_KEY` on `production` (the approved apply). Until the workflow reads the plan key from `github-plan` (the pull request after this environment is applied), it is still a repository secret; the owner deletes that one afterwards. The client IDs are the repository variables `GH_PLAN_APP_CLIENT_ID` and `GH_APPLY_APP_CLIENT_ID` (not secret). To create one, open `https://github.com/settings/apps/new` with the name, `public=false` and the permissions as URL parameters (plan App `administration=write&actions=read&issues=read`, apply App `administration=write&actions=read&issues=write`; set Variables in the form, and leave the webhook's "Active" box unticked), create it, generate a private key, install it on `matabar/matabar` only, then store the values without printing the key:
 
   ```bash
   gh variable set GH_PLAN_APP_CLIENT_ID --repo matabar/matabar --body <client id>
-  gh secret set GH_PLAN_APP_PRIVATE_KEY --repo matabar/matabar < <downloaded .pem>
+  gh secret set GH_PLAN_APP_PRIVATE_KEY --repo matabar/matabar --env github-plan < <downloaded .pem>
   gh variable set GH_APPLY_APP_CLIENT_ID --repo matabar/matabar --body <client id>
   gh secret set GH_APPLY_APP_PRIVATE_KEY --repo matabar/matabar --env production < <downloaded .pem>
   ```

@@ -98,8 +98,9 @@ jobs:
           service_account: ${{ inputs.service_account }}
 
       # GitHub token for the GitHub unit, from one of two GitHub Apps that
-      # mirror the plan and apply identities: plan uses the read-only App,
-      # whose key is a repository secret; apply uses the writing App, whose
+      # mirror the plan and apply identities: plan uses the plan App, whose
+      # key is a repository secret for now (to move to the github-plan
+      # environment, main only); apply uses the writing App, whose
       # key is a secret of the production environment, so only the approved
       # apply job can read it. With no owner or repositories input the token
       # covers the current repository only. A plan without its key (Dependabot
