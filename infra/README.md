@@ -579,7 +579,7 @@ If Google publishes an API for any of these, move that item into code and shrink
 
 ## Outside code: one-time facts and open owner decisions
 
-[#100](https://github.com/matabar/matabar/issues/100) inventoried everything in this stack that exists, or was removed, because someone used the console, `gcloud`, `gh` or a REST call instead of OpenTofu. Adopted into code so far: the apex TXT record, the API set (with a drift check), Firebase on the project and its Hosting site, the deleted `firebase-adminsdk-fbsvc@` account and its removed role grants, the backup of the bootstrap state, CI's GitHub token (two GitHub Apps instead of a personal access token) and the repository variables CI reads (`WIF_*`, the Apps' client IDs). What remains is below. Items that cannot be code change only by their documented steps; everything else is brought into code (with an `import` block where something exists) or through the owner decision it names, never fixed by hand.
+[#100](https://github.com/matabar/matabar/issues/100) inventoried everything in this stack that exists, or was removed, because someone used the console, `gcloud`, `gh` or a REST call instead of OpenTofu. Adopted into code so far: the apex TXT record, the API set (with a drift check), Firebase on the project and its Hosting site, the deleted `firebase-adminsdk-fbsvc@` account and its removed role grants, the backup of the bootstrap state, CI's GitHub token (two GitHub Apps instead of a personal access token), the repository variables CI reads (`WIF_*`, the Apps' client IDs), and the repository's security settings, Actions permissions and labels. What remains is below. Items that cannot be code change only by their documented steps; everything else is brought into code (with an `import` block where something exists) or through the owner decision it names, never fixed by hand.
 
 ### One-time facts (nothing to adopt)
 
@@ -591,10 +591,6 @@ Rebuilding the project repeats them; the drift plan cannot see them.
 - **The Firebase auto-created browser key** was deleted with `gcloud services api-keys delete` (2026-12-02); Google purges it 30 days later (see "Sign-in").
 - **`cloud-run/home-domain`** was destroyed with a local `terragrunt destroy` before its unit was deleted ([#66](https://github.com/matabar/matabar/issues/66)). Through OpenTofu, but run by hand, because CI never destroys a removed unit.
 - **Removals with `gcloud` during the cleanup of [#95](https://github.com/matabar/matabar/issues/95)** (2026-12-02): `roles/editor` was removed from the default Compute Engine service account and the account was deleted; four service agent bindings were removed (Compute twice: `compute.serviceAgent` and `compute.instanceGroupManagerServiceAgent`; Container Registry; Pub/Sub); 26 APIs were disabled (`compute`, `containerregistry`, `pubsub`, the BigQuery family and others; list in #95). These come back only if their APIs are enabled again, which the `project-checks` drift check reports. Recording the default service account's deletion in code is owner decision 3.
-
-### Ready in code, waiting for the GitHub Apps
-
-The repository's security settings, Actions permissions and the labels `ci`, `dependencies`, `home` and `infra` (defaults, Dependabot and `gh label create`; [#108](https://github.com/matabar/matabar/pull/108)) are written as imports of their live values. The former `GH_ADMIN_TOKEN` could not read them (HTTP 403: it lacked the Issues permission); the GitHub Apps can, and the pull request lands next. Until then they stay as they are; do not change them by hand.
 
 ### Not possible in code
 
