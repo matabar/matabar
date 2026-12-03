@@ -27,7 +27,7 @@ Closes #<!-- the intent issue this implements; see AGENTS.md, "Intent lives in G
 
 ## Verification
 
-<!-- The literal output of the local checks you ran (`mise run check`, or the Nx targets), pasted, not summarised. -->
+<!-- The literal output of the local checks you ran (the Nx command from AGENTS.md, "Start here", or `mise run check`), and the versions of any local tool that differs from its pin, pasted, not summarised. -->
 
 ```text
 
