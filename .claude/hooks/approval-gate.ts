@@ -1,0 +1,995 @@
+// PreToolUse hook for Bash (registered in .claude/settings.json). It puts the
+// commands that change cloud, state or GitHub settings behind the owner's
+// explicit approval (AGENTS.md, "Approval gate"; the gated set is listed in
+// infra/README.md, "Approval gate"). For such a command it answers "ask", so
+// Claude Code shows its normal permission prompt with the reason; in the
+// modes where no prompt can be shown (bypassPermissions, dontAsk) it answers
+// "deny" with the same reason. Every other command gets no answer, so the
+// normal permission flow applies unchanged.
+//
+// The command is parsed as shell: chains (`;`, `&&`, `||`, `|`, newlines),
+// subshells, `$(...)` and backticks (also inside double quotes and unquoted
+// heredocs), quoting and escapes, `env`/`sudo`/`timeout`/`xargs`-style
+// wrappers, `mise exec --`, `bun --bun`/`bunx`/`npx`, and `sh -c`/`eval`
+// strings. When a part cannot be parsed, or the program is computed (a
+// variable, a glob), it asks if the command mentions a gated tool or verb.
+// It does not follow scripts, aliases, functions or programs the command
+// runs (see "Known bypasses" in infra/README.md).
+//
+// Fail safe: unreadable input blocks (exit 2); an error inside the analysis
+// blocks (exit 2) when the command mentions a gated tool and lets it through
+// otherwise, so a parser bug never stops plain commands; a crash or timeout of
+// the hook process itself (Bun missing, for example) blocks the call through
+// `"onFailure": "block"` in the settings entry.
+import { join } from "node:path";
+import { readInput, repoRoot } from "./lib";
+
+type Word = { text: string; dynamic: boolean; quoted: boolean };
+type Seg = { words: Word[]; bodies: string[]; pipedIn: boolean };
+
+// Any of these in a command that cannot be fully parsed makes the hook ask.
+const GATED_NAME =
+  /terragrunt|\btofu\b|terraform|gcloud|gsutil|\bbq\b|infra:(apply|bootstrap-apply|tg)\b|bootstrap-apply|\bgh\s+(api|workflow|secret|variable|repo)\b|git\s+push|push\s+(-f|--force|--mirror|--delete)/;
+// Verbs that, after a computed program name, make the hook ask.
+const DANGEROUS_VERBS = new Set([
+  "apply",
+  "destroy",
+  "import",
+  "taint",
+  "untaint",
+  "force-unlock",
+  "state",
+  "deploy",
+  "delete",
+  "create",
+  "update",
+  "set",
+  "push",
+  "bootstrap-apply",
+  "infra:apply",
+  "infra:bootstrap-apply",
+  "infra:tg",
+]);
+// Programs whose arguments are data, never a command to run.
+const DATA_PROGRAMS = new Set(
+  (
+    "echo printf grep egrep fgrep rg ag ack cat less more head tail wc sort uniq cut tr sed jq yq ls cd " +
+    "pwd test [ [[ man which whereis type help tldr file stat diff cmp mkdir rmdir touch rm cp mv ln " +
+    "chmod tee true false read export local declare unset set shift return exit wait kill sleep " +
+    "basename dirname realpath readlink date open code vim nano column fold fmt nl rev"
+  ).split(" "),
+);
+const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh", "fish", "mksh", "yash"]);
+const CODE_RUNNERS = new Set(
+  (
+    "python python3 node nodejs perl ruby php deno osascript awk gawk mawk nawk expect lua tclsh " +
+    "pwsh powershell Rscript swift make gmake just task"
+  ).split(" "),
+);
+
+// ---------------------------------------------------------------- parsing
+
+class Parser {
+  i = 0;
+  segs: Seg[] = [];
+  unparseable = false;
+  constructor(readonly s: string) {}
+
+  // The words of every command in the input, for `--args="..."`.
+  words(): Word[] {
+    this.list(null);
+    return this.segs.flatMap((s) => s.words);
+  }
+
+  // Parse commands until `term` (")" or "`") or the end of the input.
+  list(term: string | null): void {
+    const s = this.s;
+    let seg: Seg = { words: [], bodies: [], pipedIn: false };
+    let pending: { delim: string; strip: boolean; expand: boolean; seg: Seg }[] = [];
+    const finish = (piped: boolean) => {
+      if (seg.words.length > 0 || seg.bodies.length > 0) this.segs.push(seg);
+      seg = { words: [], bodies: [], pipedIn: piped };
+    };
+    while (this.i < s.length) {
+      const c = s[this.i];
+      if (term !== null && c === term) {
+        this.i++;
+        finish(false);
+        return;
+      }
+      if (c === "\\" && s[this.i + 1] === "\n") {
+        this.i += 2;
+      } else if (c === " " || c === "\t" || c === "\r") {
+        this.i++;
+      } else if (c === "\n") {
+        this.i++;
+        finish(false);
+        for (const h of pending) this.heredoc(h.delim, h.strip, h.expand, h.seg);
+        pending = [];
+      } else if (c === "#") {
+        while (this.i < s.length && s[this.i] !== "\n") this.i++;
+      } else if (c === "&" && s[this.i + 1] === ">") {
+        this.i += s[this.i + 2] === ">" ? 3 : 2;
+        this.redirectTarget(seg);
+      } else if (c === ";" || c === "&" || c === "|") {
+        let op = c;
+        this.i++;
+        while (this.i < s.length && ";&|".includes(s[this.i])) op += s[this.i++];
+        finish(op === "|" || op === "|&");
+      } else if (c === "(") {
+        // Subshell, function parentheses or arithmetic: parse its contents.
+        this.i++;
+        finish(false);
+        this.list(")");
+      } else if (c === ")") {
+        // A `)` with nothing open: a case pattern or a syntax error.
+        this.i++;
+        this.unparseable = true;
+        finish(false);
+      } else if (c === "<" || c === ">") {
+        this.redirect(seg, (h) => pending.push(h));
+      } else {
+        const w = this.word(term);
+        if (w === null) continue;
+        if (!w.quoted && /^\d+$/.test(w.text) && (s[this.i] === "<" || s[this.i] === ">")) continue; // fd number
+        seg.words.push(w);
+      }
+    }
+    if (term !== null) this.unparseable = true;
+    finish(false);
+    if (pending.length > 0) this.unparseable = true;
+  }
+
+  redirect(seg: Seg, addHeredoc: (h: { delim: string; strip: boolean; expand: boolean; seg: Seg }) => void): void {
+    const s = this.s;
+    const c = s[this.i];
+    if (s[this.i + 1] === "(") {
+      // Process substitution: a command list that runs.
+      this.i += 2;
+      this.list(")");
+      return;
+    }
+    if (c === "<" && s.startsWith("<<<", this.i)) {
+      this.i += 3;
+      const w = this.redirectTarget(seg);
+      if (w !== null) seg.bodies.push(w.text);
+      return;
+    }
+    if (c === "<" && s[this.i + 1] === "<") {
+      const strip = s[this.i + 2] === "-";
+      this.i += strip ? 3 : 2;
+      while (s[this.i] === " " || s[this.i] === "\t") this.i++;
+      const w = this.word(null);
+      if (w === null) {
+        this.unparseable = true;
+        return;
+      }
+      addHeredoc({ delim: w.text, strip, expand: !w.quoted, seg });
+      return;
+    }
+    this.i++;
+    while (this.i < s.length && "<>&|".includes(s[this.i])) this.i++;
+    this.redirectTarget(seg);
+  }
+
+  redirectTarget(_seg: Seg): Word | null {
+    while (this.s[this.i] === " " || this.s[this.i] === "\t") this.i++;
+    return this.word(null);
+  }
+
+  heredoc(delim: string, strip: boolean, expand: boolean, seg: Seg): void {
+    const s = this.s;
+    const lines: string[] = [];
+    while (this.i < s.length) {
+      let end = s.indexOf("\n", this.i);
+      if (end < 0) end = s.length;
+      let line = s.slice(this.i, end);
+      this.i = end + 1;
+      if (strip) line = line.replace(/^\t+/, "");
+      if (line === delim) {
+        const body = lines.join("\n");
+        seg.bodies.push(body);
+        if (expand) this.expansionsIn(body);
+        return;
+      }
+      lines.push(line);
+    }
+    this.i = s.length;
+    this.unparseable = true;
+    seg.bodies.push(lines.join("\n"));
+  }
+
+  // Parse the `$(...)` and backticks of text that is expanded like the
+  // inside of double quotes (an unquoted heredoc body).
+  expansionsIn(text: string): void {
+    const p = new Parser(text);
+    p.double(false);
+    this.segs.push(...p.segs);
+    if (p.unparseable) this.unparseable = true;
+  }
+
+  // One word, with quotes removed and escapes decoded; null at an operator.
+  word(term: string | null): Word | null {
+    const s = this.s;
+    const w: Word = { text: "", dynamic: false, quoted: false };
+    let started = false;
+    let brace = false;
+    while (this.i < s.length) {
+      const c = s[this.i];
+      if (" \t\r\n;&|()<>".includes(c)) break;
+      if (c === "`" && term === "`") break;
+      started = true;
+      if (c === "\\") {
+        if (s[this.i + 1] !== "\n") w.text += s[this.i + 1] ?? "";
+        this.i += 2;
+      } else if (c === "'") {
+        const end = s.indexOf("'", this.i + 1);
+        if (end < 0) {
+          this.unparseable = true;
+          w.text += s.slice(this.i + 1);
+          this.i = s.length;
+        } else {
+          w.text += s.slice(this.i + 1, end);
+          this.i = end + 1;
+        }
+        w.quoted = true;
+      } else if (c === '"') {
+        this.i++;
+        const r = this.double(true);
+        w.text += r.text;
+        w.dynamic ||= r.dynamic;
+        w.quoted = true;
+      } else if (c === "`") {
+        this.i++;
+        this.list("`");
+        w.text += "\0";
+        w.dynamic = true;
+      } else if (c === "$") {
+        const r = this.dollar();
+        w.text += r.text;
+        w.dynamic ||= r.dynamic;
+        if (r.quoted) w.quoted = true;
+      } else {
+        if ("*?[".includes(c)) w.dynamic = true;
+        if (c === "{") brace = true;
+        if (c === "," && brace) w.dynamic = true;
+        w.text += c;
+        this.i++;
+      }
+    }
+    return started ? w : null;
+  }
+
+  // The inside of double quotes, after the opening quote. With `closing`
+  // false, reads to the end of the input (heredoc bodies).
+  double(closing: boolean): { text: string; dynamic: boolean } {
+    const s = this.s;
+    let text = "";
+    let dynamic = false;
+    while (this.i < s.length) {
+      const c = s[this.i];
+      if (closing && c === '"') {
+        this.i++;
+        return { text, dynamic };
+      }
+      if (c === "\\") {
+        const n = s[this.i + 1] ?? "";
+        if ('$`"\\'.includes(n) && n !== "") text += n;
+        else if (n !== "\n") text += c + n;
+        this.i += 2;
+      } else if (c === "`") {
+        this.i++;
+        this.list("`");
+        text += "\0";
+        dynamic = true;
+      } else if (c === "$") {
+        const r = this.dollar(true);
+        text += r.text;
+        dynamic ||= r.dynamic;
+      } else {
+        text += c;
+        this.i++;
+      }
+    }
+    if (closing) this.unparseable = true;
+    return { text, dynamic };
+  }
+
+  // A `$` expansion at this.i.
+  dollar(inDouble = false): { text: string; dynamic: boolean; quoted?: boolean } {
+    const s = this.s;
+    const n = s[this.i + 1];
+    if (n === "(" && s[this.i + 2] === "(") {
+      this.i += 3;
+      this.list(")");
+      if (s[this.i] === ")") this.i++;
+      return { text: "\0", dynamic: true };
+    }
+    if (n === "(") {
+      this.i += 2;
+      this.list(")");
+      return { text: "\0", dynamic: true };
+    }
+    if (n === "{") {
+      this.i += 2;
+      let depth = 1;
+      while (this.i < s.length && depth > 0) {
+        const c = s[this.i];
+        if (c === "$" && s[this.i + 1] === "(") {
+          this.dollar();
+          continue;
+        }
+        if (c === "`") {
+          this.i++;
+          this.list("`");
+          continue;
+        }
+        if (c === "{") depth++;
+        if (c === "}") depth--;
+        this.i++;
+      }
+      if (depth > 0) this.unparseable = true;
+      return { text: "\0", dynamic: true };
+    }
+    if (n === "'" && !inDouble) {
+      this.i += 2;
+      return { text: this.ansiC(), dynamic: false, quoted: true };
+    }
+    if (n === '"' && !inDouble) {
+      this.i += 2;
+      const r = this.double(true);
+      return { ...r, quoted: true };
+    }
+    if (n !== undefined && /[A-Za-z_]/.test(n)) {
+      this.i += 2;
+      while (this.i < s.length && /[A-Za-z0-9_]/.test(s[this.i])) this.i++;
+      return { text: "\0", dynamic: true };
+    }
+    if (n !== undefined && /[0-9@*#?$!-]/.test(n)) {
+      this.i += 2;
+      return { text: "\0", dynamic: true };
+    }
+    this.i++;
+    return { text: "$", dynamic: false };
+  }
+
+  // $'...' with its escapes decoded, so `$'\x74ofu'` reads as tofu.
+  ansiC(): string {
+    const s = this.s;
+    let text = "";
+    const simple: Record<string, string> = { n: "\n", t: "\t", r: "\r", a: "\x07", b: "\b", e: "\x1b", E: "\x1b", f: "\f", v: "\v", "\\": "\\", "'": "'", '"': '"', "?": "?" };
+    while (this.i < s.length) {
+      const c = s[this.i];
+      if (c === "'") {
+        this.i++;
+        return text;
+      }
+      if (c !== "\\") {
+        text += c;
+        this.i++;
+        continue;
+      }
+      const n = s[this.i + 1] ?? "";
+      let m: RegExpMatchArray | null;
+      const rest = s.slice(this.i + 1);
+      if (n in simple) {
+        text += simple[n];
+        this.i += 2;
+      } else if ((m = rest.match(/^x([0-9a-fA-F]{1,2})/))) {
+        text += String.fromCharCode(parseInt(m[1], 16));
+        this.i += 1 + m[0].length;
+      } else if ((m = rest.match(/^([0-7]{1,3})/))) {
+        text += String.fromCharCode(parseInt(m[1], 8));
+        this.i += 1 + m[0].length;
+      } else if ((m = rest.match(/^(?:u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,8}))/))) {
+        text += String.fromCodePoint(parseInt(m[1] ?? m[2], 16));
+        this.i += 1 + m[0].length;
+      } else if ((m = rest.match(/^c(.)/))) {
+        text += String.fromCharCode(m[1].charCodeAt(0) & 31);
+        this.i += 3;
+      } else {
+        text += c + n;
+        this.i += 2;
+      }
+    }
+    this.unparseable = true;
+    return text;
+  }
+}
+
+// ---------------------------------------------------------------- analysis
+
+type Finding = string; // the gated command, for the reason text
+
+class Analyser {
+  findings: Finding[] = [];
+  unsure = false; // something could not be parsed or resolved
+  depth = 0;
+
+  // Analyse a shell command string. `strict` is false for strings that are
+  // only probably commands (arguments of unknown programs).
+  command(src: string, strict = true): void {
+    if (this.depth > 8) {
+      this.unsure = true;
+      return;
+    }
+    this.depth++;
+    const p = new Parser(src);
+    p.list(null);
+    if (p.unparseable) this.unsure = true;
+    for (const seg of p.segs) this.segment(seg, strict);
+    this.depth--;
+  }
+
+  gate(words: Word[], why: string): void {
+    const cmd = words
+      .map((w) => w.text.replace(/\0/g, "$…"))
+      .join(" ")
+      .slice(0, 160);
+    this.findings.push(`\`${cmd}\` (${why})`);
+  }
+
+  segment(seg: Seg, strict: boolean): void {
+    const w = seg.words;
+    let k = 0;
+    const assigns = new Map<string, string>();
+    // Assignments and shell keywords before the program.
+    for (; k < w.length; k++) {
+      const t = w[k].text;
+      const m = t.match(/^([A-Za-z_][A-Za-z0-9_]*)\+?=(.*)$/s);
+      if (m && !w[k].quoted) {
+        assigns.set(m[1], m[2]);
+        continue;
+      }
+      if (["!", "{", "}", "then", "do", "else", "elif", "if", "while", "until", "time", "coproc", "fi", "done", "esac"].includes(t)) continue;
+      if (t === "-p" && k > 0 && w[k - 1].text === "time") continue;
+      break;
+    }
+    if (k >= w.length) {
+      // Only assignments or keywords, or a shell reading a heredoc earlier.
+      return;
+    }
+    const first = w[k].text;
+    if (["for", "select", "function"].includes(first)) return;
+    if (first === "case") {
+      this.unsure = true;
+      return;
+    }
+    this.program(w.slice(k), seg, strict, assigns);
+  }
+
+  // words[0] is the program.
+  program(words: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
+    if (words.length === 0) return;
+    const p = words[0];
+    const name = basename(p.text).replace(/^!/, "");
+    const rest = words.slice(1);
+    if (p.dynamic) {
+      // `$TG apply`, `terra*grunt apply`: the program is not known here.
+      const all = words.map((x) => x.text).join(" ");
+      if (GATED_NAME.test(all) || rest.some((x) => DANGEROUS_VERBS.has(x.text))) {
+        this.gate(words, "the program name is computed, so the hook cannot tell what runs");
+      }
+      return;
+    }
+    switch (name) {
+      case "env":
+        return this.env(rest, seg, strict);
+      case "command":
+        if (rest[0] && ["-v", "-V"].includes(rest[0].text)) return;
+        return this.program(skipFlags(rest, []), seg, strict, assigns);
+      case "exec":
+        return this.program(skipFlags(rest, ["-a"]), seg, strict, assigns);
+      case "builtin":
+      case "nohup":
+      case "noglob":
+      case "chronic":
+      case "unbuffer":
+      case "doas":
+      case "sudo":
+        return this.program(skipFlags(rest, ["-u", "-g", "-C", "-h", "-p", "-U", "-r", "-t", "-T", "-D", "-R"]), seg, strict, assigns);
+      case "nice":
+        return this.program(skipFlags(rest, ["-n"]), seg, strict, assigns);
+      case "caffeinate":
+        return this.program(skipFlags(rest, ["-t", "-w"]), seg, strict, assigns);
+      case "ionice":
+        return this.program(skipFlags(rest, ["-c", "-n", "-p"]), seg, strict, assigns);
+      case "stdbuf":
+        return this.program(skipFlags(rest, ["-i", "-o", "-e"]), seg, strict, assigns);
+      case "time":
+        return this.program(skipFlags(rest, ["-f", "-o"]), seg, strict, assigns);
+      case "timeout": {
+        const r = skipFlags(rest, ["-s", "-k", "--signal", "--kill-after"]);
+        return this.program(r.slice(1), seg, strict, assigns); // r[0] is the duration
+      }
+      case "xargs":
+        return this.program(
+          skipFlags(rest, ["-I", "-L", "-n", "-P", "-s", "-d", "-E", "-a", "-J", "-R", "-S", "--max-args", "--max-procs", "--delimiter", "--arg-file", "--replace"]),
+          seg,
+          strict,
+          assigns,
+        );
+      case "watch":
+        return this.command(skipFlags(rest, ["-n", "-d", "--interval", "--differences"]).map((x) => x.text).join(" "), strict);
+      case "eval":
+        return this.command(rest.map((x) => x.text).join(" "), strict);
+      case "mise":
+      case "rtx":
+        return this.mise(rest, seg, strict, assigns);
+      case "bun":
+        return this.bun(rest, seg, strict, assigns);
+      case "bunx":
+      case "npx":
+      case "pnpx":
+        return this.runner(rest, seg, strict, assigns);
+      case "pnpm":
+      case "yarn":
+      case "npm":
+        if (rest[0] && ["exec", "dlx", "x"].includes(rest[0].text)) return this.runner(rest.slice(1), seg, strict, assigns);
+        return;
+      case "terragrunt":
+      case "terragrunt-local.sh":
+        return this.terraform(words, rest, true);
+      case "tofu":
+      case "terraform":
+        return this.terraform(words, rest, false);
+      case "terragrunt-bootstrap.sh":
+        if (rest.some((x) => x.text === "apply" || x.dynamic)) this.gate(words, "applies the bootstrap units");
+        return;
+      case "terragrunt-ci.sh":
+        if ((assigns.get("MODE") ?? "") !== "plan") this.gate(words, "the CI plan/apply script, apply unless MODE=plan");
+        return;
+      case "nx":
+        return this.nx(words, rest);
+      case "gcloud":
+        return this.gcloud(words, rest, strict);
+      case "gsutil":
+        return this.verbTool(words, rest, strict, ["ls", "cat", "du", "stat", "hash", "version", "help"], ["cp", "mv", "rm", "rsync", "mb", "rb", "setmeta", "compose", "rewrite", "set", "ch"]);
+      case "bq":
+        return this.verbTool(words, rest, strict, ["ls", "show", "head", "version", "help"], ["mk", "rm", "load", "insert", "cp", "update", "query", "extract", "truncate", "cancel", "undelete", "set-iam-policy", "add-iam-policy-binding", "remove-iam-policy-binding"]);
+      case "gh":
+        return this.gh(words, rest);
+      case "git":
+        return this.git(words, rest);
+    }
+    if (SHELLS.has(name)) return this.shell(words, rest, seg);
+    if (name === "source" || name === ".") return; // a script file: not followed
+    if (CODE_RUNNERS.has(name)) {
+      const all = [...words.map((x) => x.text), ...seg.bodies].join("\n");
+      if (GATED_NAME.test(all)) this.gate(words, `${name} code that mentions a gated tool`);
+      return;
+    }
+    if (DATA_PROGRAMS.has(name)) return;
+    // Unknown program (find -exec, ssh, direnv exec, tmux, ...): look for a
+    // gated program or a command string among its arguments, leniently.
+    for (let j = 0; j < rest.length; j++) {
+      const b = basename(rest[j].text);
+      if (KNOWN_PROGRAMS.has(b) || SHELLS.has(b)) {
+        this.program(rest.slice(j), { words: rest.slice(j), bodies: [], pipedIn: false }, false, new Map());
+        return;
+      }
+      if (/\s/.test(rest[j].text) && GATED_NAME.test(rest[j].text)) this.command(rest[j].text, false);
+    }
+  }
+
+  env(rest: Word[], seg: Seg, strict: boolean): void {
+    const assigns = new Map<string, string>();
+    let k = 0;
+    for (; k < rest.length; k++) {
+      const t = rest[k].text;
+      if (t === "--") {
+        k++;
+        break;
+      }
+      if (["-u", "--unset", "-C", "--chdir", "-P"].includes(t)) {
+        k++;
+        continue;
+      }
+      const split = t.match(/^(?:-S|--split-string=?)(.*)$/s);
+      if (split) {
+        const str = split[1] !== "" ? split[1] : (rest[++k]?.text ?? "");
+        const after = rest.slice(k + 1).map((x) => x.text).join(" ");
+        return this.command(`${str} ${after}`, strict);
+      }
+      if (t.startsWith("-")) continue;
+      const m = t.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s);
+      if (m) {
+        assigns.set(m[1], m[2]);
+        continue;
+      }
+      break;
+    }
+    this.program(rest.slice(k), seg, strict, assigns);
+  }
+
+  mise(rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
+    const sub = rest.findIndex((x) => !x.text.startsWith("-"));
+    if (sub < 0 || !["exec", "x"].includes(rest[sub].text)) return; // tasks, install, ...
+    const args = rest.slice(sub + 1);
+    const dd = args.findIndex((x) => x.text === "--");
+    const c = args.findIndex((x) => x.text === "-c" || x.text === "--command");
+    if (c >= 0 && (dd < 0 || c < dd)) return this.command(args[c + 1]?.text ?? "", strict);
+    const cc = args.find((x) => x.text.startsWith("--command="));
+    if (cc && (dd < 0 || args.indexOf(cc) < dd)) return this.command(cc.text.slice("--command=".length), strict);
+    if (dd >= 0) return this.program(args.slice(dd + 1), seg, strict, assigns);
+    if (GATED_NAME.test(args.map((x) => x.text).join(" "))) this.gate([{ text: "mise", dynamic: false, quoted: false }, ...rest], "mise exec without `--`");
+  }
+
+  bun(rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
+    const valued = ["--cwd", "--env-file", "-r", "--preload", "-c", "--config", "--tsconfig-override", "-d", "--define", "-l", "--loader", "--conditions"];
+    let k = 0;
+    for (; k < rest.length; k++) {
+      const t = rest[k].text;
+      if (["-e", "--eval", "-p", "--print"].includes(t)) {
+        const code = rest[k + 1]?.text ?? "";
+        if (GATED_NAME.test(code)) this.gate([{ text: "bun", dynamic: false, quoted: false }, ...rest], "bun code that mentions a gated tool");
+        return;
+      }
+      if (valued.includes(t)) {
+        k++;
+        continue;
+      }
+      if (t.startsWith("-")) continue;
+      break;
+    }
+    const sub = rest[k]?.text;
+    if (sub === "exec") return this.command(rest.slice(k + 1).map((x) => x.text).join(" "), strict);
+    if (sub === "x") return this.runner(rest.slice(k + 1), seg, strict, assigns);
+    if (sub === "run") return this.bun(rest.slice(k + 1), seg, strict, assigns);
+    // `bun nx ...`, `bun --bun nx ...`, `bun ./node_modules/.bin/nx`: a package
+    // binary or a script; only known programs are analysed further.
+    if (sub !== undefined && KNOWN_PROGRAMS.has(basename(sub))) this.program(rest.slice(k), seg, strict, assigns);
+  }
+
+  runner(rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
+    let k = 0;
+    for (; k < rest.length; k++) {
+      const t = rest[k].text;
+      if (t === "--") {
+        k++;
+        break;
+      }
+      if (t === "-c" || t === "--call") return this.command(rest[k + 1]?.text ?? "", strict);
+      if (["-p", "--package"].includes(t)) {
+        k++;
+        continue;
+      }
+      if (t.startsWith("-")) continue;
+      break;
+    }
+    const prog = rest.slice(k);
+    if (prog[0]) prog[0] = { ...prog[0], text: prog[0].text.replace(/@[^/@]*$/, "") }; // pkg@version
+    this.program(prog, seg, strict, assigns);
+  }
+
+  shell(words: Word[], rest: Word[], seg: Seg): void {
+    for (let k = 0; k < rest.length; k++) {
+      const t = rest[k].text;
+      if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(t)) return this.command(rest[k + 1]?.text ?? "", true);
+      if (t === "-o" || t === "+o") {
+        k++;
+        continue;
+      }
+      if (t.startsWith("-") || t.startsWith("+")) continue;
+      return; // a script file: not followed
+    }
+    // Reads commands from stdin.
+    if (seg.bodies.length > 0) {
+      for (const b of seg.bodies) this.command(b, true);
+      return;
+    }
+    if (seg.pipedIn) this.gate(words, "a shell that reads commands from a pipe; the hook cannot see them");
+  }
+
+  terraform(words: Word[], rest: Word[], terragrunt: boolean): void {
+    if (rest.some((x) => x.dynamic && !x.text.startsWith("-"))) {
+      if (rest.some((x) => DANGEROUS_VERBS.has(x.text)) || rest.every((x) => x.dynamic || x.text.startsWith("-"))) {
+        this.gate(words, "computed arguments to a Terraform-family tool");
+        return;
+      }
+    }
+    const pos = rest.filter((x) => !x.text.startsWith("-")).map((x) => x.text);
+    const flags = rest.filter((x) => x.text.startsWith("-")).map((x) => x.text.replace(/^--?/, "").replace(/=.*$/s, ""));
+    if (terragrunt) {
+      const ex = pos.indexOf("exec");
+      const dd = rest.findIndex((x) => x.text === "--");
+      if (ex >= 0 && dd >= 0) {
+        const cmd = rest.slice(dd + 1);
+        this.program(cmd, { words: cmd, bodies: [], pipedIn: false }, true, new Map());
+        return;
+      }
+    }
+    const verbs = ["apply", "destroy", "import", "taint", "untaint", "force-unlock", "refresh", "test"];
+    const v = pos.find((x) => verbs.includes(x));
+    if (v) return this.gate(words, `${v} changes infrastructure or state`);
+    const st = pos.indexOf("state");
+    if (st >= 0 && pos[st + 1] !== undefined && !["list", "show", "pull"].includes(pos[st + 1])) {
+      return this.gate(words, `state ${pos[st + 1]} changes state`);
+    }
+    if (pos.includes("init") && flags.some((f) => ["migrate-state", "force-copy"].includes(f))) {
+      return this.gate(words, "init that migrates state");
+    }
+    const be = pos.indexOf("backend");
+    if (be >= 0 && ["delete", "migrate", "bootstrap"].includes(pos[be + 1] ?? "")) {
+      return this.gate(words, `backend ${pos[be + 1]} changes the state backend`);
+    }
+    const ws = pos.indexOf("workspace");
+    if (ws >= 0 && ["new", "delete"].includes(pos[ws + 1] ?? "")) return this.gate(words, `workspace ${pos[ws + 1]}`);
+  }
+
+  nx(words: Word[], rest: Word[]): void {
+    const commands = new Set(
+      "run run-many affected show graph list report reset init add generate g migrate daemon format format:check format:write release sync sync:check watch exec connect connect-to-nx-cloud view-logs configure-ai-agents mcp import repair login logout record".split(
+        " ",
+      ),
+    );
+    const targets: { name: string; at: number }[] = [];
+    for (let k = 0; k < rest.length; k++) {
+      const t = rest[k].text;
+      if (rest[k].dynamic) {
+        if (GATED_NAME.test(t) || /apply|\btg\b/.test(t) || t === "\0") {
+          this.gate(words, "computed Nx target");
+          return;
+        }
+      }
+      if (t === "--") break;
+      let m: RegExpMatchArray | null;
+      if ((m = t.match(/^--?(?:t|targets?)=(.*)$/s))) {
+        for (const x of m[1].split(",")) targets.push({ name: x, at: k });
+      } else if (["-t", "--target", "--targets"].includes(t)) {
+        for (let j = k + 1; j < rest.length && !rest[j].text.startsWith("-"); j++) {
+          for (const x of rest[j].text.split(",")) targets.push({ name: x, at: j });
+        }
+      } else if (!t.startsWith("-") && (m = t.match(/^[^:]*:([^:]+)(?::.*)?$/s))) {
+        targets.push({ name: m[1], at: k });
+      }
+    }
+    const first = rest.findIndex((x) => !x.text.startsWith("-"));
+    if (first >= 0) {
+      const f = rest[first].text;
+      if (f === "exec" || f === "watch") {
+        const dd = rest.findIndex((x) => x.text === "--");
+        if (dd >= 0) {
+          const cmd = rest.slice(dd + 1);
+          this.program(cmd, { words: cmd, bodies: [], pipedIn: false }, true, new Map());
+        }
+        return;
+      }
+      if (!commands.has(f) && !f.includes(":")) targets.push({ name: f, at: first }); // `nx apply infra`
+    }
+    for (const t of targets) {
+      if (t.name === "apply" || t.name === "bootstrap-apply") return this.gate(words, `the ${t.name} target applies infrastructure`);
+      if (t.name === "tg") {
+        const args = rest.slice(t.at + 1).filter((x) => !/^--(?:configuration|c|verbose|skip-nx-cache|skipNxCache|no-cloud|outputStyle|output-style)(=|$)/.test(x.text));
+        const argStr = args.find((x) => x.text.startsWith("--args="));
+        const tgArgs = argStr ? new Parser(argStr.text.slice("--args=".length)).words() : args;
+        const before = this.findings.length;
+        this.terraform(words, tgArgs, true);
+        if (this.findings.length > before) return;
+      }
+    }
+  }
+
+  gcloud(words: Word[], rest: Word[], strict: boolean): void {
+    const pos = rest.filter((x) => !x.text.startsWith("-")).map((x) => x.text);
+    const mutating = new Set(
+      "create delete update deploy set unset enable disable import export patch replace apply start stop restart reset resize move rollback undelete cancel execute submit upload attach detach activate login revoke publish ack rotate destroy restore promote failover install remove add cp mv rm rsync suspend resume sign approve reject".split(
+        " ",
+      ),
+    );
+    const mutPrefix = /^(add|remove|set|update|create|delete|enable|disable|import|export|deploy|rollback|undelete|cancel|restore|attach|detach|revoke|rotate|reset|configure|bind|unbind|migrate|sign|switch|upgrade|activate)-/;
+    const read = new Set("describe list get read info version help topic tail search explain ls cat du hash query logs".split(" "));
+    const readPrefix = /^(get|list|describe|print|search|check|lookup|read|test)-/;
+    const m = pos.find((x) => mutating.has(x) || mutPrefix.test(x));
+    if (m) return this.gate(words, `\`${m}\` changes Google Cloud state or local gcloud configuration`);
+    if (pos.some((x) => read.has(x) || readPrefix.test(x))) return;
+    if (rest.some((x) => ["--version", "--help", "-h"].includes(x.text)) || pos.length === 0) return;
+    if (rest.some((x) => x.dynamic)) return this.gate(words, "computed gcloud arguments");
+    if (strict) this.gate(words, "a gcloud command the hook does not know to be read-only");
+  }
+
+  verbTool(words: Word[], rest: Word[], strict: boolean, read: string[], mutating: string[]): void {
+    const pos = rest.filter((x) => !x.text.startsWith("-")).map((x) => x.text);
+    const m = pos.find((x) => mutating.includes(x));
+    if (m) return this.gate(words, `\`${m}\` changes Google Cloud data`);
+    if (pos.length === 0 || read.includes(pos[0]) || pos.includes("get")) return;
+    if (strict || rest.some((x) => x.dynamic)) this.gate(words, "a command the hook does not know to be read-only");
+  }
+
+  gh(words: Word[], rest: Word[]): void {
+    const pos: string[] = [];
+    for (let k = 0; k < rest.length; k++) {
+      const t = rest[k].text;
+      if (["-R", "--repo"].includes(t)) {
+        k++;
+        continue;
+      }
+      if (!t.startsWith("-")) pos.push(t);
+    }
+    const [a, b] = pos;
+    if (a === "api") return this.ghApi(words, rest, pos);
+    const writes: Record<string, string[]> = {
+      workflow: ["run", "enable", "disable"],
+      secret: ["set", "delete", "remove"],
+      variable: ["set", "delete", "remove"],
+      repo: ["delete", "archive", "unarchive", "edit", "rename"],
+      release: ["create", "delete", "edit", "upload", "delete-asset"],
+    };
+    if (a !== undefined && writes[a]?.includes(b ?? "")) return this.gate(words, `gh ${a} ${b} changes GitHub settings or runs a workflow`);
+    if (a === "repo" && b === "deploy-key" && ["add", "delete"].includes(pos[2] ?? "")) return this.gate(words, "gh repo deploy-key changes access");
+    if (a === "alias" && b === "set") {
+      const exp = pos[3] ?? "";
+      if (exp.startsWith("!") || rest.some((x) => x.text === "--shell" || x.text === "-s")) this.command(exp.replace(/^!/, ""), true);
+      else if (GATED_NAME.test(exp)) this.gate(words, "a gh alias for a gated command");
+    }
+  }
+
+  ghApi(words: Word[], rest: Word[], pos: string[]): void {
+    let method: string | null = null;
+    let fields = false;
+    let mutation = false;
+    for (let k = 0; k < rest.length; k++) {
+      const t = rest[k].text;
+      let m: RegExpMatchArray | null;
+      if (t === "-X" || t === "--method") method = (rest[++k]?.dynamic ? "?" : rest[k]?.text) ?? "?";
+      else if ((m = t.match(/^(?:-X|--method=)(.+)$/s))) method = rest[k].dynamic ? "?" : m[1];
+      else if (["-f", "-F", "--field", "--raw-field", "--input"].includes(t)) {
+        fields = true;
+        const v = rest[++k];
+        if (t === "--input" || (v && /\bmutation\b/.test(v.text)) || v?.dynamic) mutation = true;
+      } else if ((m = t.match(/^(?:-f|-F|--field=|--raw-field=|--input=)(.+)$/s))) {
+        fields = true;
+        if (t.startsWith("--input") || /\bmutation\b/.test(m[1]) || rest[k].dynamic) mutation = true;
+      }
+    }
+    const endpoint = pos[1] ?? "";
+    if (endpoint === "graphql") {
+      if (mutation || (method !== null && method.toUpperCase() !== "POST")) this.gate(words, "a GraphQL mutation");
+      return;
+    }
+    const effective = (method ?? (fields ? "POST" : "GET")).toUpperCase();
+    if (effective !== "GET" && effective !== "HEAD") this.gate(words, `gh api with method ${effective} writes to GitHub`);
+  }
+
+  git(words: Word[], rest: Word[]): void {
+    let k = 0;
+    for (; k < rest.length; k++) {
+      const t = rest[k].text;
+      if (t === "-c") {
+        const v = rest[++k]?.text ?? "";
+        const bang = v.match(/^alias\.[^=]*=!(.*)$/s);
+        if (bang) this.command(bang[1], true);
+        else if (GATED_NAME.test(v)) this.gate(words, "git -c that mentions a gated tool");
+        continue;
+      }
+      if (["-C", "--git-dir", "--work-tree", "--namespace", "--exec-path"].includes(t)) {
+        k++;
+        continue;
+      }
+      if (t.startsWith("-")) continue;
+      break;
+    }
+    if (rest[k]?.text !== "push") return;
+    const args = rest.slice(k + 1);
+    if (args.some((x) => x.text === "-n" || x.text === "--dry-run")) return;
+    const force = args.find((x) => {
+      const t = x.text;
+      if (/^--(force|force-with-lease|mirror|delete|prune)(=|$)/.test(t)) return true;
+      if (/^-[a-zA-Z]+$/.test(t) && /[fd]/.test(t)) return true;
+      return !t.startsWith("-") && (t.startsWith("+") || t.startsWith(":"));
+    });
+    if (force) this.gate(words, `\`${force.text}\` force-pushes or deletes a remote branch`);
+  }
+}
+
+const KNOWN_PROGRAMS = new Set([
+  "terragrunt",
+  "tofu",
+  "terraform",
+  "nx",
+  "gcloud",
+  "gsutil",
+  "bq",
+  "gh",
+  "git",
+  "terragrunt-local.sh",
+  "terragrunt-bootstrap.sh",
+  "terragrunt-ci.sh",
+  "env",
+  "mise",
+  "bun",
+  "bunx",
+  "npx",
+  "eval",
+  "sudo",
+  "xargs",
+  "timeout",
+  "nohup",
+]);
+
+function basename(t: string): string {
+  const i = t.lastIndexOf("/");
+  return i >= 0 ? t.slice(i + 1) : t;
+}
+
+// Drop leading flags (and the values of the named flags) up to the program.
+function skipFlags(words: Word[], valued: string[]): Word[] {
+  let k = 0;
+  for (; k < words.length; k++) {
+    const t = words[k].text;
+    if (t === "--") return words.slice(k + 1);
+    if (valued.includes(t)) {
+      k++;
+      continue;
+    }
+    if (!t.startsWith("-")) break;
+  }
+  return words.slice(k);
+}
+
+// ---------------------------------------------------------------- main
+
+export function analyse(command: string): { findings: Finding[]; unsure: boolean } {
+  const a = new Analyser();
+  a.command(command, true);
+  return { findings: a.findings, unsure: a.unsure };
+}
+
+const ROUTE =
+  "Gated commands need the owner's explicit approval (AGENTS.md, Approval gate; " +
+  "the list and the runbook are in infra/README.md, Approval gate). " +
+  "Only the owner approves this prompt; an agent never approves it for them.";
+
+function decide(decision: "ask" | "deny", reason: string): void {
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision, permissionDecisionReason: reason },
+    }),
+  );
+}
+
+if (import.meta.main) {
+  let command = "";
+  let input: Awaited<ReturnType<typeof readInput>>;
+  try {
+    input = await readInput();
+  } catch (err) {
+    // Without its input the hook cannot tell what runs: block.
+    process.stderr.write(`approval-gate hook could not read its input, so the command is blocked: ${err}\n`);
+    process.exit(2);
+  }
+  try {
+    const ti = input.tool_input ?? {};
+    command = typeof ti.command === "string" ? ti.command : "";
+    const project = process.env.CLAUDE_PROJECT_DIR ?? "";
+    const cwd = input.cwd ?? process.cwd();
+    const inRepo = (project !== "" && repoRoot(join(project, "x")) !== null) || repoRoot(join(cwd, "x")) !== null;
+    if (inRepo && command !== "") {
+      const { findings, unsure } = analyse(command);
+      let reason: string | null = null;
+      if (findings.length > 0) {
+        reason = `Approval gate: this runs ${findings.join("; ")}. ${ROUTE}`;
+      } else if (unsure && GATED_NAME.test(command)) {
+        reason = `Approval gate: part of this command could not be parsed and it mentions a gated tool, so it is treated as gated. ${ROUTE}`;
+      }
+      if (reason !== null) {
+        const mode = (input as { permission_mode?: string }).permission_mode ?? "default";
+        if (mode === "bypassPermissions" || mode === "dontAsk") {
+          decide(
+            "deny",
+            `${reason} This session runs in ${mode} mode, where no approval prompt is shown, so the hook refuses it: ` +
+              "ask the owner to run the command, or to switch the session to a mode that prompts (default, acceptEdits, plan or auto) and approve it there.",
+          );
+        } else {
+          decide("ask", reason);
+        }
+      }
+    }
+  } catch (err) {
+    if (GATED_NAME.test(command)) {
+      process.stderr.write(`approval-gate hook error on a command that mentions a gated tool, so it is blocked: ${err}\n`);
+      process.exit(2);
+    }
+    process.stderr.write(`approval-gate hook error (command not gated): ${err}\n`);
+  }
+}
