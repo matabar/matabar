@@ -600,6 +600,11 @@ class Analyser {
     if (DATA_PROGRAMS.has(name)) return;
     // Unknown program (find -exec, ssh, direnv exec, tmux, ...): look for a
     // gated program or a command string among its arguments, leniently.
+    this.scan(rest);
+  }
+
+  // Generic lenient scan of an unknown program's arguments.
+  scan(rest: Word[]): void {
     for (let j = 0; j < rest.length; j++) {
       const b = basename(rest[j].text);
       if (KNOWN_PROGRAMS.has(b) || SHELLS.has(b)) {
@@ -666,33 +671,52 @@ class Analyser {
   // which is mapped from its attribute name (NIX_PROGRAMS, or a known program
   // of the same name). Anything else (`nix build`, `nix flake`) runs nothing.
   nix(words: Word[], rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
-    const valued = ["--extra-experimental-features", "--option", "--override-input", "--inputs-from", "--arg", "--argstr", "-f", "--file", "--expr", "--profile", "--eval-store", "--store"];
-    const args = skipFlags(rest, valued);
-    const sub = args[0]?.text;
-    const afterSub = rest.slice(rest.findIndex((x) => x === args[0]) + 1);
+    // Flags that take a value, and those that take two (Nix manual).
+    const one = ["--extra-experimental-features", "--inputs-from", "-f", "--file", "--expr", "--profile", "--eval-store", "--store", "--update-input", "--reference-lock-file", "--output-lock-file", "-I", "--include", "-j", "--max-jobs", "--log-format"];
+    const two = ["--option", "--arg", "--argstr", "--override-input", "--redirect", "--arg-from-file", "--arg-from-stdin"];
+    // Index of the first word at or after `from` that is not a flag or its values.
+    const skip = (from: number): number => {
+      let k = from;
+      for (; k < rest.length; k++) {
+        const t = rest[k].text;
+        if (t === "--") break;
+        if (two.includes(t)) k += 2;
+        else if (one.includes(t)) k += 1;
+        else if (!t.startsWith("-")) break;
+      }
+      return k;
+    };
+    let i = skip(0);
+    let sub = rest[i]?.text;
+    if (sub === "env" && rest[i + 1]?.text === "shell") {
+      i++; // `nix env shell` is `nix shell`
+      sub = "shell";
+    }
+    const afterSub = rest.slice(i + 1);
     if (sub === "develop" || sub === "shell") {
       const c = afterSub.findIndex((x) => x.text === "--command" || x.text === "-c");
       if (c >= 0) this.program(afterSub.slice(c + 1), seg, strict, assigns);
+      else this.scan(afterSub);
       return;
     }
-    if (sub !== "run") return;
+    if (sub !== "run") return this.scan(rest);
+    const runRest = afterSub;
     let k = 0;
-    for (; k < afterSub.length; k++) {
-      const t = afterSub[k].text;
+    for (; k < runRest.length; k++) {
+      const t = runRest[k].text;
       if (t === "--") break;
-      if (valued.includes(t)) {
-        k++;
-        continue;
-      }
-      if (!t.startsWith("-")) break;
+      if (two.includes(t)) k += 2;
+      else if (one.includes(t)) k += 1;
+      else if (!t.startsWith("-")) break;
     }
-    const inst = afterSub[k];
+    // Words after the installable (and any `--`) are the program's arguments.
+    const inst = runRest[k];
     if (!inst) return;
-    let tail = afterSub.slice(k + 1);
+    let tail = runRest.slice(k + 1);
     const dd = tail.findIndex((x) => x.text === "--");
     if (dd >= 0) tail = tail.slice(dd + 1);
     if (inst.dynamic || inst.text === "--") {
-      if (GATED_NAME.test(afterSub.map((x) => x.text).join(" ")) || tail.some((x) => DANGEROUS_VERBS.has(x.text))) {
+      if (GATED_NAME.test(runRest.map((x) => x.text).join(" ")) || tail.some((x) => DANGEROUS_VERBS.has(x.text))) {
         this.gate([{ text: "nix", dynamic: false, quoted: false }, ...rest], "nix run of a computed installable");
       }
       return;
@@ -700,12 +724,13 @@ class Analyser {
     // `nixpkgs#opentofu`, `nixpkgs#legacyPackages.x86_64-linux.opentofu^out`.
     const attr = (inst.text.split("#").pop() ?? "").replace(/\^.*$/, "").split(".").pop() ?? "";
     const prog = NIX_PROGRAMS[attr] ?? attr;
-    if (KNOWN_PROGRAMS.has(prog)) {
+    if (KNOWN_PROGRAMS.has(prog) || SHELLS.has(prog)) {
       const cmd = [{ text: prog, dynamic: false, quoted: false }, ...tail];
       this.program(cmd, { words: cmd, bodies: [], pipedIn: false }, strict, assigns);
       return;
     }
     if (GATED_NAME.test(inst.text)) this.gate([{ text: "nix", dynamic: false, quoted: false }, ...rest], "nix run of a gated tool");
+    else this.scan(tail);
   }
 
   // `nix-shell [-p pkgs] --run|--command '<command line>'`.
