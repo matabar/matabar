@@ -23,6 +23,8 @@ jobs:
       mode: plan
       affected: false
       lock: false
+      # Holds the plan App's key; only main may use it.
+      environment: github-plan
       workload_identity_provider: ${{ vars.WIF_PLAN_PROVIDER }}
       service_account: ${{ vars.WIF_PLAN_SERVICE_ACCOUNT }}
     secrets: inherit

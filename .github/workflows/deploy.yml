@@ -32,6 +32,8 @@ jobs:
       affected: ${{ github.event_name == 'push' }}
       lock: false
       base_revision: ${{ github.event.before }}
+      # Holds the plan App's key; only main may use it. No reviewers.
+      environment: github-plan
       workload_identity_provider: ${{ vars.WIF_PLAN_PROVIDER }}
       service_account: ${{ vars.WIF_PLAN_SERVICE_ACCOUNT }}
     secrets: inherit

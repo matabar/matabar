@@ -63,8 +63,10 @@ jobs:
       id-token: write
     env:
       # The secrets context is not available in step conditions. Indexed by
-      # name, so a missing apply key never falls back to the plan key.
-      HAS_APP_KEY: ${{ secrets[inputs.mode == 'apply' && 'GH_APPLY_APP_PRIVATE_KEY' || 'GH_PLAN_APP_PRIVATE_KEY'] != '' }}
+      # name, so a missing apply key never falls back to the plan key, and a
+      # plan outside the github-plan environment (pull requests, branch
+      # pushes) asks for a name that does not exist and gets no key.
+      HAS_APP_KEY: ${{ secrets[inputs.mode == 'apply' && 'GH_APPLY_APP_PRIVATE_KEY' || inputs.environment == 'github-plan' && 'GH_PLAN_APP_PRIVATE_KEY' || 'NO_GITHUB_APP_KEY'] != '' }}
       # Nx runs here with cloud credentials: no Nx Cloud, no daemon, no
       # dotenv files. AGENTS.md (PR Checks) has the full rule. Run Nx on Bun.
       NX_NO_CLOUD: "true"
@@ -98,22 +100,21 @@ jobs:
           service_account: ${{ inputs.service_account }}
 
       # GitHub token for the GitHub unit, from one of two GitHub Apps that
-      # mirror the plan and apply identities: plan uses the plan App, whose
-      # key is a repository secret for now (to move to the github-plan
-      # environment, main only); apply uses the writing App, whose
-      # key is a secret of the production environment, so only the approved
-      # apply job can read it. With no owner or repositories input the token
-      # covers the current repository only. A plan without its key (Dependabot
-      # pull requests get no Actions secrets) skips this step: GITHUB_TOKEN is
-      # empty and the GitHub unit excludes itself. An apply without its key
-      # fails here rather than skip the unit after an approved plan.
+      # mirror the plan and apply identities. Both keys are environment
+      # secrets that only main can reach: the plan App's in github-plan (drift
+      # and Deploy plans), the apply App's in production (the approved
+      # apply). With no owner or repositories input the token covers the
+      # current repository only. A plan outside github-plan (pull requests and
+      # branch pushes) skips this step: GITHUB_TOKEN is empty and the GitHub
+      # unit excludes itself. An apply, or a plan in github-plan, without its
+      # key fails here instead of leaving the GitHub unit out.
       - name: Create GitHub App token
         id: app
-        if: env.HAS_APP_KEY == 'true' || inputs.mode == 'apply'
+        if: env.HAS_APP_KEY == 'true' || inputs.mode == 'apply' || inputs.environment == 'github-plan'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars[inputs.mode == 'apply' && 'GH_APPLY_APP_CLIENT_ID' || 'GH_PLAN_APP_CLIENT_ID'] }}
-          private-key: ${{ secrets[inputs.mode == 'apply' && 'GH_APPLY_APP_PRIVATE_KEY' || 'GH_PLAN_APP_PRIVATE_KEY'] }}
+          private-key: ${{ secrets[inputs.mode == 'apply' && 'GH_APPLY_APP_PRIVATE_KEY' || inputs.environment == 'github-plan' && 'GH_PLAN_APP_PRIVATE_KEY' || 'NO_GITHUB_APP_KEY'] }}
 
       # The only Nx call in this job. infra:plan and infra:apply check the
       # Workload Identity settings, then run .github/scripts/terragrunt-ci.sh.
@@ -133,7 +134,7 @@ jobs:
           TF_INPUT: "false"
           TF_CLI_ARGS_plan: ${{ !inputs.lock && '-lock=false' || '' }}
           # Read by the GitHub provider only; never written to state. Empty
-          # in a plan without the plan App key; the GitHub unit then excludes
+          # in a plan outside github-plan; the GitHub unit then excludes
           # itself.
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
         run: bun --bun nx run "infra:${NX_TARGET}" --skip-nx-cache --loadDotEnvFiles=false

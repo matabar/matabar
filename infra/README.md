@@ -207,8 +207,10 @@ that. In order:
    Without `GITHUB_UNIT_SKIP_IMPORTS` the imports adopt variables that still
    exist and set their values; if only some exist, delete the rest with `gh variable delete` first. This apply also creates the `production` and
    `github-plan` environments.
-4. Store the two Apps' keys (see "GitHub Apps"), then merge the branch from
-   steps 1 and 2 through a pull request.
+4. Store the two Apps' keys in the `github-plan` and `production`
+   environments (see "GitHub Apps"), then merge the branch from steps 1 and 2
+   through a pull request. Until the keys are stored, the drift and Deploy
+   plans fail at the token step, and so does an apply.
 
 The GitHub unit imports `matabar/matabar` and its vulnerability alerts, turns
 protects `main`, and creates the
@@ -279,8 +281,8 @@ Do not read outputs from the local-backend units (`project`, `bootstrap/*`). The
 `infra/live/prod/github/repos` uses the `integrations/github` provider. The token is
 the `GITHUB_TOKEN` environment variable. In CI it is an installation token of
 one of two GitHub Apps, minted for this repository only: the plan App
-for every plan (pull request, drift, Deploy; once its key moves to the
-`github-plan` environment, pull request plans get none), the apply App for the approved
+for the drift and Deploy plans (pull request and branch plans get no GitHub
+token and leave this unit out), the apply App for the approved
 apply (see "GitHub Apps" under "Outside code"). An App token cannot create a
 repository under a personal account; none is needed, since the unit imports the
 one that holds this code. The token is not a Terraform variable and is not
@@ -329,10 +331,10 @@ environment requires the GitHub user `matabar` to approve a deployment.
 `prevent_self_review` is false so the only maintainer can approve an apply
 they started. Deployments are limited to the protected default branch.
 
-The `github-plan` environment will hold the plan App's key from the next pull
-request on (see "GitHub Apps" under "Outside code"). It has no reviewers, and
-only protected branches (that is `main`) may use it, so the drift and Deploy
-plans will read the key and a pull request branch will not.
+The `github-plan` environment holds the plan App's key (see "GitHub Apps"
+under "Outside code"). It has no reviewers, and only protected branches (that
+is `main`) may use it, so the drift and Deploy plans can read the key and a
+pull request branch cannot.
 
 Migration from the two-repository layout: the former `personal-infra` and
 `matabar.online` resources (repositories, alerts, rulesets, environment)
@@ -356,9 +358,8 @@ writes: GitHub returns a repository's merge settings (and
 `security_and_analysis`) only to a token with admin or push access, and with
 Administration read every plan proposed to set `allow_squash_merge`,
 `delete_branch_on_merge` and the merge commit messages again (owner decision,
-2026-12-03). That is why its key moves to the `github-plan` environment, so
-that pull request plans get no GitHub token; until then it is a repository
-secret that same-repository pull request plans can use.
+2026-12-03). That is why its key lives in the `github-plan` environment and
+pull request plans get no GitHub token.
 
 **Actions variables.** The six `WIF_*` repository variables and the GitHub
 Apps' client IDs (`GH_PLAN_APP_CLIENT_ID`, `GH_APPLY_APP_CLIENT_ID`; public,
@@ -670,7 +671,7 @@ lock. `plan` uses Workload Identity and does not lock state.
 - A change under `infra/` that no unit reads selects no unit, and the plan is empty.
 - A change to CI tooling (`.github/scripts/`, the workflows) or to `infra/.tool-versions` selects no unit either, so a tool bump PR shows an empty plan. This is deliberate: the `validate` job runs on every unit when an infra tool version changes (Nx marks `infra` affected, and only `infra`; it checks the configuration with `-backend=false`, it is not a plan), and the daily drift plan plans every unit and opens an issue if a tool or workflow change altered a plan. Run the Deploy or Drift workflow from the Actions tab for an immediate full plan.
 - A unit deleted in the range is **not** planned or applied: Terragrunt excludes it unless `--filter-allow-destroy` is given, and CI never passes that flag. Destroying a removed unit stays a deliberate manual step.
-- The three bootstrap units exclude themselves when `CI=true` (local state). The GitHub unit excludes itself when `GITHUB_TOKEN` is empty. The workflow sets it to a token of the plan App (plan) or the apply App (apply); in a plan it is empty when the plan App's key is not available, as in Dependabot pull requests, which get no Actions secrets. An apply without the apply App's key fails at the token step instead of skipping the unit after an approved plan; that blocks every apply, also one that touches no GitHub resource, until the key is stored.
+- The three bootstrap units exclude themselves when `CI=true` (local state). The GitHub unit excludes itself when `GITHUB_TOKEN` is empty. The workflow sets it to a token of the plan App (plan) or the apply App (apply); a plan gets the plan App's key only in the `github-plan` environment (drift and Deploy plans on `main`), so pull request and branch-push plans run with it empty and leave the GitHub unit out; a GitHub change is first planned by the Deploy plan, before the `production` approval. A drift or Deploy plan without the key fails at the token step instead of leaving the unit out. An apply without the apply App's key fails at the token step instead of skipping the unit after an approved plan; that blocks every apply, also one that touches no GitHub resource, until the key is stored.
 - `plan` and `apply` are Nx targets (`infra:plan`, `infra:apply`, uncached). Each checks the Workload Identity settings (`require-workload-identity.sh`), then runs `terragrunt-ci.sh`. The reusable workflow `terragrunt-run.yml` installs tools and Nx (`setup-nx` with `set_shas: "false"`) before authenticating, then makes one call, `bun --bun nx run infra:<mode> --skip-nx-cache --loadDotEnvFiles=false`, with `NX_NO_CLOUD`, `NX_DAEMON=false` and `NX_LOAD_DOT_ENV_FILES=false`. Order of its steps: checkout, fetch main, setup tools and Nx, Google auth, App token, `nx run`, upload log. The rules for Nx in a credentialed job are in [AGENTS.md](../AGENTS.md#ci-workflows). Run locally with `TG_FILTER=... PROVIDER=x SERVICE_ACCOUNT=y bun --bun nx run infra:plan` (it writes `.github/ci-out/plan.md`; a failing unit exits non-zero).
 - `terragrunt-ci.sh` is the only custom code left. It runs `terragrunt run --all`, sets the `changes` output by searching the log for `Plan: N to ...`, and renders `plan.md`. The run report has per-unit results but no "has changes" field, and `-detailed-exitcode` cannot be used: the aggregate exit code is 2 even when another unit failed with 1, which would hide the failure.
 
