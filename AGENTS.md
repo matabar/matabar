@@ -5,6 +5,7 @@
 - **Strict Compliance**: All instructions here are mandatory.
 
 ## Planning & Strategy
+- **Intent lives in GitHub issues**: The GitHub issue is the source of truth for the intent of a change. A new change request is opened with the `Change request (intent)` issue form (`.github/ISSUE_TEMPLATE/intent.yml`), whose sections are Problem, Proposed outcome, Affected users and systems, Constraints and Open questions. The owner records the decision on the issue: accepted with a comment, rejected by closing it as not planned. Every non-trivial pull request links the issue it implements with `Closes #<n>` in its body, so the issue links to the change and the change to the issue. No `intent.md` (or `spec.md`) files are committed.
 - **Phased Planning**: Every non-trivial task MUST start with a phased implementation plan.
 - **Structure**: Plans must be broken down into Chapters/Phases, each specifying:
     - Dedicated feature branches.
@@ -72,7 +73,7 @@
     - `auth`: `packages/auth`.
     - `ci`: `.github/workflows`, `.github/actions`, `.github/scripts`.
     - `deps`: dependency and tool-version bumps (`dependabot.yml`, any `.tool-versions`).
-    - `repo`: repo-wide files (`AGENTS.md`, `README.md`, `CODEOWNERS`, `mise.toml`, `.gitignore`).
+    - `repo`: repo-wide files (`AGENTS.md`, `README.md`, `CODEOWNERS`, `mise.toml`, `.gitignore`, `.github/ISSUE_TEMPLATE`).
     - A new `apps/<name>` or `packages/<name>` uses its directory name as scope. Do not use sub-areas such as `github`, `dns`, or `hooks`; put those in the description.
     - Enforced on the **pull request title** by the `title` job in `.github/workflows/pr-checks.yml` (`amannn/action-semantic-pull-request`), which feeds `ci`. Its `scopes` input must match this list: adding an `apps/<name>` or `packages/<name>` project adds its scope there and here, in the same PR.
     - **Merge method**: squash only (ruleset and repository settings in `infra/`), so the pull request title is the commit subject on `main` and the title check covers every commit. Individual commit messages inside a PR are not checked.
