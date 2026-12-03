@@ -83,6 +83,8 @@ Nothing else is enforced locally. Commit subjects are checked on the pull reques
 
 The official Nx agent support is committed: the Nx MCP server and skills for Claude Code (`.claude/settings.json` enables the `nx` plugin), Codex, Gemini and OpenCode (`.codex/`, `.gemini/`, `opencode.json`, `.agents/skills`, `.opencode/`). Refresh it with `npx nx configure-ai-agents`. These generated files still name `npx`/`node` (the Node exception in `AGENTS.md`).
 
+`.claude/settings.json` also carries a hand-written `permissions` block for Claude Code: it pre-approves the safe inner loop (`mise run check`, `mise run check:all`, the Nx check targets by name, exact read-only `git` commands and `gh` view, list, diff and checks commands) so sessions do not stop on prompts, and denies reading or editing local state, `.env`, `*.tfvars`, PEM, key and credential files. `mise run check` installs the pinned tools and lockfile dependencies as its first step. Changing commands (apply, push, merge, `gcloud` writes) still prompt. Allow rules take effect once you trust the folder; deny rules apply at once. The exact rules and their limits are in `AGENTS.md` (Secrets, Nx Agent Support).
+
 This repository follows strict conventions for AI agents as defined in [AGENTS.md](./AGENTS.md).
 
 Repository-owned skills live under `.claude/skills/` (not touched by `nx configure-ai-agents`): [`terragrunt-unit`](./.claude/skills/terragrunt-unit/SKILL.md) walks the rules for adding or changing a Terragrunt unit (see [infra/README.md](./infra/README.md)).
