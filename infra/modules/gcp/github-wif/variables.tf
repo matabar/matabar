@@ -163,6 +163,6 @@ variable "runtime_auth_permissions" {
 
 variable "firebase_admin_sdk_service_account_id" {
   type        = string
-  description = "Account id of the Firebase Admin SDK service account that Firebase created, to adopt it disabled and remove its project-wide token creator role. Null leaves it unmanaged."
+  description = "Account id of the deleted Firebase Admin SDK service account that Firebase created, to keep its project roles (token creator, sdkAdminServiceAgent) removed. Null leaves them unmanaged."
   default     = null
 }

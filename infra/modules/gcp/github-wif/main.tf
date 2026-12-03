@@ -281,29 +281,34 @@ resource "google_project_iam_member" "apply_secret_containers" {
   member  = "serviceAccount:${google_service_account.apply.email}"
 }
 
-# Firebase Admin SDK service agent account (#100). Firebase created it when it
-# was added to the project (2026-12-02); it was disabled by hand the same day.
-# Nothing in this repository uses it. The unit adopts it with an import and
-# keeps it disabled; whether to delete it is the owner's decision (#95).
-resource "google_service_account" "firebase_admin_sdk" {
-  count = var.firebase_admin_sdk_service_account_id == null ? 0 : 1
-
-  project      = var.project_id
-  account_id   = var.firebase_admin_sdk_service_account_id
-  display_name = "firebase-adminsdk"
-  description  = "Firebase Admin SDK Service Agent"
-  disabled     = true
+# Firebase Admin SDK service agent account (#100, #95 3.1). Firebase created it
+# when it was added to the project (2026-12-02) and gave it project-wide
+# roles/iam.serviceAccountTokenCreator (it could mint tokens for every service
+# account, the apply identity included) and roles/firebase.sdkAdminServiceAgent.
+# Nothing in this repository uses it: sign-in works with it disabled. The
+# account is deleted (it was adopted as google_service_account.firebase_admin_sdk
+# and is destroyed by leaving the configuration). These keep both roles removed,
+# so a plan shows a binding if Firebase ever creates the account again.
+locals {
+  firebase_admin_sdk_member = var.firebase_admin_sdk_service_account_id == null ? null : "serviceAccount:${var.firebase_admin_sdk_service_account_id}@${var.project_id}.iam.gserviceaccount.com"
 }
 
-# Firebase also gave that account project-wide Service Account Token Creator,
-# which would let it mint tokens for every service account (the apply identity
-# included) if it were ever re-enabled. Remove it and keep it removed: a plan
-# shows the binding if Firebase adds it back. Its firebase.sdkAdminServiceAgent
-# binding stays until the owner decides (#100, gap 5).
 resource "google_project_iam_member_remove" "firebase_admin_sdk_token_creator" {
-  count = var.firebase_admin_sdk_service_account_id == null ? 0 : 1
+  count = local.firebase_admin_sdk_member == null ? 0 : 1
 
   project = var.project_id
   role    = "roles/iam.serviceAccountTokenCreator"
-  member  = "serviceAccount:${google_service_account.firebase_admin_sdk[0].email}"
+  member  = local.firebase_admin_sdk_member
+}
+
+# This binding must be removed before the account is deleted, or the policy
+# keeps a deleted:serviceAccount: entry. OpenTofu does not order the account's
+# destroy after this create, so the owner applies this resource with -target
+# first (infra/README.md, "Firebase service account and Hosting permissions").
+resource "google_project_iam_member_remove" "firebase_admin_sdk_service_agent" {
+  count = local.firebase_admin_sdk_member == null ? 0 : 1
+
+  project = var.project_id
+  role    = "roles/firebase.sdkAdminServiceAgent"
+  member  = local.firebase_admin_sdk_member
 }
