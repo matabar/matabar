@@ -32,6 +32,8 @@
     "allow": [
       "Bash(mise run check)",
       "Bash(mise run check:all)",
+      "Bash(bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image)",
+      "Bash(bun --bun nx run-many -t fmt validate tflint trivy lint typecheck test build image)",
       "Bash(bun --bun nx affected -t fmt validate tflint trivy)",
       "Bash(mise exec -- bun --bun nx affected -t fmt validate tflint trivy)",
       "Bash(bun --bun nx affected -t test build image)",

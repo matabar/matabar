@@ -143,7 +143,7 @@ the merge is not blocked by the new required checks. The deploy workflow on
 `main` fails until the steps below are done; re-run it at the end.
 
 Install OpenTofu 1.13.10, Terragrunt 1.2.3, TFLint 0.66.0, and Trivy 0.76.2
-(`mise run install` from the repository root, or `mise install` in `infra/`, reads `infra/.tool-versions`). Install the pre-commit hook (see the root README, "Git hook"). Then:
+(`mise run install` from the repository root, or `mise install` in `infra/`, reads `infra/.tool-versions`; any other install that puts them on the `PATH` works too). Install the pre-commit hook (see the root README, "Git hook"). Then:
 
 ```bash
 gcloud auth login
@@ -360,7 +360,7 @@ strings), through wrappers (`env`, `sudo`, `timeout`, `nohup`, `nice`,
 | Anything else | a shell or `source` fed from a pipe or `/dev/stdin`, or from a process substitution when the line mentions a gated tool (the hook cannot see the commands; a heredoc or here-string is read and judged); `bash`, `sh` or `source` running one of the three repository scripts above; `xargs` (which appends words from its input) running a shell or a wrapper (`env`, `eval`, `sudo`, `nice`, `time`, `watch`, `ssh`, `direnv`, `parallel`, ...), or a gated tool, also through `bun x`/`bunx`/`npx`/`pnpm exec`/`mise exec`, unless the line writes a read-only form in full: a Terraform-family read verb (not `init`), `nx show`, `nx format:check` or `nx run <project>:<read target>` (no `-t`/`-p` lists), a `gcloud`/`gsutil`/`bq` read verb, a `git` subcommand other than `push`, or a `gh` command other than `api` and `pr merge`; so `xargs -I{} terragrunt --working-dir {} validate`, `xargs gh pr view` and `xargs bunx eslint` pass; an `alias` whose value mentions a gated tool; the body of a function defined in the line; inline code (`python -c`, `node -e`, `bun -e`, `perl`, `awk`, `make`, ...) that mentions a gated tool; a computed program name (`$TG apply`, `terra*grunt`) with a gated tool or a changing verb in the line; a line that cannot be parsed (an unclosed quote, a `case` inside `$( )`) and mentions a gated tool. |
 
 Never gated: `plan`, `validate`, `fmt`, `output`, `show`, `state list|show|pull`,
-`infra:plan`, `infra:bootstrap-plan`, the check targets, `mise run check`,
+`infra:plan`, `infra:bootstrap-plan`, the check targets, `mise run check`, `bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image`, `bun --bun nx run-many -t fmt validate tflint trivy lint typecheck test build image`,
 `gcloud` `describe`, `list`, `get-*`, `read`, `logs`, `print-*`, `gh` `view`,
 `list`, `diff`, `checks`, `gh api` `GET` requests, `gh run view|list`, `git push` to a computed branch, `gh pr create|merge` without `--admin`
 (sessions merge after review by design), ordinary `git push`, and text that only
