@@ -52,3 +52,9 @@ variable "firebase_enabled" {
   description = "Manage Firebase on the project (google_firebase_project). Adding Firebase cannot be undone through the API."
   default     = false
 }
+
+variable "delete_default_service_accounts" {
+  type        = bool
+  description = "Delete the project's default service accounts (Compute Engine, App Engine) when they exist. Acts on create only."
+  default     = false
+}

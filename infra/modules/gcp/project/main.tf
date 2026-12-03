@@ -30,3 +30,18 @@ resource "google_firebase_project" "this" {
     prevent_destroy = true
   }
 }
+
+# The default Compute Engine service account was deleted by hand during the
+# cleanup of #95 (2026-12-02; it held roles/editor). This states that in code:
+# on create, the resource deletes any default service account it finds (none
+# exist today, so it changes nothing). Google recreates the Compute default
+# account if the Compute API is enabled again; the API drift check in
+# project-checks reports that. restore_policy NONE: removing this resource
+# never brings an account back.
+resource "google_project_default_service_accounts" "this" {
+  count = var.delete_default_service_accounts ? 1 : 0
+
+  project        = google_project.project.project_id
+  action         = "DELETE"
+  restore_policy = "NONE"
+}

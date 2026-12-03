@@ -92,6 +92,17 @@ lives in the bootstrap tier. Expected owner plan for that change
 ([#100](https://github.com/matabar/matabar/issues/100)): 4 to import, 0 to
 add, change or destroy.
 
+The project has no default service accounts. The default Compute Engine
+account held `roles/editor` and was deleted with `gcloud` during the cleanup
+of [#95](https://github.com/matabar/matabar/issues/95). The unit states that in
+code with `google_project_default_service_accounts` (`action = "DELETE"`,
+`restore_policy = "NONE"`, `delete_default_service_accounts = true`). The
+resource acts only when it is created: it deletes any default account it finds
+(none today, so the first apply changes nothing live). If the Compute API is
+ever enabled again, Google recreates that account; `project-checks` reports
+the API, and recreating this resource deletes the account. Expected owner plan
+for that change: 1 to add, 0 to change or destroy.
+
 Linking billing requires `roles/billing.user` on billing account
 `01840C-61ACE5-5FE73D`. Creating the project with no organization uses the
 identity that owns the Application Default Credentials. Inside an organization,
@@ -591,7 +602,7 @@ Rebuilding the project repeats them; the drift plan cannot see them.
 - **`siteverification.googleapis.com`** was first enabled with `gcloud` (2026-12-02); it is now in `project_services`.
 - **The Firebase auto-created browser key** was deleted with `gcloud services api-keys delete` (2026-12-02); Google purges it 30 days later (see "Sign-in").
 - **`cloud-run/home-domain`** was destroyed with a local `terragrunt destroy` before its unit was deleted ([#66](https://github.com/matabar/matabar/issues/66)). Through OpenTofu, but run by hand, because CI never destroys a removed unit.
-- **Removals with `gcloud` during the cleanup of [#95](https://github.com/matabar/matabar/issues/95)** (2026-12-02): `roles/editor` was removed from the default Compute Engine service account and the account was deleted; four service agent bindings were removed (Compute twice: `compute.serviceAgent` and `compute.instanceGroupManagerServiceAgent`; Container Registry; Pub/Sub); 26 APIs were disabled (`compute`, `containerregistry`, `pubsub`, the BigQuery family and others; list in #95). These come back only if their APIs are enabled again, which the `project-checks` drift check reports. Recording the default service account's deletion in code is owner decision 3.
+- **Removals with `gcloud` during the cleanup of [#95](https://github.com/matabar/matabar/issues/95)** (2026-12-02): `roles/editor` was removed from the default Compute Engine service account and the account was deleted; four service agent bindings were removed (Compute twice: `compute.serviceAgent` and `compute.instanceGroupManagerServiceAgent`; Container Registry; Pub/Sub); 26 APIs were disabled (`compute`, `containerregistry`, `pubsub`, the BigQuery family and others; list in #95). These come back only if their APIs are enabled again, which the `project-checks` drift check reports. The project unit records the deletion in code (`google_project_default_service_accounts`, see "Project identity").
 
 ### Not possible in code
 
@@ -613,7 +624,7 @@ Each becomes its own pull request once decided.
 
 1. **Site Verification web resource** ([#100](https://github.com/matabar/matabar/issues/100), gap 2): manage it in a new CI unit with `google_site_verification_web_resource` (the plan identity would then have to become a verified owner, with write rights on the property), or keep it as the one-time fact above.
 2. **`firebase-adminsdk-fbsvc@`** (gap 5, [#95](https://github.com/matabar/matabar/issues/95) 3.1): decided 2026-12-03, deleted with both role bindings removed (see "Firebase service account and Hosting permissions"). The number stays so the other decisions keep theirs.
-3. **The deleted default Compute service account** (gap 7): optionally state the deletion in code with `google_project_default_service_accounts` (`action = "DELETE"`, `restore_policy = "NONE"`) in the project unit.
+3. **The deleted default Compute service account** (gap 7): decided 2026-12-03: stated in code in the project unit (`google_project_default_service_accounts`).
 4. **`roles/owner`** (gap 8): keep it as the creator grant, or manage it from an environment variable on the owner's machine (local state only).
 5. **`GH_ADMIN_TOKEN`** (gap 10): decided 2026-12-03: CI uses two GitHub Apps instead of the personal access token (see "GitHub Apps" above). Once a Deploy run has used them, the owner deletes the `GH_ADMIN_TOKEN` secret (`gh secret delete GH_ADMIN_TOKEN --repo matabar/matabar`) and revokes the token.
 6. **Registrar name servers** (gap 12): a local-only unit with `namecheap_domain_records` for the name servers (the DS record stays manual), or keep both manual (today).
