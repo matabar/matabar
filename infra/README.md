@@ -569,12 +569,7 @@ The service runs from the placeholder until the first deploy (run the deploy wor
 
 ### Production addresses `matabar.online` and `www.matabar.online`
 
-Phase 2 of [#64](https://github.com/matabar/matabar/issues/64) ([#66](https://github.com/matabar/matabar/issues/66)). `cloud-run/apex-domain` and `cloud-run/www-domain` map the apex and `www` to the service `home`. They need the same owner steps as the preview mapping: the apply service account is already a verified owner of `matabar.online`, and each new unit needs a one-time `init` to seed its remote state:
-
-```bash
-terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/apex-domain init
-terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/www-domain init
-```
+Phase 2 of [#64](https://github.com/matabar/matabar/issues/64) ([#66](https://github.com/matabar/matabar/issues/66)). `cloud-run/apex-domain` and `cloud-run/www-domain` map the apex and `www` to the service `home`. The apply service account is already a verified owner of `matabar.online`, so they need no owner step. (Their remote state was seeded by hand with `init` before the plan identity could create a new unit's state; see "State Backend".)
 
 The mappings were created before the cutover, while DNS still pointed at the old host. Their `resource_records` list the records the DNS unit publishes; the cutover copied them. Google issues each managed certificate only after DNS points at it, so HTTPS on the apex fails for roughly 15 to 40 minutes after the cutover apply (plus resolver caching of the old records, TTL 3600). `www` is served by the same app, which redirects it to the apex (see `apps/home/README.md`).
 
