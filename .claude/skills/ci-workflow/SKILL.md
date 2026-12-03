@@ -45,8 +45,8 @@ Update the README that describes the workflow (root `README.md` for the PR check
 A change under `.github/workflows`, `.github/actions`, `.github/scripts` or to `.github/dependabot.yml` is a shared input (`ciConfig` in `nx.json`), so it affects every project. From the repository root:
 
 ```bash
-mise run check
+bun run check
 .github/scripts/check-nx-config.sh
 ```
 
-`mise run check` runs the affected targets of every project; `check-nx-config.sh` is the `nx-config` job (it must not run Nx). Workflow syntax and job wiring are only exercised on the pull request: read every job of the `ci` run, not only the `ci` result, and confirm a new job ran or was skipped for the reason you expect. Fix a failing check in the change, not in the check. These checks and review are the backstop; this skill is advisory.
+`bun run check` runs the affected targets of every project; `check-nx-config.sh` is the `nx-config` job (it must not run Nx). Workflow syntax and job wiring are only exercised on the pull request: read every job of the `ci` run, not only the `ci` result, and confirm a new job ran or was skipped for the reason you expect. Fix a failing check in the change, not in the check. These checks and review are the backstop; this skill is advisory.

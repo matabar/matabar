@@ -142,7 +142,7 @@ apply. Branch protection is not active until the GitHub unit is applied, so
 the merge is not blocked by the new required checks. The deploy workflow on
 `main` fails until the steps below are done; re-run it at the end.
 
-Get OpenTofu, Terragrunt, TFLint and Trivy from the dev shell (`nix develop` at the repository root, or direnv with nix-direnv; `flake.nix` defines them and `flake.lock` pins the versions; `mise run install` still works until mise is removed, and any other install that puts them on the `PATH` works too). Install the pre-commit hook (see the root README, "Git hook"). Then:
+Get OpenTofu, Terragrunt, TFLint and Trivy from the dev shell (`nix develop` at the repository root, or direnv with nix-direnv; `flake.nix` defines them and `flake.lock` pins the versions; any other install that puts them on the `PATH` works too). Install the pre-commit hook (see the root README, "Git hook"). Then:
 
 ```bash
 gcloud auth login
@@ -165,7 +165,7 @@ Inside an organization the identity also needs
 is not required. If Google says `matabar-online-prod` is taken, change
 `project_id` in `env.hcl` only.
 
-Manual Terragrunt commands run through Nx: `infra:bootstrap-plan` and `infra:bootstrap-apply` run the three bootstrap units in order, and `infra:tg` passes its arguments to `terragrunt`; all refuse to run when `CI=true`. Run them from the `infra/` directory (so mise resolves the tools), with unit paths relative to `infra/`, using user credentials (not Workload Identity):
+Manual Terragrunt commands run through Nx: `infra:bootstrap-plan` and `infra:bootstrap-apply` run the three bootstrap units in order, and `infra:tg` passes its arguments to `terragrunt`; all refuse to run when `CI=true`. Run them with the dev shell's tools on the `PATH`, with unit paths relative to `infra/`, using user credentials (not Workload Identity):
 
 ```bash
 bun --bun nx run infra:bootstrap-plan    # plan project, tfstate, github-wif in that order
@@ -353,11 +353,11 @@ the hook over-approximates: it classifies no word as subcommand, flag value or
 installable, and checks every candidate command the line could run. The line is
 gated when any candidate is gated: every suffix of the words that starts at a
 known program or shell, or at a computed word such as `"$TG"` or `$(...)`, which
-gets the computed-program check (judged as if run alone, so `nix develop -c gh pr merge
-150 --admin` and `direnv exec . terragrunt apply` are caught); every word with
-whitespace, as a command string (`--run 'tofu apply'`); every installable-like
-word (`...#attr`, `github:owner/repo`, or a bare attribute such as the
-`opentofu` in `nix-shell -p opentofu`) whose attribute maps to a program
+gets the computed-program check (judged as if run alone, so `nix develop -c gh
+pr merge 150 --admin` and `direnv exec . terragrunt apply` are caught); every
+word with whitespace, as a command string (`--run 'tofu apply'`); every
+installable-like word (`...#attr`, `github:owner/repo`, or a bare attribute such
+as the `opentofu` in `nix-shell -p opentofu`) whose attribute maps to a program
 (`opentofu` is `tofu`, `google-cloud-sdk` is `gcloud`, a known program or shell
 name stands for itself), run with all later words and every `--` removed (`nix
 run nixpkgs#opentofu destroy -- -auto-approve` is `tofu destroy -auto-approve`);
@@ -373,8 +373,9 @@ tool or its package (`git` and its camel-case package variants such as
 with a changing verb (`apply`, `destroy`, `import`, `init`, `push`, `merge`,
 `deploy`, `delete`, `create`, `api`, `workflow`, `rerun` and the like; leading
 dashes are ignored, so `-migrate-state` counts) anywhere in it, so `nix develop
--c git push origin feature/x` asks too. A rare harmless form may therefore ask; the read-only forms (`nix develop --command
-terragrunt plan`, `nix flake update`, `nix run nixpkgs#hello`) pass.
+-c git push origin feature/x` asks too. A rare harmless form may therefore ask;
+the read-only forms (`nix develop --command terragrunt plan`, `nix flake
+update`, `nix run nixpkgs#hello`) pass.
 
 | Tool | Gated |
 | --- | --- |
@@ -387,7 +388,7 @@ terragrunt plan`, `nix flake update`, `nix run nixpkgs#hello`) pass.
 | Anything else | a shell or `source` fed from a pipe or `/dev/stdin`, or from a process substitution when the line mentions a gated tool (the hook cannot see the commands; a heredoc or here-string is read and judged); `bash`, `sh` or `source` running one of the three repository scripts above; `xargs` (which appends words from its input) running a shell or a wrapper (`env`, `eval`, `sudo`, `nice`, `time`, `watch`, `ssh`, `direnv`, `parallel`, ...), or a gated tool, also through `bun x`/`bunx`/`npx`/`pnpm exec`/`mise exec`, unless the line writes a read-only form in full: a Terraform-family read verb (not `init`), `nx show`, `nx format:check` or `nx run <project>:<read target>` (no `-t`/`-p` lists), a `gcloud`/`gsutil`/`bq` read verb, a `git` subcommand other than `push`, or a `gh` command other than `api` and `pr merge`; so `xargs -I{} terragrunt --working-dir {} validate`, `xargs gh pr view` and `xargs bunx eslint` pass; an `alias` whose value mentions a gated tool; the body of a function defined in the line; inline code (`python -c`, `node -e`, `bun -e`, `perl`, `awk`, `make`, ...) that mentions a gated tool; a computed program name (`$TG apply`, `terra*grunt`) with a gated tool or a changing verb in the line; a line that cannot be parsed (an unclosed quote, a `case` inside `$( )`) and mentions a gated tool. |
 
 Never gated: `plan`, `validate`, `fmt`, `output`, `show`, `state list|show|pull`,
-`infra:plan`, `infra:bootstrap-plan`, the check targets, `mise run check`, `bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image`, `bun --bun nx run-many -t fmt validate tflint trivy lint typecheck test build image`,
+`infra:plan`, `infra:bootstrap-plan`, the check targets, `bun run check`, `bun run check:all`, `bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image`, `bun --bun nx run-many -t fmt validate tflint trivy lint typecheck test build image`,
 `gcloud` `describe`, `list`, `get-*`, `read`, `logs`, `print-*`, `gh` `view`,
 `list`, `diff`, `checks`, `gh api` `GET` requests, `gh run view|list`, `git push` to a computed branch, `gh pr create|merge` without `--admin`
 (sessions merge after review by design), ordinary `git push`, and text that only
