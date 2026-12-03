@@ -1,6 +1,6 @@
 # infra
 
-OpenTofu and Terragrunt configuration for the `matabar.online` stack. Terragrunt runs through Nx (`nx run infra:tg`, from this directory, with `--working-dir live/...`) or, in CI, through `infra:plan` and `infra:apply`; paths below that start with `infra/` are relative to the repository root.
+OpenTofu and Terragrunt configuration for the `matabar.online` stack. Terragrunt runs through Nx (`nx run infra:tg`, from this directory, with `--working-dir live/...`, or `infra:bootstrap-plan|apply` for the three bootstrap units) or, in CI, through `infra:plan` and `infra:apply`; paths below that start with `infra/` are relative to the repository root.
 
 This directory creates the GCP project, the remote state
 bucket, Cloud DNS for `matabar.online`, and the GitHub settings of this very
@@ -128,7 +128,7 @@ Inside an organization the identity also needs
 is not required. If Google says `matabar-online-prod` is taken, change
 `project_id` in `env.hcl` only.
 
-Manual Terragrunt commands run through Nx: `infra:tg` passes its arguments to `terragrunt` and refuses to run when `CI=true`. Run them from the `infra/` directory (so mise resolves the tools), with unit paths relative to `infra/`, using user credentials (not Workload Identity):
+Manual Terragrunt commands run through Nx: `infra:bootstrap-plan` and `infra:bootstrap-apply` run the three bootstrap units in order, and `infra:tg` passes its arguments to `terragrunt`; all refuse to run when `CI=true`. Run them from the `infra/` directory (so mise resolves the tools), with unit paths relative to `infra/`, using user credentials (not Workload Identity):
 
 ```bash
 bun --bun nx run infra:bootstrap-plan    # plan project, tfstate, github-wif in that order
@@ -169,8 +169,11 @@ Two consequences:
   bucket exists, so its hook fails after a good apply. Once `bootstrap/tfstate`
   is applied, run `bun --bun nx run infra:tg -- --working-dir
   live/prod/gcp/europe-west3/projects/matabar-prod/project apply -refresh-only`;
-  its hook then backs the state up. A future `run --all` over the three units
-  would stop at that first failure.
+  its hook then backs the state up. `infra:bootstrap-apply` stops at that
+  first failure, so on a rebuild from nothing apply the units one by one with
+  `infra:tg` (project, then `bootstrap/tfstate`, then `bootstrap/github-wif`),
+  then the project unit's `apply -refresh-only`; use `infra:bootstrap-apply`
+  once the bucket exists.
 - Run these units only from the machine that holds their state. An apply from
   a fresh clone without the state file would try to create everything, fail,
   and overwrite the backup with a near-empty state (restore the previous
