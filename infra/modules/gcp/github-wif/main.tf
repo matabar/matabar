@@ -6,7 +6,7 @@ resource "google_service_account" "plan" {
   project      = var.project_id
   account_id   = var.plan_service_account_id
   display_name = "GitHub Actions Terraform plan"
-  description  = "Read-only identity for pull-request plans. Cannot write GCP resources or state."
+  description  = "Read-only identity for pull-request plans. Cannot write GCP resources or existing state."
 }
 
 resource "google_service_account" "apply" {
@@ -32,11 +32,60 @@ resource "google_project_iam_member" "apply" {
   member  = "serviceAccount:${google_service_account.apply.email}"
 }
 
-# Plan refreshes state but does not lock it, so object view is enough.
+# Plan refreshes state but does not lock it, so object view is enough (plus
+# the seeding grants below for a unit with no state yet).
 resource "google_storage_bucket_iam_member" "plan_state" {
   bucket = var.state_bucket
   role   = "roles/storage.objectViewer"
   member = "serviceAccount:${google_service_account.plan.email}"
+}
+
+# Seeding the state of a new CI unit (#100, gap 14). On the first `init` of a
+# unit with no state, the gcs backend writes an empty default.tfstate: it
+# creates <prefix>/default.tflock, creates <prefix>/default.tfstate and deletes
+# the lock, even with -lock=false. So the plan identity may create exactly
+# those two object names under live/ and delete only lock objects. It cannot
+# overwrite or delete an existing state: overwriting an object needs
+# storage.objects.delete on it, which it has only for *.tflock. The state
+# bucket uses uniform bucket-level access, which IAM conditions need.
+resource "google_project_iam_custom_role" "state_seed_creator" {
+  project     = var.project_id
+  role_id     = "stateSeedCreator"
+  title       = "Create new Terraform state and lock objects"
+  description = "storage.objects.create only. Bound to the plan service account on the state bucket with a condition that limits it to live/**/default.tfstate and live/**/default.tflock, so a new CI unit's first init can write its empty state."
+  permissions = ["storage.objects.create"]
+}
+
+resource "google_project_iam_custom_role" "state_lock_remover" {
+  project     = var.project_id
+  role_id     = "stateLockRemover"
+  title       = "Delete Terraform lock objects"
+  description = "storage.objects.delete only. Bound to the plan service account on the state bucket with a condition that limits it to live/**/default.tflock, so the first init can release the lock it took."
+  permissions = ["storage.objects.delete"]
+}
+
+resource "google_storage_bucket_iam_member" "plan_state_seed" {
+  bucket = var.state_bucket
+  role   = google_project_iam_custom_role.state_seed_creator.id
+  member = "serviceAccount:${google_service_account.plan.email}"
+
+  condition {
+    title       = "new-unit-state-and-lock"
+    description = "Only live/**/default.tfstate and live/**/default.tflock."
+    expression  = "resource.name.startsWith(\"projects/_/buckets/${var.state_bucket}/objects/live/\") && (resource.name.endsWith(\"/default.tfstate\") || resource.name.endsWith(\"/default.tflock\"))"
+  }
+}
+
+resource "google_storage_bucket_iam_member" "plan_state_unlock" {
+  bucket = var.state_bucket
+  role   = google_project_iam_custom_role.state_lock_remover.id
+  member = "serviceAccount:${google_service_account.plan.email}"
+
+  condition {
+    title       = "lock-objects-only"
+    description = "Only live/**/default.tflock."
+    expression  = "resource.name.startsWith(\"projects/_/buckets/${var.state_bucket}/objects/live/\") && resource.name.endsWith(\"/default.tflock\")"
+  }
 }
 
 resource "google_storage_bucket_iam_member" "plan_bucket" {
