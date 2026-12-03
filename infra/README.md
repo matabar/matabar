@@ -293,10 +293,10 @@ environment requires the GitHub user `matabar` to approve a deployment.
 `prevent_self_review` is false so the only maintainer can approve an apply
 they started. Deployments are limited to the protected default branch.
 
-The `github-plan` environment holds the plan App's key (see "GitHub Apps"
-under "Outside code"). It has no reviewers, and only protected branches (that
-is `main`) may use it, so the drift and Deploy plans can read the key and a
-pull request branch cannot.
+The `github-plan` environment will hold the plan App's key from the next pull
+request on (see "GitHub Apps" under "Outside code"). It has no reviewers, and
+only protected branches (that is `main`) may use it, so the drift and Deploy
+plans will read the key and a pull request branch will not.
 
 Migration from the two-repository layout: the former `personal-infra` and
 `matabar.online` resources (repositories, alerts, rulesets, environment)
