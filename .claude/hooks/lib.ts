@@ -38,12 +38,14 @@ export function realPath(path: string): string {
   return join(realpathSync(dir), ...rest);
 }
 
-// The checkout (main or a worktree) that holds the path: the nearest
-// ancestor with both nx.json and AGENTS.md. Null outside such a checkout.
+// The checkout of this repository (main or a worktree) that holds the path:
+// the nearest ancestor with nx.json, AGENTS.md and infra/root.hcl, so other
+// Nx workspaces on disk are left alone. Null outside such a checkout.
 export function repoRoot(path: string): string | null {
   let dir = dirname(path);
   for (;;) {
-    if (existsSync(join(dir, "nx.json")) && existsSync(join(dir, "AGENTS.md"))) return dir;
+    const marks = ["nx.json", "AGENTS.md", join("infra", "root.hcl")];
+    if (marks.every((m) => existsSync(join(dir, m)))) return dir;
     const parent = dirname(dir);
     if (parent === dir) return null;
     dir = parent;

@@ -27,14 +27,19 @@ try {
   const rel = repoRelative(root, path);
   const isInfra = rel.startsWith("infra/") && /\.(tf|hcl)$/.test(rel);
   const isCache = /(^|\/)\.(terraform|terragrunt-cache)\//.test(rel);
-  if (!isInfra || isCache || rel.includes(",")) process.exit(0);
+  // fmt-fix receives the path unquoted in a shell command (Nx {args.files}),
+  // so only plain names are passed: anything else (spaces, commas, $, quotes)
+  // is left unformatted rather than risk shell injection through a file name.
+  const plain = /^[A-Za-z0-9._/-]+$/.test(rel);
+  if (!isInfra || isCache || !plain) process.exit(0);
 
   const before = readFileSync(path, "utf8");
   const nx = ["bun", "--bun", "nx", "run", "infra:fmt-fix", `--files=${rel}`, "--output-style=static"];
   const cmd = Bun.which("mise") ? ["mise", "exec", "--", ...nx] : nx;
   const run = Bun.spawnSync(cmd, {
     cwd: join(root, "infra"),
-    env: { ...process.env, NX_NO_CLOUD: "true" },
+    // No downloads: mise must not auto-install missing pins from a hook.
+    env: { ...process.env, NX_NO_CLOUD: "true", MISE_AUTO_INSTALL: "0", MISE_EXEC_AUTO_INSTALL: "0" },
     stdout: "pipe",
     stderr: "pipe",
   });
