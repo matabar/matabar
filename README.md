@@ -87,6 +87,8 @@ The official Nx agent support is committed: the Nx MCP server and skills for Cla
 
 This repository follows strict conventions for AI agents as defined in [AGENTS.md](./AGENTS.md).
 
+Repository-owned skills live under `.claude/skills/` (not touched by `nx configure-ai-agents`): [`terragrunt-unit`](./.claude/skills/terragrunt-unit/SKILL.md) walks the rules for adding or changing a Terragrunt unit (see [infra/README.md](./infra/README.md)).
+
 **Key Rules:**
 
 - **No Direct Commits to Main**: All work must be performed in feature branches.
