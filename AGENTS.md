@@ -41,7 +41,7 @@
     3. `bun install --frozen-lockfile --ignore-scripts` (inside `setup-nx`) runs before authentication; nothing installs or updates Nx afterwards.
     4. Authentication comes last: Google auth and the App token run after the install and right before the single `nx run` step.
     5. No Nx side state: `NX_NO_CLOUD=true`, `NX_DAEMON=false`, `NX_LOAD_DOT_ENV_FILES=false`, `--skip-nx-cache`, `--loadDotEnvFiles=false`, no cache restore step. `nx.json` has no `plugins`, `tasksRunnerOptions`, `nxCloudId`, `nxCloudAccessToken`, `nxCloudUrl`, `nxCloudEncryptionKey`, `extends`, `cacheDirectory` or `sync` (the `nx-config` job enforces it, and the credentialed `plan` job needs it).
-    6. Permissions stay `contents: read`, `id-token: write`; the step gets no token beyond the App token or PAT it has today.
+    6. Permissions stay `contents: read`, `id-token: write`; the step gets no token beyond the GitHub App token: the plan App for plan (its key a repository secret until it moves to the `github-plan` environment, which only `main` may use), the apply App, whose key is a `production` environment secret, for apply (`infra/README.md`, "GitHub Apps"). No personal access token.
     7. Apply runs only on `main` (push or manual dispatch), after the `production` approval, from the code that merged.
     8. The workflow step is `bun --bun nx run infra:<mode>` plus `env`; logic lives in the target and `terragrunt-ci.sh`.
     No Nx cache is shared between jobs (`.nx/` stays on the runner). Never connect Nx Cloud (`neverConnectToCloud` in `nx.json`).

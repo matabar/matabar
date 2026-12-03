@@ -6,8 +6,9 @@ locals {
   env = read_terragrunt_config(find_in_parent_folders("env.hcl")).locals
 }
 
-# Token comes from GITHUB_TOKEN in the environment (a GitHub App installation
-# token or a PAT). It is not a Terraform variable, so it is not stored in state.
+# Token comes from GITHUB_TOKEN in the environment (in CI a GitHub App
+# installation token; locally the owner's `gh auth token`). It is not a
+# Terraform variable, so it is not stored in state.
 generate "github_provider" {
   path      = "provider.tf"
   if_exists = "overwrite_terragrunt"
@@ -18,8 +19,10 @@ generate "github_provider" {
   EOF
 }
 
-# The provider needs a token. CI sets GITHUB_TOKEN to an App installation token
-# or GH_ADMIN_TOKEN; with neither, the unit is left out of the run. Single-unit
+# The provider needs a token. CI sets GITHUB_TOKEN to a token of the plan or
+# apply GitHub App. In a plan without the plan App's key (Dependabot pull
+# requests get no Actions secrets) it is empty and the unit is left out of the
+# run; an apply without its key fails at the token step. Single-unit
 # runs are not blocked, so a local `terragrunt plan` without a token still
 # fails loudly instead of skipping.
 exclude {
