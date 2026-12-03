@@ -36,6 +36,26 @@ variable "required_checks" {
   default     = ["ci"]
 }
 
+variable "dependabot_security_updates" {
+  type        = bool
+  description = "Let Dependabot open security update pull requests. Vulnerability alerts are always on."
+  default     = false
+}
+
+variable "issue_labels" {
+  type = map(object({
+    color       = string
+    description = string
+  }))
+  description = "Labels to manage, by name; color is six hex digits without #. GitHub's default labels are left alone."
+  default     = {}
+
+  validation {
+    condition     = alltrue([for label in values(var.issue_labels) : can(regex("^[0-9a-f]{6}$", label.color))])
+    error_message = "issue_labels colors must be six lower-case hex digits without #."
+  }
+}
+
 variable "actions_variables" {
   type        = map(string)
   description = "Repository Actions variables, by name. CI reads its Workload Identity settings from these, so a wrong value breaks every plan and apply."
