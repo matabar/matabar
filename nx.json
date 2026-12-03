@@ -13,6 +13,8 @@
     "default": [
       "{projectRoot}/**/*",
       "{workspaceRoot}/.tool-versions",
+      "{workspaceRoot}/flake.nix",
+      "{workspaceRoot}/flake.lock",
       "ciConfig",
       "{workspaceRoot}/nx.json"
     ],

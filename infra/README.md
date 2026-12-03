@@ -142,8 +142,7 @@ apply. Branch protection is not active until the GitHub unit is applied, so
 the merge is not blocked by the new required checks. The deploy workflow on
 `main` fails until the steps below are done; re-run it at the end.
 
-Install OpenTofu 1.13.10, Terragrunt 1.2.3, TFLint 0.66.0, and Trivy 0.76.2
-(`mise run install` from the repository root, or `mise install` in `infra/`, reads `infra/.tool-versions`; any other install that puts them on the `PATH` works too). Install the pre-commit hook (see the root README, "Git hook"). Then:
+Get OpenTofu, Terragrunt, TFLint and Trivy from the dev shell (`nix develop` at the repository root, or direnv with nix-direnv; `flake.nix` defines them and `flake.lock` pins the versions; `mise run install` still works until mise is removed, and any other install that puts them on the `PATH` works too). Install the pre-commit hook (see the root README, "Git hook"). Then:
 
 ```bash
 gcloud auth login
@@ -348,6 +347,34 @@ newlines, inside `( )`, `$( )`, backticks and `sh -c`/`eval`/`env -S`
 strings), through wrappers (`env`, `sudo`, `timeout`, `nohup`, `nice`,
 `xargs`, `watch`, `find -exec`, `mise exec --`, `bun --bun`, `bun x`, `bunx`,
 `npx`, `ssh`, a full path to the binary) and through quoting and escapes.
+
+`nix`, `nix-shell` and `direnv` have too many command-line forms to parse, so
+the hook over-approximates: it classifies no word as subcommand, flag value or
+installable, and checks every candidate command the line could run. The line is
+gated when any candidate is gated: every suffix of the words that starts at a
+known program or shell, or at a computed word such as `"$TG"` or `$(...)`, which
+gets the computed-program check (judged as if run alone, so `nix develop -c gh pr merge
+150 --admin` and `direnv exec . terragrunt apply` are caught); every word with
+whitespace, as a command string (`--run 'tofu apply'`); every installable-like
+word (`...#attr`, `github:owner/repo`, or a bare attribute such as the
+`opentofu` in `nix-shell -p opentofu`) whose attribute maps to a program
+(`opentofu` is `tofu`, `google-cloud-sdk` is `gcloud`, a known program or shell
+name stands for itself), run with all later words and every `--` removed (`nix
+run nixpkgs#opentofu destroy -- -auto-approve` is `tofu destroy -auto-approve`);
+and heredoc bodies. It also asks when a word that is none of these mentions a
+gated tool (`--run 'tofu${IFS}destroy'`), and, when no candidate is found or the
+line is fed by a pipe or process substitution, when any word, attribute, body or
+the piped-in line does (including `opentofu` and `google-cloud-sdk`). As a
+backstop for forms the candidates miss (Nix flags between the installable and
+`--`, Nix expressions such as `--expr 'with import <nixpkgs> {}; opentofu'`,
+package aliases such as `gitMinimal`), it also asks when the line names a gated
+tool or its package (`git` and its camel-case package variants such as
+`gitMinimal`, `gh`, the Terraform family, `gcloud`, `gsutil`, `bq`) together
+with a changing verb (`apply`, `destroy`, `import`, `init`, `push`, `merge`,
+`deploy`, `delete`, `create`, `api`, `workflow`, `rerun` and the like; leading
+dashes are ignored, so `-migrate-state` counts) anywhere in it, so `nix develop
+-c git push origin feature/x` asks too. A rare harmless form may therefore ask; the read-only forms (`nix develop --command
+terragrunt plan`, `nix flake update`, `nix run nixpkgs#hello`) pass.
 
 | Tool | Gated |
 | --- | --- |
@@ -826,7 +853,7 @@ lock. `plan` uses Workload Identity and does not lock state.
 **Unit selection** is Terragrunt's own Git filter, set by the workflow as `TG_FILTER=...[<base>...HEAD]`: the units that changed between the base revision and `HEAD`, plus the units that depend on them. The base is the pull request base SHA, `origin/main` on a branch push, and `github.event.before` on `main`. A unit counts as changed when its own files change or a file it reads changes (Terragrunt tracks reads: `root.hcl`, `env.hcl`, `region.hcl`, `provider.hcl`, and the files of a local module it sources). Nothing script-side computes this. An unknown base revision fails the run instead of silently planning nothing. On a branch push behind `main` the diff is two-dot, so it can also select units that only `main` changed (plan only; pull requests and Deploy are exact). Because the filter is Git-based, Terragrunt runs each selected unit once, in a temporary Git worktree of `HEAD`; state prefixes (`path_relative_to_include()`) and `get_repo_root()` resolve there exactly as in a normal checkout.
 
 - A change under `infra/` that no unit reads selects no unit, and the plan is empty.
-- A change to CI tooling (`.github/scripts/`, the workflows) or to `infra/.tool-versions` selects no unit either, so a tool bump PR shows an empty plan. This is deliberate: the `validate` job runs on every unit when an infra tool version changes (Nx marks `infra` affected, and only `infra`; it checks the configuration with `-backend=false`, it is not a plan), and the daily drift plan plans every unit and opens an issue if a tool or workflow change altered a plan. Run the Deploy or Drift workflow from the Actions tab for an immediate full plan.
+- A change to CI tooling (`.github/scripts/`, the workflows) or to `flake.nix`, `flake.lock` or `infra/.tool-versions` selects no unit either, so a tool bump PR shows an empty plan. This is deliberate: the `validate` job runs on every unit when an infra tool version changes (Nx marks every project affected for a change to CI config, `flake.nix` or `flake.lock`, which are in the `default` input, and only `infra` for `infra/.tool-versions`; `validate` checks the configuration with `-backend=false`, it is not a plan), and the daily drift plan plans every unit and opens an issue if a tool or workflow change altered a plan. Run the Deploy or Drift workflow from the Actions tab for an immediate full plan.
 - A unit deleted in the range is **not** planned or applied: Terragrunt excludes it unless `--filter-allow-destroy` is given, and CI never passes that flag. Destroying a removed unit stays a deliberate manual step.
 - The three bootstrap units exclude themselves when `CI=true` (local state). The GitHub unit excludes itself when `GITHUB_TOKEN` is empty. The workflow sets it to a token of the plan App (plan) or the apply App (apply); a plan gets the plan App's key only in the `github-plan` environment (drift and Deploy plans on `main`), so pull request and branch-push plans run with it empty and leave the GitHub unit out; a GitHub change is first planned by the Deploy plan, before the `production` approval. A drift or Deploy plan without the key fails at the token step instead of leaving the unit out. An apply without the apply App's key fails at the token step instead of skipping the unit after an approved plan; that blocks every apply, also one that touches no GitHub resource, until the key is stored.
 - `plan` and `apply` are Nx targets (`infra:plan`, `infra:apply`, uncached). Each checks the Workload Identity settings (`require-workload-identity.sh`), then runs `terragrunt-ci.sh`. The reusable workflow `terragrunt-run.yml` installs tools and Nx (`setup-nx` with `set_shas: "false"`) before authenticating, then makes one call, `bun --bun nx run infra:<mode> --skip-nx-cache --loadDotEnvFiles=false`, with `NX_NO_CLOUD`, `NX_DAEMON=false` and `NX_LOAD_DOT_ENV_FILES=false`. Order of its steps: checkout, fetch main, setup tools and Nx, Google auth, App token, `nx run`, upload log. The rules for Nx in a credentialed job are in [AGENTS.md](../AGENTS.md#ci-workflows). Run locally with `TG_FILTER=... PROVIDER=x SERVICE_ACCOUNT=y bun --bun nx run infra:plan` (it writes `.github/ci-out/plan.md`; a failing unit exits non-zero).
@@ -837,7 +864,7 @@ credentials, posts the log on the pull request with `marocchino/sticky-pull-requ
 The project, state bucket, and GitHub identity units exclude themselves from CI
 plan and apply.
 
-Tool versions are pinned in `infra/.tool-versions` (opentofu, terragrunt, tflint, trivy; bun comes from the root `.tool-versions`). To bump one, edit its line there. CI installs them with `jdx/mise-action` and `working_directory: infra` (through `setup-nx`). The `plan` check stays red until
+Tool versions come from `flake.lock` at the repository root (opentofu, terragrunt, tflint, trivy and the others in the dev shell, from nixpkgs-unstable); Dependabot's `nix` ecosystem bumps it, and `infra/.tool-versions` stays only for mise until it is removed. CI installs Nix with `cachix/install-nix-action` and loads the dev shell with `nicknovitski/nix-develop` (through `setup-nx`, before authentication, with no Nix cache), so the step that runs after authentication downloads nothing. The `plan` check stays red until
 the `WIF_PLAN_PROVIDER` and `WIF_PLAN_SERVICE_ACCOUNT` repository variables
 exist (the GitHub unit manages them; on a rebuild its first apply is local).
 

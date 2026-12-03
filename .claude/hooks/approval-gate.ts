@@ -11,8 +11,12 @@
 // subshells, `$(...)` and backticks (also inside double quotes and unquoted
 // heredocs), quoting and escapes, `env`/`sudo`/`timeout`/`xargs`-style
 // wrappers, `mise exec --`, `bun --bun`/`bunx`/`npx`, and `sh -c`/`eval`
-// strings. When a part cannot be parsed, or the program is computed (a
-// variable, a glob), it asks if the command mentions a gated tool or verb.
+// strings. `nix`, `nix-shell` and `direnv` are not parsed: every
+// command their line could run is checked, a word none of those covers
+// asks when it mentions a gated tool, and the line asks when it names a
+// gated tool and a changing verb (see nixLike). When a part
+// cannot be parsed, or the program is computed (a variable, a glob), it
+// asks if the command mentions a gated tool or verb.
 // Apart from the repository's three Terragrunt scripts and aliases or
 // functions defined in the same line, it does not follow scripts, aliases,
 // functions or programs the command runs (see "Known bypasses" in
@@ -34,6 +38,8 @@ type Seg = { words: Word[]; bodies: string[]; pipedIn: boolean; procIn?: boolean
 // Any of these in a command that cannot be fully parsed makes the hook ask.
 const GATED_NAME =
   /terragrunt|\btofu\b|terraform|gcloud|gsutil|\bbq\b|infra:(apply|bootstrap-apply|tg)\b|bootstrap-apply|\bgh\s+(api|workflow|secret|variable|repo)\b|git\s+push|push\s+(-f|--force|--mirror|--delete)/;
+// GATED_NAME plus the Nix attribute names of the same tools.
+const GATED_NIX = new RegExp(`${GATED_NAME.source}|opentofu|google-cloud-sdk`);
 // Verbs that, after a computed program name, make the hook ask.
 const DANGEROUS_VERBS = new Set([
   "apply",
@@ -536,6 +542,10 @@ class Analyser {
       case "mise":
       case "rtx":
         return this.mise(rest, seg, strict, assigns);
+      case "nix":
+      case "nix-shell":
+      case "direnv":
+        return this.nixLike(words, rest, seg, strict, assigns);
       case "bun":
         return this.bun(rest, seg, strict, assigns);
       case "bunx":
@@ -591,6 +601,11 @@ class Analyser {
     if (DATA_PROGRAMS.has(name)) return;
     // Unknown program (find -exec, ssh, direnv exec, tmux, ...): look for a
     // gated program or a command string among its arguments, leniently.
+    this.scan(rest);
+  }
+
+  // Generic lenient scan of an unknown program's arguments.
+  scan(rest: Word[]): void {
     for (let j = 0; j < rest.length; j++) {
       const b = basename(rest[j].text);
       if (KNOWN_PROGRAMS.has(b) || SHELLS.has(b)) {
@@ -650,6 +665,92 @@ class Analyser {
     if (cc && (dd < 0 || args.indexOf(cc) < dd)) return this.command(cc.text.slice("--command=".length), strict);
     if (dd >= 0) return this.program(args.slice(dd + 1), seg, strict, assigns);
     if (GATED_NAME.test(args.map((x) => x.text).join(" "))) this.gate([{ text: "mise", dynamic: false, quoted: false }, ...rest], "mise exec without `--`");
+  }
+
+  // `nix`, `nix-shell` and `direnv` run other commands, and their command
+  // lines have too many forms to parse (flags with one or two values,
+  // compound short flags, repeated --run, positional program arguments).
+  // So no word is classified as subcommand, flag value or installable.
+  // Instead every candidate command the line could run is analysed, and the
+  // line is gated when any candidate is gated (an over-approximation: a rare
+  // harmless form may ask):
+  //   (a) every suffix that starts at a known program or shell word, or at a
+  //       computed word (`"$TG"`, `$(...)`, a glob), which then gets the
+  //       computed-program check;
+  //   (b) every word with whitespace, as a command string (`--run 'tofu apply'`);
+  //   (c) every installable-like word (`...#attr`, `github:owner/repo`, or a
+  //       bare attribute such as `opentofu` in `-p opentofu`) whose attribute
+  //       maps to a program (NIX_PROGRAMS or a known program or shell): that
+  //       program followed by all later words, `--` removed;
+  //   (d) heredoc bodies, as commands;
+  //   (e) the name check: any word that is none of the above and mentions a
+  //       gated tool (`tofu${IFS}destroy`), and, when no candidate was found
+  //       or the line is fed by a pipe or process substitution, the whole
+  //       line (nixFallback), which also looks at the line feeding a pipe or
+  //       process substitution;
+  //   (f) a gated tool (NIX_TOOL) and a changing verb (NIX_CHANGING) both
+  //       named anywhere in the line, heredoc bodies included.
+  nixLike(words: Word[], rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
+    let candidates = 0;
+    const run = (cmd: Word[]): void => {
+      candidates++;
+      this.program(cmd, { ...seg, words: cmd }, strict, assigns);
+    };
+    const unchecked: string[] = [];
+    for (let j = 0; j < rest.length; j++) {
+      const w = rest[j];
+      const b = basename(w.text);
+      let checked = false;
+      if (KNOWN_PROGRAMS.has(b) || SHELLS.has(b) || w.dynamic) {
+        checked = true;
+        run(rest.slice(j));
+      }
+      if (/\s/.test(w.text)) {
+        checked = true;
+        candidates++;
+        this.command(w.text, strict);
+      }
+      const ref = w.text.includes("#")
+        ? (w.text.split("#").pop() ?? "")
+        : /^github:/.test(w.text) || !w.text.startsWith("-")
+          ? w.text
+          : "";
+      if (ref !== "") {
+        const attr = ref.replace(/\^.*$/, "").split(/[./]/).pop() ?? "";
+        const prog = NIX_PROGRAMS[attr] ?? attr;
+        if (prog !== b && (KNOWN_PROGRAMS.has(prog) || SHELLS.has(prog))) {
+          checked = true;
+          run([{ text: prog, dynamic: false, quoted: false }, ...rest.slice(j + 1).filter((x) => x.text !== "--")]);
+        }
+      }
+      if (!checked) unchecked.push(w.text);
+    }
+    for (const body of seg.bodies) {
+      candidates++;
+      this.command(body, true);
+    }
+    if (GATED_NIX.test(unchecked.join(" "))) {
+      return this.gate(words, "a nix command with a word the hook cannot analyse that mentions a gated tool");
+    }
+    // (f) the backstop for forms the candidates miss (Nix flags between the
+    //     installable and `--`, Nix expressions, package aliases such as
+    //     gitMinimal): a gated tool and a changing verb anywhere in the line.
+    const tokens = [...words.map((x) => x.text), ...seg.bodies].join(" ").split(/[^A-Za-z0-9_-]+/).map((t) => t.replace(/^-+/, ""));
+    if (tokens.some((t) => NIX_TOOL.test(t)) && tokens.some((t) => NIX_CHANGING.has(t))) {
+      return this.gate(words, "a nix command that names a gated tool and a changing verb");
+    }
+    if (candidates === 0 || seg.pipedIn || seg.procIn) this.nixFallback(words, seg);
+  }
+
+  // A nix command the hook could not parse precisely: it asks when any word
+  // (an installable's attribute or a `github:owner/repo` included), a heredoc
+  // body or the line feeding it through a pipe or process substitution
+  // mentions a gated tool.
+  nixFallback(words: Word[], seg: Seg): void {
+    const own = [...words.map((x) => x.text), ...seg.bodies].join(" ");
+    if (GATED_NIX.test(own) || ((seg.pipedIn || seg.procIn) && GATED_NIX.test(this.raw))) {
+      this.gate(words, "a nix command the hook cannot fully parse that mentions a gated tool");
+    }
   }
 
   bun(rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
@@ -969,6 +1070,17 @@ class Analyser {
   }
 }
 
+// Words that name a gated tool or its Nix package (gitMinimal, gitFull, ...).
+const NIX_TOOL = /^(terragrunt|tofu|opentofu|terraform|gcloud|google-cloud-sdk|gsutil|bq|gh|git([A-Z].*)?)$/;
+// Words that make a nix line naming a gated tool ask (rule (f) in nixLike).
+const NIX_CHANGING = new Set([...DANGEROUS_VERBS, "refresh", "test", "init", "new", "migrate", "bootstrap", "migrate-state", "force-copy", "rerun", "alias", "merge", "admin", "release", "workflow", "secret", "variable", "api", "repo"]);
+
+// Nix attribute names whose main program has another name.
+const NIX_PROGRAMS: Record<string, string> = {
+  opentofu: "tofu",
+  "google-cloud-sdk": "gcloud",
+};
+
 const KNOWN_PROGRAMS = new Set([
   "terragrunt",
   "tofu",
@@ -984,6 +1096,9 @@ const KNOWN_PROGRAMS = new Set([
   "terragrunt-ci.sh",
   "env",
   "mise",
+  "nix",
+  "nix-shell",
+  "direnv",
   "bun",
   "bunx",
   "npx",
@@ -1018,7 +1133,7 @@ const CLOUD_READ = new Set("describe list get read info version help ls cat du s
 const RUNNERS = new Set(["bun", "bunx", "npx", "pnpx", "pnpm", "yarn", "mise"]);
 const RUNNER_WORDS = new Set(["x", "exec", "run", "dlx", "--"]);
 const WRAPPERS = new Set(
-  "env eval sudo doas xargs timeout nohup nice time stdbuf caffeinate ionice chronic unbuffer builtin command exec noglob watch ssh direnv op script parallel flock".split(" "),
+  "env eval sudo doas xargs timeout nohup nice time stdbuf caffeinate ionice chronic unbuffer builtin command exec noglob watch ssh direnv nix nix-shell op script parallel flock".split(" "),
 );
 const VALUED: Record<string, string[]> = {
   terragrunt: ["--log-level", "--working-dir", "--config", "--terragrunt-config", "--terragrunt-working-dir", "--chdir"],

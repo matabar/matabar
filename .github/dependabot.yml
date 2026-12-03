@@ -31,9 +31,8 @@ updates:
           - "*"
 
   # Nx and the JavaScript dependencies, pinned with their dependencies in the root
-  # bun.lock. A lockfile change affects every project. bun, lychee and the
-  # infra tools are pinned in .tool-versions files, which no Dependabot
-  # ecosystem reads: bump them by hand.
+  # bun.lock. A lockfile change affects every project. The tools (bun, lychee,
+  # the infra tools) come from flake.lock, bumped by the nix entry below.
   # Only the root: it reads every Bun workspace (apps/*, packages/*) and updates
   # bun.lock. Listing workspace directories too opens duplicate pull requests
   # that change a package.json without the lockfile.
@@ -55,7 +54,7 @@ updates:
           - version-update:semver-major
 
   # The base image of the apps/home container (the Bun tag follows the root
-  # .tool-versions; bump both together).
+  # .tool-versions until mise is removed; bump both together).
   - package-ecosystem: docker
     directory: /apps/home
     schedule:
@@ -63,3 +62,13 @@ updates:
     labels:
       - dependencies
       - home
+
+  # The nixpkgs revision in flake.lock: it pins every tool of the dev shell.
+  - package-ecosystem: nix
+    directory: /
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+    commit-message:
+      prefix: chore(deps)

@@ -43,8 +43,6 @@ jobs:
           fetch-depth: 0
       - name: Setup Nx
         uses: ./.github/actions/setup-nx
-        with:
-          working_directory: .
       - name: List affected projects
         id: affected
         run: .github/scripts/nx-affected-projects.sh
@@ -81,8 +79,6 @@ jobs:
           fetch-depth: 0
       - name: Setup Nx
         uses: ./.github/actions/setup-nx
-        with:
-          working_directory: infra
       - name: nx affected fmt
         run: bun --bun nx affected -t fmt
 
@@ -102,8 +98,6 @@ jobs:
           fetch-depth: 0
       - name: Setup Nx
         uses: ./.github/actions/setup-nx
-        with:
-          working_directory: infra
       - name: nx affected validate
         run: bun --bun nx affected -t validate
 
@@ -123,8 +117,6 @@ jobs:
           fetch-depth: 0
       - name: Setup Nx
         uses: ./.github/actions/setup-nx
-        with:
-          working_directory: infra
       - name: nx affected tflint
         env:
           # tflint --init downloads the google ruleset from the GitHub API.
@@ -148,8 +140,6 @@ jobs:
           fetch-depth: 0
       - name: Setup Nx
         uses: ./.github/actions/setup-nx
-        with:
-          working_directory: infra
       - name: nx affected trivy
         run: bun --bun nx affected -t trivy
 
@@ -188,8 +178,6 @@ jobs:
           fetch-depth: 0
       - name: Setup Nx
         uses: ./.github/actions/setup-nx
-        with:
-          working_directory: apps/home
       - name: nx affected build
         run: bun --bun nx affected -t build
 
@@ -209,8 +197,6 @@ jobs:
           fetch-depth: 0
       - name: Setup Nx
         uses: ./.github/actions/setup-nx
-        with:
-          working_directory: apps/home
       - name: nx affected image
         run: bun --bun nx affected -t image
 
@@ -230,8 +216,6 @@ jobs:
           fetch-depth: 0
       - name: Setup Nx
         uses: ./.github/actions/setup-nx
-        with:
-          working_directory: apps/home
       # Advisory: external sites can be down or rate-limit CI. Retries are
       # enabled and a failure never fails the job (it shows on the step). The
       # target builds the app first and checks the prerendered HTML.

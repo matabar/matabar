@@ -30,7 +30,7 @@ Check each item against the rule it names; do not restate the rule in comments.
 - Each new action is pinned to a full commit SHA with a version comment, so the `github-actions` entry in `.github/dependabot.yml` can keep it current; that holds in a workflow and in a composite action under `.github/actions/` ("Adopting an action").
 - Job `permissions` are minimal; secrets and cloud credentials go only to the official action for that purpose ("Adopting an action").
 - No multi-line `run`, no inline `actions/github-script` code, no shell `||` fallbacks in a step; expressions in `env` and `with` are fine ("No inline logic").
-- Nx runs as `bun --bun nx ...`, never `npx` or `bunx`; tools come from `.tool-versions` through `jdx/mise-action` or `setup-nx`, not a hand-written list ("Tools").
+- Nx runs as `bun --bun nx ...`, never `npx` or `bunx`; tools come from `flake.lock` through the dev shell that `setup-nx` loads (`cachix/install-nix-action`, `nicknovitski/nix-develop`), not a hand-written list ("Tools").
 - A new project job in `pr-checks.yml` is gated on the `changes` output. Every new job goes in the `needs` of the final `ci` job, and in its `allowed-skips` only if it may skip (`nx-config` may not). `ci` stays the only required check; never add a job name to the ruleset's `required_checks` ("PR Checks").
 - Only `plan-comment` writes to the pull request, and fork pull requests get no credentials ("PR Checks").
 - Unit selection stays Terragrunt's Git filter; never add path filters or hand-written selection ("Unit selection").

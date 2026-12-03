@@ -10,7 +10,7 @@ The site for `matabar.online`: a Next.js app built with shadcn/ui (`@workspace/u
 - `lib/`: server code for sign-in (`session.ts`: the session, logout, account deletion, revocation check and "who am I" logic, independent of Next.js; `identity-toolkit.ts`: the Identity Platform admin calls; `server.ts`: the per-process instances and the development user; `firebase-config.ts`: the public client configuration).
 - `tests/`: `bun test` tests.
 - `next.config.ts`: `output: "standalone"`, a permanent redirect from `www.matabar.online` to the apex (host match, path and query kept; `image-smoke.sh` checks it), `@workspace/ui` and `@workspace/auth` transpiled, the `/__/auth/*` proxy to Firebase (see "Sign-in"), image optimisation off (it needs `sharp`, a native module, and the page has no images).
-- `Dockerfile`: two Bun stages (`oven/bun:1.4.5-slim`, the same Bun as the root `.tool-versions`); the build context is the repository root. The image listens on `PORT` (8080) and runs as the non-root `bun` user.
+- `Dockerfile`: two Bun stages (`oven/bun:1.4.5-slim`, the same Bun as the root `.tool-versions`; the dev shell's Bun comes from `flake.lock` and can be a patch release behind, until the tag is made to follow it); the build context is the repository root. The image listens on `PORT` (8080) and runs as the non-root `bun` user.
 - `scripts/image-smoke.sh`: what the `image` target runs.
 
 ## Sign-in
@@ -67,7 +67,7 @@ Nx targets (`apps/home/project.json`), run in jobs with read-only permissions an
 | `image` | `image` | builds the container, starts it, requests `/`, and fails if the image holds a `node` that is not the symlink to Bun (needs Docker) |
 | `links-external` | `links` (advisory) | lychee over the prerendered HTML; never fails the job |
 
-These replace the old `html` and `links` targets: the HTML is now generated, so html-validate has nothing hand-written to check, and internal links are covered by `test`. Lychee is pinned in `apps/home/.tool-versions` (install with `mise run install`); bun is the root pin. The base image tag in `Dockerfile` is bumped by Dependabot (`docker` ecosystem); bump `.tool-versions` with it.
+These replace the old `html` and `links` targets: the HTML is now generated, so html-validate has nothing hand-written to check, and internal links are covered by `test`. Lychee and bun come from the dev shell (`flake.lock`; `nix develop`). The base image tag in `Dockerfile` is bumped by Dependabot (`docker` ecosystem); bump the root `.tool-versions` with it for now.
 
 Why no Node, and what was proven: Next.js 16 builds and serves in production mode on Bun 1.4 in this image. The only `node` in the image is the symlink to `bun` that the official Bun image ships for scripts with a node shebang. The `image` job keeps proving it.
 
