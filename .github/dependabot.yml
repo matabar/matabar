@@ -1,7 +1,12 @@
 version: 2
 updates:
+  # "/" covers .github/workflows only (and a root action.yml). The glob adds
+  # every local composite action, so a new .github/actions/<name> is picked up
+  # without editing this file.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
