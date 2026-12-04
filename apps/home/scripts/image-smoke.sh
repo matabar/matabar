@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the apps/home image and prove it: it serves the landing page, and the
-# image holds no Node (the only `node` is the symlink to bun that the official
+# Build the apps/home image and prove it: it serves the landing page with its
+# security headers and /.well-known/security.txt, and the image holds no Node (the only `node` is the symlink to bun that the official
 # Bun image ships for scripts with a node shebang). Run from the repo root.
 set -euo pipefail
 
@@ -18,7 +18,7 @@ cleanup() {
 # Globals: name, tag
 # Outputs: progress on stdout, the reason for a failure on stderr
 main() {
-  local port body www user headers txt
+  local port body www user headers txt h
   trap cleanup EXIT
 
   docker build -f apps/home/Dockerfile -t "${tag}" .
