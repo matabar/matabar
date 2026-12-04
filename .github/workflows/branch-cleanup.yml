@@ -24,8 +24,11 @@ concurrency:
 jobs:
   cleanup:
     name: cleanup
-    # A dispatch on another branch would run that branch's script with the
-    # write token. A scheduled run always has the default branch, main.
+    # Guards against a mistaken dispatch on another branch, which would run
+    # that branch's script with the write token. It is read from the
+    # dispatched ref's own workflow file, so it does not stop someone with
+    # write access, who could push to any branch anyway. A scheduled run
+    # always has the default branch, main.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

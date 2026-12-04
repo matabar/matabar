@@ -546,10 +546,9 @@ mistake made twice is added here in the same pull request that fixes it):
   - **Stack dependent work**. Branch from the previous PR and target that
     branch. Independent work branches from `main`.
   - **Leftover branches**: never delete branches by hand or ask the owner to.
-    The `Branch cleanup` workflow deletes a branch that no open pull request
-    uses once its pull request is closed or merged, or after 24 hours with no
-    push; keep a pull request open (a draft is enough) for work that waits
-    longer. The rule is in `docs/development/branch-cleanup.md`.
+    The `Branch cleanup` workflow deletes them by the rule in
+    `docs/development/branch-cleanup.md`; keep a pull request open (a draft is
+    enough) for a branch that must outlive a day without a push or commit.
   - **NO DIRECT COMMITS TO MAIN**: Committing directly to the `main` branch is
     strictly forbidden.
   - **Enforcement**: The `protect-main` ruleset requires pull requests. The

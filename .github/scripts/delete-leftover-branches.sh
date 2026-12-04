@@ -7,8 +7,12 @@
 #     the same repository, or
 #   - has had no push and no commit for MIN_IDLE_HOURS (the newer of its last
 #     push, from the repository activity API, and its head commit date).
-# Each deletion is logged with its commit, so a branch can be restored with
-# `git push origin <sha>:refs/heads/<name>`. Run by the `cleanup` job in
+# Each deletion is a `git push` with a lease on the commit the run saw, so a
+# push that lands during the run is never lost, and it is logged with that
+# commit, so a branch can be restored with
+# `git push origin <sha>:refs/heads/<name>`. Any failed API call stops the
+# run before it deletes anything it could not check. Run from a checkout of
+# the repository (the push needs a Git directory). Run by the `cleanup` job in
 # .github/workflows/branch-cleanup.yml; see docs/development/branch-cleanup.md.
 #
 # Env: GITHUB_REPOSITORY    owner/name
@@ -18,6 +22,9 @@
 #      GITHUB_STEP_SUMMARY  optional; the deletions are appended to it
 
 set -euo pipefail
+# Keep `set -e` inside command substitutions, so a failed call in `$(...)`
+# stops the run instead of yielding an empty value.
+shopt -s inherit_errexit
 
 # Exported so the jq filters can read it as env.REPO.
 export REPO="${GITHUB_REPOSITORY:?owner/name}"
@@ -71,36 +78,12 @@ last_activity() {
 }
 
 #######################################
-# Checks right before a deletion that the branch has not moved and that no
-# open pull request uses it, in case one was opened during the run.
+# Deletes one branch, or logs it in a dry run. Right before, it checks again
+# that the branch has not moved and that no open pull request uses it, in
+# case one was opened during the run; the push's lease covers what happens
+# after that check.
 # Globals:
-#   REPO
-# Arguments:
-#   Branch name.
-#   Head commit SHA seen when the branches were listed.
-# Returns:
-#   0 if the branch can still be deleted, 1 otherwise.
-#######################################
-still_leftover() {
-  local name="$1"
-  local sha="$2"
-  local ref
-  local current
-  local open
-
-  ref="$(encode_ref "${name}")"
-  current="$(gh api "repos/${REPO}/branches/${ref}" --jq '.commit.sha')"
-  [[ "${current}" == "${sha}" ]] || return 1
-  open="$(BRANCH="${name}" gh api "repos/${REPO}/pulls?state=open&per_page=100" \
-    --paginate \
-    --jq '.[] | select(.head.ref == env.BRANCH or .base.ref == env.BRANCH) | .number')"
-  [[ -z "${open}" ]]
-}
-
-#######################################
-# Deletes one branch, or logs it in a dry run.
-# Globals:
-#   REPO
+#   REPO (also read by jq as env.REPO)
 #   DRY_RUN
 #   SUMMARY
 # Arguments:
@@ -115,8 +98,15 @@ delete_branch() {
   local sha="$2"
   local reason="$3"
   local ref
+  local current
+  local open
 
-  if ! still_leftover "${name}" "${sha}"; then
+  ref="$(encode_ref "${name}")"
+  current="$(gh api "repos/${REPO}/branches/${ref}" --jq '.commit.sha')"
+  open="$(BRANCH="${name}" gh api "repos/${REPO}/pulls?state=open&per_page=100" \
+    --paginate \
+    --jq '.[] | select(.head.ref == env.BRANCH or .base.ref == env.BRANCH) | .number')"
+  if [[ "${current}" != "${sha}" || -n "${open}" ]]; then
     echo "Kept ${name}: it moved or an open pull request uses it now."
     return 0
   fi
@@ -125,8 +115,9 @@ delete_branch() {
     echo "- would delete \`${name}\` at \`${sha}\`: ${reason}" >> "${SUMMARY}"
     return 0
   fi
-  ref="$(encode_ref "${name}")"
-  gh api -X DELETE "repos/${REPO}/git/refs/heads/${ref}" > /dev/null
+  git -c credential.helper= -c credential.helper='!gh auth git-credential' \
+    push --quiet --force-with-lease="refs/heads/${name}:${sha}" \
+    "https://github.com/${REPO}.git" ":refs/heads/${name}"
   echo "Deleted ${name} at ${sha}: ${reason}."
   echo "- deleted \`${name}\` at \`${sha}\`: ${reason}" >> "${SUMMARY}"
 }

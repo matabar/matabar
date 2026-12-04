@@ -25,8 +25,11 @@ Every other branch is deleted when either holds:
   its last push, from the repository activity API, and its head commit date.
 
 Before each deletion the script checks again that the branch has not moved and
-that no open pull request uses it. A branch you want to keep longer than a day
-without a pull request needs an open (draft) pull request.
+that no open pull request uses it, and it deletes with a `git push` that carries
+a lease on the commit it saw, so a push that lands during the run is never lost.
+Any failed API call or rejected push fails the run before it deletes anything it
+could not check; the next hour tries again. A branch you want to keep longer
+than a day without a pull request needs an open (draft) pull request.
 
 ## Log and restore
 
@@ -39,9 +42,12 @@ checked only logs what it would delete.
 
 The job uses `GITHUB_TOKEN` with `contents: write` and `pull-requests: read`
 only. It has no pull request trigger, so a fork pull request cannot start it; a
-scheduled run uses the workflow file on `main`, and the job refuses a dispatch
-from any other branch, which would otherwise run that branch's script with the
-write token. Branch names are passed to the API encoded and never run.
+scheduled run uses the workflow file on `main`. The job also skips a dispatch
+from any other branch, which guards against a mistaken dispatch only: the check
+is read from that branch's own workflow file, and only people with write access
+can push or dispatch anyway. The checkout keeps no credentials; the token
+reaches Git only for the deletion push, through `gh auth git-credential`. Branch
+names are passed as data (encoded in API paths) and never run.
 
 No published action fits: the ones available judge age by commit date in whole
 days and do not delete the branch of a closed pull request, so the rule lives in
