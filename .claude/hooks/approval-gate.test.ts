@@ -1,8 +1,8 @@
 // Cases for approval-gate.ts (AGENTS.md, "Claude Code hooks"; docs/infrastructure/approval-gate.md,
 // "Approval gate"). Each command is piped into the hook as Claude Code's
 // PreToolUse input, as the real hook runs. "G": the hook must ask; "A": it
-// must give no decision; "P": it must allow (only the reviewer's issue
-// filing, #210). Run from the repository root:
+// must give no decision; "P": it must allow (only the reviewer subagent's
+// issue filing, #210). Run from the repository root:
 //   bun test .claude/hooks/
 // Nothing here runs the commands themselves.
 import {describe, expect, test} from 'bun:test';
@@ -11,12 +11,17 @@ import {join} from 'node:path';
 const HOOK = join(import.meta.dir, 'approval-gate.ts');
 const ROOT = join(import.meta.dir, '..', '..');
 
-function decide(command: string, mode = 'default'): string {
+function decide(
+  command: string,
+  mode = 'default',
+  agent: string | null = null,
+): string {
   const input = JSON.stringify({
     cwd: ROOT,
     hook_event_name: 'PreToolUse',
     tool_name: 'Bash',
     permission_mode: mode,
+    ...(agent === null ? {} : {agent_id: 'a1', agent_type: agent}),
     tool_input: {command},
   });
   const p = Bun.spawnSync(['bun', HOOK], {
@@ -655,11 +660,35 @@ const issueCases: Array<[string, string]> = [
 ];
 
 describe('approval gate', () => {
-  for (const [expected, command] of [...cases, ...issueCases]) {
+  for (const [expected, command] of cases) {
     test(`${expected} ${JSON.stringify(command)}`, () => {
-      expect(decide(command)).toBe({G: 'ask', A: 'none', P: 'allow'}[expected]);
+      expect(decide(command)).toBe(expected === 'G' ? 'ask' : 'none');
     });
   }
+  // The issue-filing cases run as the reviewer subagent, the one agent the
+  // allow is for.
+  for (const [expected, command] of issueCases) {
+    test(`reviewer ${expected} ${JSON.stringify(command)}`, () => {
+      expect(decide(command, 'default', 'reviewer')).toBe(
+        expected === 'G' ? 'ask' : 'allow',
+      );
+    });
+  }
+  test('asks for the issue filing outside the reviewer subagent', () => {
+    const issue =
+      "gh api -X POST repos/matabar/matabar/issues -f title=x -f body='y'";
+    expect(decide(issue)).toBe('ask');
+    expect(decide(issue, 'bypassPermissions')).toBe('deny');
+    for (const agent of [
+      '',
+      'general-purpose',
+      'verifier',
+      'Reviewer',
+      'reviewer ',
+      'plugin:reviewer',
+    ])
+      expect(decide(issue, 'default', agent)).toBe('ask');
+  });
   test('refuses where no prompt is shown', () => {
     expect(
       decide('bun --bun nx run infra:bootstrap-apply', 'bypassPermissions'),
@@ -681,7 +710,7 @@ describe('approval gate', () => {
       'bypassPermissions',
       'dontAsk',
     ])
-      expect(decide(issue, mode)).toBe('allow');
+      expect(decide(issue, mode, 'reviewer')).toBe('allow');
   });
   test('blocks on unreadable input', () => {
     const p = Bun.spawnSync(['bun', HOOK], {stdin: Buffer.from('not json')});

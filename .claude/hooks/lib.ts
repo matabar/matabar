@@ -8,6 +8,8 @@ export type HookInput = {
   cwd?: string;
   hook_event_name?: string;
   tool_name?: string;
+  // Set when the hook fires inside a subagent: its name, such as `reviewer`.
+  agent_type?: string;
   tool_input?: Record<string, unknown>;
 };
 

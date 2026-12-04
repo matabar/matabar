@@ -291,9 +291,9 @@ mistake made twice is added here in the same pull request that fixes it):
   gated, and neither is `gh pr merge` (unless `--admin`). One write passes
   without a prompt: the reviewer subagent's issue filing, a plain `gh api` POST
   to this repository's issues endpoint with only title and body fields, which
-  the hook allows itself (#210; the exact shape is on the page). The gate is a
-  guardrail for honest mistakes, not a sandbox; in CI the `production`
-  environment approval stays the gate.
+  the hook allows itself only inside the `reviewer` subagent (#210; the exact
+  shape is on the page). The gate is a guardrail for honest mistakes, not a
+  sandbox; in CI the `production` environment approval stays the gate.
 - **Workload Identity providers**: `bootstrap/github-wif` has one pool provider
   per CI identity (`github-plan`, `github-apply`, `github-deploy`). Each service
   account is bound to a mapped attribute (plan `attribute.repository`, apply
@@ -786,19 +786,19 @@ mistake made twice is added here in the same pull request that fixes it):
   `ask` for a gated command (see Approval gate under Infrastructure
   Conventions), `deny` in `bypassPermissions` and `dontAsk` mode, and `allow` in
   every mode for one exact command only, the reviewer's issue filing, checked on
-  the raw line before the parse; when part of a command cannot be parsed or the
-  program is computed, it asks if the command mentions a gated tool. Apart from
-  the three repository scripts (`terragrunt-bootstrap.sh`,
-  `terragrunt-local.sh`, `terragrunt-ci.sh`) and aliases or functions defined in
-  the same line, it does not follow scripts, aliases or programs the command
-  runs. The other hooks see only Claude Code's file tools: a file written
-  through `Bash` is not checked, and no hook sees commands run outside the
-  `Bash` tool (the user's own terminal, MCP tools). A hook is not a permission
-  rule: the formatting hook runs the scoped `fmt-fix` target even though
-  `permissions.allow` does not list it. A new hook adds a script and a `hooks`
-  entry, and is tested by piping sample hook input (one allowed and one blocked
-  case at least; the approval gate keeps at least 15 of each in
-  `.claude/hooks/approval-gate.test.ts`, run with
+  the raw line before the parse and only inside the `reviewer` subagent; when
+  part of a command cannot be parsed or the program is computed, it asks if the
+  command mentions a gated tool. Apart from the three repository scripts
+  (`terragrunt-bootstrap.sh`, `terragrunt-local.sh`, `terragrunt-ci.sh`) and
+  aliases or functions defined in the same line, it does not follow scripts,
+  aliases or programs the command runs. The other hooks see only Claude Code's
+  file tools: a file written through `Bash` is not checked, and no hook sees
+  commands run outside the `Bash` tool (the user's own terminal, MCP tools). A
+  hook is not a permission rule: the formatting hook runs the scoped `fmt-fix`
+  target even though `permissions.allow` does not list it. A new hook adds a
+  script and a `hooks` entry, and is tested by piping sample hook input (one
+  allowed and one blocked case at least; the approval gate keeps at least 15 of
+  each in `.claude/hooks/approval-gate.test.ts`, run with
   `bun test ./.claude/hooks/approval-gate.test.ts` on every change to it) into
   the script; the `repo` project's `fmt` target formats them with Prettier, and
   nothing else checks them (no `lint` or test target).

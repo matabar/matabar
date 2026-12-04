@@ -5,7 +5,8 @@
 // Claude Code shows its normal permission prompt with the reason; in the
 // modes where no prompt can be shown (bypassPermissions, dontAsk) it answers
 // "deny" with the same reason. One exact command, the reviewer's issue filing
-// (isIssueFiling), gets "allow" in every mode. Every other command gets no
+// (isIssueFiling), gets "allow" in every mode when the reviewer subagent runs
+// it (`agent_type` in the hook input). Every other command gets no
 // answer, so the normal permission flow applies unchanged.
 //
 // The command is parsed as shell: chains (`;`, `&&`, `||`, `|`, newlines),
@@ -2195,7 +2196,9 @@ if (import.meta.main) {
     const inRepo =
       (project !== '' && repoRoot(join(project, 'x')) !== null) ||
       repoRoot(join(cwd, 'x')) !== null;
-    if (inRepo && command !== '' && isIssueFiling(command)) {
+    // Only the checked-in reviewer subagent files issues; the main session
+    // and every other agent still get the prompt for the same line.
+    if (inRepo && input.agent_type === 'reviewer' && isIssueFiling(command)) {
       decide(
         'allow',
         "Approval gate: the reviewer's issue filing in this repository (a plain gh api POST to repos/matabar/matabar/issues with title and body fields) needs no approval; see docs/infrastructure/approval-gate.md.",

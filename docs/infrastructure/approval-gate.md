@@ -81,9 +81,13 @@ request body, a heredoc fed to `cat`).
 The reviewer subagent files each out-of-scope finding as an issue in this
 repository (`REVIEW.md`, "Severity"; `.claude/agents/reviewer.md`, step 6), and
 the owner asked for that to happen without a prompt (#210). It is the one
-command the hook answers `allow` for, in every permission mode. A permission
-rule cannot do this: a `*` in a Bash rule matches any text, and the docs do not
-say whether an allow rule overrides a hook's `ask`.
+command the hook answers `allow` for, in every permission mode, and only when
+the reviewer subagent runs it: Claude Code puts the subagent's name in the hook
+input (`agent_type`), and the hook allows the line only when that is exactly
+`reviewer`. The main session, the verifier, a general subagent standing in for
+the reviewer, or any other agent that writes the same line gets the prompt. A
+permission rule cannot do this: a `*` in a Bash rule matches any text, and the
+docs do not say whether an allow rule overrides a hook's `ask`.
 
 The hook checks the raw line for this shape before it parses the shell, with its
 own strict word splitter (`isIssueFiling` in the hook):
@@ -122,11 +126,11 @@ hook ask, never let another command through. The cases are in the test file (the
 | `bypassPermissions`, `dontAsk`   | The hook answers `deny` with the reason. `dontAsk` turns every prompt into a refusal, and the docs do not promise a prompt for a hook's `ask` under `bypassPermissions`, so the hook refuses instead of relying on one. |
 | `claude -p` (non-interactive)    | An `ask` nobody can answer is refused; Claude reads the reason.                                                                                                                                                         |
 
-The reviewer's issue filing is the exception: the hook answers `allow` for it in
-every mode. Subagents run the same hooks. Deny and ask permission rules still
-apply on top of the hook. The docs do not say whether a matching allow rule (in
-any settings file) overrides a hook's `ask`, so the repository adds none for
-gated commands and the owner should not either.
+The reviewer subagent's issue filing is the exception: the hook answers `allow`
+for it in every mode. Subagents run the same hooks. Deny and ask permission
+rules still apply on top of the hook. The docs do not say whether a matching
+allow rule (in any settings file) overrides a hook's `ask`, so the repository
+adds none for gated commands and the owner should not either.
 
 **Fails safe.** The settings entry has `"onFailure": "block"` (Claude Code
 2.1.295 or later): if the hook crashes, times out (10 seconds) or cannot start
@@ -174,7 +178,11 @@ not a sandbox. It does not see:
 - changes made through an API with another client (`curl` with a token);
 - for the reviewer's issue filing, the host and token `gh` takes from outside
   the line (`GH_HOST` or `GH_ENTERPRISE_TOKEN` in the session's environment, the
-  `gh` configuration) and a `gh` earlier on the `PATH` than the real one.
+  `gh` configuration) and a `gh` earlier on the `PATH` than the real one; and
+  any agent named exactly `reviewer` (a user-level or plugin agent of that name,
+  or a session started with `--agent reviewer`), which the hook cannot tell from
+  the checked-in one. A reviewer steered by text it read in a pull request can
+  still file an issue with that text; the issue is public and can be closed.
 
 The backstops stay the owner's own credentials and IAM, the `production`
 environment approval for CI applies, branch protection on `main`, and review.
