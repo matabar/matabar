@@ -1,0 +1,41 @@
+# Outside code: one-time facts and decisions
+
+[#100](https://github.com/matabar/matabar/issues/100) inventoried everything in this stack that exists, or was removed, because someone used the console, `gcloud`, `gh` or a REST call instead of OpenTofu. Adopted into code so far: the apex TXT record, the API set (with a drift check), Firebase on the project and its Hosting site, the deleted `firebase-adminsdk-fbsvc@` account and its removed role grants, the backup of the bootstrap state, CI's GitHub token (two GitHub Apps instead of a personal access token), the repository variables CI reads (`WIF_*`, the Apps' client IDs), and the repository's security settings, Actions permissions and labels. Also in code since then: the default Compute service account's deletion, the seeding of a new CI unit's state (no hand `init`), and Nx targets for the bootstrap units. What remains outside code is below, each with the owner's decision; no decision is open. These items change only by their documented steps. Anything new that is made by hand is brought into code (with an `import` block where something exists), never left as it is.
+
+## One-time facts (nothing to adopt)
+
+Rebuilding the project repeats them; the drift plan cannot see them.
+
+- **`initializeAuth`** (owner, `curl`, 2026-12-02). It enabled Identity Platform and, as a side effect, added Firebase to the project. The configuration is imported by `identity-platform` ([#92](https://github.com/matabar/matabar/pull/92)), Firebase by the project unit.
+- **Site Verification ownership** of `matabar.online` by `github-tf-apply@` (`getToken` and `webResource.insert`, 2026-12-02; see "Cloud Run foundation", step 3). The TXT record is code; the ownership stays a one-time fact (decided 2026-12-03): `google_site_verification_web_resource` can be read only by a verified owner of the property, and Site Verification has no read-only role, so the plan identity would need full ownership (it could add and remove owners) to plan it. For it, the owner held `roles/iam.serviceAccountTokenCreator` on the apply service account from 11:01 to 11:04 that day (added and removed with `gcloud`); none remains.
+- **`siteverification.googleapis.com`** was first enabled with `gcloud` (2026-12-02); it is now in `project_services`.
+- **The Firebase auto-created browser key** was deleted with `gcloud services api-keys delete` (2026-12-02); Google purges it 30 days later (see "Sign-in").
+- **`cloud-run/home-domain`** was destroyed with a local `terragrunt destroy` before its unit was deleted ([#66](https://github.com/matabar/matabar/issues/66)). Through OpenTofu, but run by hand, because CI never destroys a removed unit.
+- **Removals with `gcloud` during the cleanup of [#95](https://github.com/matabar/matabar/issues/95)** (2026-12-02): `roles/editor` was removed from the default Compute Engine service account and the account was deleted; four service agent bindings were removed (Compute twice: `compute.serviceAgent` and `compute.instanceGroupManagerServiceAgent`; Container Registry; Pub/Sub); 26 APIs were disabled (`compute`, `containerregistry`, `pubsub`, the BigQuery family and others; list in #95). These come back only if their APIs are enabled again, which the `project-checks` drift check reports. The project unit records the deletion in code (`google_project_default_service_accounts`, see "Project identity").
+
+## Not in code (no API, or kept out by decision)
+
+- **Google Auth Platform and the OAuth client**: see "The one console exception" (decided by the owner, [#67](https://github.com/matabar/matabar/issues/67)).
+- **GitHub Apps** `matabar-infra-plan` and `matabar-infra-apply`, owned by `matabar`, private, installed on `matabar/matabar` only, with the permissions in "GitHub repositories" (decided 2026-12-03; they replaced the fine-grained personal access token `GH_ADMIN_TOKEN`, which was deleted and revoked the same day). GitHub has no API to register an App or create its private key, and a `github_actions_secret` would put the key in state. The keys are environment secrets, so only jobs on `main` can read them: `GH_PLAN_APP_PRIVATE_KEY` in `github-plan` (drift and Deploy plans), `GH_APPLY_APP_PRIVATE_KEY` in `production` (the approved apply). Both environments are created by the GitHub unit. The client IDs are the repository variables `GH_PLAN_APP_CLIENT_ID` and `GH_APPLY_APP_CLIENT_ID`, managed by the GitHub unit (see "Actions variables"); on a new App, put its client ID there in a pull request. To create one, open `https://github.com/settings/apps/new` with the name, `public=false` and the permissions as URL parameters (plan App `administration=write&actions=read&issues=read`, apply App `administration=write&actions=read&issues=write`; set Variables in the form, and leave the webhook's "Active" box unticked), create it, generate a private key, install it on `matabar/matabar` only, then store the keys without printing them:
+
+  ```bash
+  gh secret set GH_PLAN_APP_PRIVATE_KEY --repo matabar/matabar --env github-plan < <downloaded .pem>
+  gh secret set GH_APPLY_APP_PRIVATE_KEY --repo matabar/matabar --env production < <downloaded .pem>
+  ```
+
+  Delete the `.pem` files afterwards. Rotation: generate a new key on the App's page, store it with the same `gh secret set`, re-run the Deploy workflow, then delete the old key on the App's page.
+- **The registrar (Namecheap)**: the four Cloud DNS name servers and the DS record (key tag, algorithm 13, digest type 2) were entered in Namecheap's web UI. The `namecheap/namecheap` provider has no DS resource, and its API only answers allow-listed client IPs, so it cannot run in CI. Both change only when the zone is recreated or its key-signing key rotates; `dnssec_ds_records` (DNS unit output) gives the DS values. Decided 2026-12-03: both stay manual. A local-only unit for the name servers would need a Namecheap API key and an IP allow-list, both made by hand, for values that almost never change.
+- **The creator's `roles/owner`** on the project, granted by Google at creation. The member is an email address, which this public repository does not hold. It is the break-glass access to everything else. Decided 2026-12-03: it stays the creator grant, outside code.
+
+## Decisions ([#100](https://github.com/matabar/matabar/issues/100))
+
+What the owner decided for each gap the inventory left open (2026-12-03):
+
+- **Site Verification web resource** (gap 2): stays a one-time fact (above).
+- **`firebase-adminsdk-fbsvc@`** (gap 5, [#95](https://github.com/matabar/matabar/issues/95) 3.1): deleted, with both role bindings removed (see "Firebase service account and Hosting permissions").
+- **The deleted default Compute service account** (gap 7): stated in code in the project unit (`google_project_default_service_accounts`, see "Project identity").
+- **`roles/owner`** (gap 8): stays the creator grant (above).
+- **CI's GitHub token** (gap 10): two GitHub Apps replaced `GH_ADMIN_TOKEN` (above, and "GitHub repositories").
+- **Registrar name servers** (gap 12): stay manual with the DS record (above).
+- **Seeding the state of a new CI unit** (gap 14): the plan identity creates a new unit's empty state through two conditional custom roles (see "State Backend"); no hand `init`.
+- **The bootstrap tier** (gap 15): stays local and owner-applied, backed up automatically, run in order by `infra:bootstrap-plan` / `infra:bootstrap-apply` (see "Bootstrap and cutover"); no scheduled local plan and no move of its state.

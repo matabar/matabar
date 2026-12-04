@@ -14,7 +14,7 @@ This skill is a checklist, not a rulebook. The rules live in `AGENTS.md` and the
 - `AGENTS.md`, "Infrastructure Conventions": "PR Checks", "Nx in credentialed jobs" and "Unit selection".
 - `AGENTS.md`, "Code Style & Conventions", "Local checks": what is an Nx target and the complete list of what stays outside Nx.
 - `AGENTS.md`, "Workflow & Git" (branch, scope `ci`, one concern per pull request) and "Secrets" / "Public repository".
-- Root `README.md`, "Nx and pull request checks"; `infra/README.md`, "Plan, deploy and drift" and "GitHub Actions identity"; `apps/home/README.md`, "Deploy" and "Roll back", for the workflow you touch.
+- `docs/development/nx-and-checks.md`; `docs/infrastructure/plan-deploy-drift.md` and `docs/infrastructure/github-actions-identity.md`; `docs/apps/home.md`, "Deploy" and "Roll back", for the workflow you touch.
 
 ## 2. Decide what kind of change it is
 
@@ -38,7 +38,7 @@ Check each item against the rule it names; do not restate the rule in comments.
 
 ## 4. Document
 
-Update the README that describes the workflow (root `README.md` for the PR checks, `infra/README.md` for plan, apply and drift, `apps/home/README.md` for deploy) in the same pull request, and `AGENTS.md` if a convention changed (`AGENTS.md`, "Documentation").
+Update the README that describes the workflow (`docs/development/nx-and-checks.md` for the PR checks, `docs/infrastructure/plan-deploy-drift.md` for plan, apply and drift, `docs/apps/home.md` for deploy) in the same pull request, and `AGENTS.md` if a convention changed (`AGENTS.md`, "Documentation").
 
 ## 5. Run the checks
 

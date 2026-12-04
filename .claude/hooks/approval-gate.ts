@@ -1,7 +1,7 @@
 // PreToolUse hook for Bash (registered in .claude/settings.json). It puts the
 // commands that change cloud, state or GitHub settings behind the owner's
 // explicit approval (AGENTS.md, "Approval gate"; the gated set is listed in
-// infra/README.md, "Approval gate"). For such a command it answers "ask", so
+// docs/infrastructure/approval-gate.md, "Approval gate"). For such a command it answers "ask", so
 // Claude Code shows its normal permission prompt with the reason; in the
 // modes where no prompt can be shown (bypassPermissions, dontAsk) it answers
 // "deny" with the same reason. Every other command gets no answer, so the
@@ -20,7 +20,7 @@
 // Apart from the repository's three Terragrunt scripts and aliases or
 // functions defined in the same line, it does not follow scripts, aliases,
 // functions or programs the command runs (see "Known bypasses" in
-// infra/README.md).
+// docs/infrastructure/index.md).
 //
 // Fail safe: unreadable input blocks (exit 2); an error inside the analysis
 // blocks (exit 2) when the command mentions a gated tool and lets it through
@@ -1362,7 +1362,7 @@ export function analyse(command: string): { findings: Finding[]; unsure: boolean
 
 const ROUTE =
   "Gated commands need the owner's explicit approval (AGENTS.md, Approval gate; " +
-  "the list and the runbook are in infra/README.md, Approval gate). " +
+  "the list and the runbook are in docs/infrastructure/approval-gate.md, Approval gate). " +
   "Only the owner approves this prompt; an agent never approves it for them.";
 
 function decide(decision: "ask" | "deny", reason: string): void {

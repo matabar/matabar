@@ -17,7 +17,7 @@ const wwwRedirect = {
 // /__/firebase/init.json is deliberately not proxied: Next answers 404, so the
 // helper always uses the API key the page passes (home-web), never a project
 // default key. The proxy forwards the browser's cookies to firebaseapp.com
-// (Google); see apps/home/README.md.
+// (Google); see docs/apps/home.md.
 const firebaseRewrites = [
   { source: "/__/auth/:path*", destination: "https://matabar-online-prod.firebaseapp.com/__/auth/:path*" },
 ]

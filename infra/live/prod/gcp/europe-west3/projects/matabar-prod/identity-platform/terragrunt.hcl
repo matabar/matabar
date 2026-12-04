@@ -43,7 +43,7 @@ inputs = {
   hosting_site_id = local.env.project_id
 
   # Google OAuth web client (public): the one console-made client
-  # (infra/README.md, "The one console exception"). Its secret must already be
+  # (docs/infrastructure/console-exception.md, "The one console exception"). Its secret must already be
   # a version of google-oauth-client-secret, or the plan fails reading it.
   google_client_id = "482460546203-tatrlh35bd5rbur6nes67i606ccm4qth.apps.googleusercontent.com"
 }

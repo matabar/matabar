@@ -1,0 +1,23 @@
+# New machine
+
+Everything the checks run comes from the dev shell (`flake.nix`, pinned by `flake.lock`). Nothing else is assumed from a contributor's own machine configuration. What a new machine needs before the setup below:
+
+| Need | Why |
+| --- | --- |
+| [Nix](https://nixos.org/download/) with flakes turned on | The dev shell. The upstream installer leaves flakes off: add `experimental-features = nix-command flakes` to `~/.config/nix/nix.conf` (the Determinate Systems installer turns them on). |
+| git | Cloning, the pre-commit hook, `infra:fmt-fix`. |
+| Docker (a running daemon) and curl | `home:image`, which is part of `bun run check`: it builds the container and smoke-tests it with curl. |
+| Network to GitHub, the Nix cache, the npm registry and Docker Hub | Installing the tools and dependencies; `tflint --init` uses the GitHub API (set `GITHUB_TOKEN` if rate-limited). |
+| Optional: [direnv](https://direnv.net) with [nix-direnv](https://github.com/nix-community/nix-direnv) | Loads the dev shell on `cd` (`.envrc`); otherwise run `nix develop`. |
+| Owner only: the Google Cloud CLI (`gcloud`) | Credentials for local `infra:tg` and the bootstrap targets; checks need none. |
+
+Then, from the repository root:
+
+```bash
+nix develop                                     # or: direnv allow
+bun install --frozen-lockfile --ignore-scripts
+bun --bun lefthook install
+bun run check
+```
+
+Bun, OpenTofu, Terragrunt, TFLint, Trivy and lychee need not be installed globally; if they are, the dev shell's copies come first on the `PATH` inside it. The git pre-commit hook and the Claude Code hooks enter the dev shell on their own when started outside it (`.github/scripts/dev-shell.sh`), so a GUI git client or a Claude Code session started from another terminal uses the pinned tools too. After a `flake.lock` bump, run `nix develop` once so the hooks find the new shell already built.

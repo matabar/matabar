@@ -1,4 +1,4 @@
-// Cases for approval-gate.ts (AGENTS.md, "Claude Code hooks"; infra/README.md,
+// Cases for approval-gate.ts (AGENTS.md, "Claude Code hooks"; docs/infrastructure/approval-gate.md,
 // "Approval gate"). Each command is piped into the hook as Claude Code's
 // PreToolUse input, as the real hook runs. "G": the hook must ask; "A": it
 // must give no decision. Run from the repository root:
