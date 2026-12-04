@@ -3,8 +3,8 @@ name: reviewer
 description:
   Reviews a pull request in matabar/matabar against REVIEW.md and returns its
   verdict (approve or changes requested, with findings). Use after the verifier
-  subagent and before auto-merge is turned on, with the pull request number. Never
-  use it on work this same agent wrote.
+  subagent and before auto-merge is turned on or the pinned merge, with the
+  pull request number. Never use it on work this same agent wrote.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
 model: inherit
