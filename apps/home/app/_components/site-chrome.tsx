@@ -1,0 +1,66 @@
+import type {User} from '@workspace/auth';
+import Link from 'next/link';
+
+import {ThemeSwitch} from './theme-switch';
+
+// Every control is at least 44px high (min-h-11), the comfortable touch size.
+const item =
+  'inline-flex min-h-11 items-center px-2 underline-offset-4 hover:underline';
+const link = `${item} text-primary`;
+
+/**
+ * The header of every site page: skip link, the home mark, and one
+ * navigation with the docs, the theme switch and the account state. The
+ * docs at /docs have their own header (Fumadocs) with the same links.
+ */
+export function SiteHeader({user}: {user: User | null}) {
+  return (
+    <>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:bg-background focus:px-3 focus:py-2"
+      >
+        Skip to content
+      </a>
+      <header className="flex flex-wrap items-center justify-between gap-x-6 px-2 text-sm">
+        <Link href="/" className={`${link} font-bold`}>
+          $ matabar.online
+        </Link>
+        <nav aria-label="Site" className="flex flex-wrap items-center gap-x-2">
+          <Link href="/docs" className={link}>
+            Docs
+          </Link>
+          <ThemeSwitch className={`${item} cursor-pointer text-primary`} />
+          {user ? (
+            <>
+              <span>
+                Signed in as <strong>{user.name ?? user.email ?? 'you'}</strong>
+              </span>
+              <Link href="/account" className={link}>
+                Account
+              </Link>
+            </>
+          ) : (
+            <Link href="/login" className={link}>
+              Sign in
+            </Link>
+          )}
+        </nav>
+      </header>
+    </>
+  );
+}
+
+/** The footer of every site page. */
+export function SiteFooter() {
+  return (
+    <footer className="flex gap-2 px-2 text-sm opacity-70">
+      <Link href="/privacy" className={item}>
+        Privacy
+      </Link>
+      <Link href="/terms" className={item}>
+        Terms
+      </Link>
+    </footer>
+  );
+}

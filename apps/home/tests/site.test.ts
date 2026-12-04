@@ -30,7 +30,7 @@ test('the sitemap lists every public page with an absolute address', () => {
 
 test('every sitemap path is an existing route', () => {
   for (const path of sitePages) {
-    const dir = path === '/' ? app : join(app, path);
+    const dir = path === '/' ? join(app, '(site)') : join(app, '(site)', path);
     expect(existsSync(join(dir, 'page.tsx'))).toBe(true);
   }
 });
