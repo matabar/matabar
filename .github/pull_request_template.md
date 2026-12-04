@@ -20,7 +20,7 @@ Closes #<!-- the intent issue this implements; see AGENTS.md,
 ### Files that change
 
 <!-- Each file or directory, and why it changes. Include the docs (AGENTS.md,
-the README of each project touched). -->
+the `docs/` page of each project touched). -->
 
 ### Order of work
 
