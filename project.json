@@ -17,13 +17,16 @@
         "{workspaceRoot}/.prettierrc.json",
         "{workspaceRoot}/.prettierignore",
         "{workspaceRoot}/package.json",
-        "{workspaceRoot}/bun.lock"
+        "{workspaceRoot}/bun.lock",
+        "{workspaceRoot}/**/*.md",
+        "{workspaceRoot}/**/*.mdx"
       ],
       "options": {
         "cwd": "{workspaceRoot}",
         "commands": [
           ".github/scripts/shell-files.sh shfmt --diff",
-          "bun --bun run prettier --check \".claude/hooks/*.ts\" \"*.mjs\""
+          "bun --bun run prettier --check \".claude/hooks/*.ts\" \"*.mjs\"",
+          "bun --bun run prettier --check \"**/*.md\""
         ],
         "parallel": false
       }
@@ -36,11 +39,20 @@
         "{workspaceRoot}/.shellcheckrc",
         {
           "runtime": "shellcheck --version"
+        },
+        "{workspaceRoot}/**/*.md",
+        "{workspaceRoot}/**/.markdownlint-cli2.jsonc",
+        {
+          "runtime": "markdownlint-cli2 --help"
         }
       ],
       "options": {
         "cwd": "{workspaceRoot}",
-        "command": ".github/scripts/shell-files.sh shellcheck"
+        "commands": [
+          ".github/scripts/shell-files.sh shellcheck",
+          "markdownlint-cli2"
+        ],
+        "parallel": false
       }
     },
     "fmt-fix": {
@@ -49,7 +61,8 @@
         "cwd": "{workspaceRoot}",
         "commands": [
           ".github/scripts/shell-files.sh shfmt --write",
-          "bun --bun run prettier --write \".claude/hooks/*.ts\" \"*.mjs\""
+          "bun --bun run prettier --write \".claude/hooks/*.ts\" \"*.mjs\"",
+          "bun --bun run prettier --write \"**/*.md\""
         ],
         "parallel": false
       }

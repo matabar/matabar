@@ -1,5 +1,9 @@
+<!-- markdownlint-disable-file MD041 -->
+
 @AGENTS.md
 
+<!-- prettier-ignore-start -->
+<!-- markdownlint-disable -->
 <!-- nx configuration start-->
 <!-- Leave the start & end comments to automatically receive updates. -->
 
@@ -24,3 +28,5 @@
 
 
 <!-- nx configuration end-->
+<!-- markdownlint-enable -->
+<!-- prettier-ignore-end -->
