@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Build the apps/home image and prove it: it serves the landing page with its
 # security headers (and the /__/auth/ Firebase helper without them),
-# /.well-known/security.txt and a /docs page, and the image holds no Node (the
-# only `node` is the symlink to bun that the official Bun image ships for
-# scripts with a node shebang). Run from the repo root.
+# /.well-known/security.txt, a /docs page and its search, and the image holds
+# no Node (the only `node` is the symlink to bun that the official Bun image
+# ships for scripts with a node shebang). Run from the repo root.
 set -euo pipefail
 
 readonly tag="home-smoke:$$"
@@ -20,7 +20,7 @@ cleanup() {
 # Globals: name, tag
 # Outputs: progress on stdout, the reason for a failure on stderr
 main() {
-  local port body www user headers txt h auth docs
+  local port body www user headers txt h auth docs search
   trap cleanup EXIT
 
   docker build -f apps/home/Dockerfile -t "${tag}" .
@@ -71,6 +71,12 @@ main() {
   docs="$(curl -fsS "http://127.0.0.1:${port}/docs/infrastructure/approval-gate")"
   if ! grep -q "Approval gate" <<< "${docs}"; then
     echo "the docs page /docs/infrastructure/approval-gate is not served" >&2
+    exit 1
+  fi
+  # The search route answers from an index built from the same pages.
+  search="$(curl -fsS "http://127.0.0.1:${port}/api/search?query=approval")"
+  if ! grep -qi "approval" <<< "${search}"; then
+    echo "the docs search /api/search finds nothing for 'approval'" >&2
     exit 1
   fi
   txt="$(curl -fsS "http://127.0.0.1:${port}/.well-known/security.txt")"
