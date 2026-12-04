@@ -532,7 +532,14 @@ class Analyser {
         // xargs always adds words from its input (stdin, a redirect, -a): a
         // gated tool run this way passes only when its verb is in the line.
         const why = xargsRisk(prog, xargsReplace(rest));
-        if (why !== null) this.gate(words, `xargs supplies ${why} from its input`);
+        if (why !== null) return this.gate(words, `xargs supplies ${why} from its input`);
+        // A program the hook does not know (a tool manager's `exec`, a task
+        // runner) may run whatever xargs feeds it: ask when the line names a
+        // gated tool.
+        const pb = prog.length > 0 ? basename(prog[0].text) : "";
+        if (pb !== "" && !KNOWN_PROGRAMS.has(pb) && !DATA_PROGRAMS.has(pb) && GATED_NAME.test(this.raw)) {
+          this.gate(words, `xargs runs ${pb}, which the hook does not know, in a line that mentions a gated tool`);
+        }
         return;
       }
       case "watch":
