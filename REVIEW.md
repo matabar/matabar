@@ -81,7 +81,7 @@ author does not choose it, and no finding is dropped.
   A correct nit is fixed in the same pull request, like any other in-scope
   finding, and blocks approval until it is fixed. Nits are not deferred and not
   capped.
-- **Out of scope**: a correct finding the change did not introduce, or that lies
+- **Out-of-scope**: a correct finding the change did not introduce, or that lies
   outside the pull request's scope (a pre-existing problem included). If it
   moves the repository in the right direction, the reviewer files a GitHub issue
   for it, and lists the issue in its verdict. Never file a duplicate: before
