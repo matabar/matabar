@@ -8,9 +8,9 @@
 - **Plan identity**: `planRunReader` gains `firebasehosting.sites.get` (plans of the Firebase Hosting site in `identity-platform`) and `serviceusage.services.list` (the drift check of the enabled API set).
 - **Apply identity**: `identityPlatformConfigAdmin` gains `firebasehosting.sites.get` and `firebasehosting.sites.update`, for the same Hosting site. The default site cannot be created or deleted.
 
-Owner steps:
+Owner steps (done on 2026-12-03; kept as the record, and as the order to follow if Firebase creates the account again):
 
-1. Remove the binding first, with user credentials (see "Bootstrap and cutover"):
+1. Remove the binding first, with user credentials (see [Bootstrap and cutover](bootstrap.md)):
    ```bash
    terragrunt --working-dir infra/live/prod/gcp/europe-west3/bootstrap/github-wif apply -target=google_project_iam_member_remove.firebase_admin_sdk_service_agent
    ```

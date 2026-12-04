@@ -1,13 +1,14 @@
 # infrastructure
 
-OpenTofu and Terragrunt configuration for the `matabar.online` stack. Terragrunt runs through Nx (`nx run infra:tg`, from this directory, with `--working-dir live/...`, or `infra:bootstrap-plan|apply` for the three bootstrap units) or, in CI, through `infra:plan` and `infra:apply`; paths below that start with `infra/` are relative to the repository root.
+OpenTofu and Terragrunt configuration for the `matabar.online` stack. Terragrunt runs through Nx (`nx run infra:tg`, from the repository root, with `--working-dir live/...`, or `infra:bootstrap-plan|apply` for the three bootstrap units) or, in CI, through `infra:plan` and `infra:apply`; paths below that start with `infra/` are relative to the repository root.
 
 This directory creates the GCP project, the remote state
-bucket, Cloud DNS for `matabar.online`, and the GitHub settings of this very
+bucket, Cloud DNS for `matabar.online`, the Cloud Run service and domain mappings,
+sign-in (Identity Platform), and the GitHub settings of this very
 repository (branch rules, the `production` environment). It does
 not run a virtual machine. It replaces the former `matabar/personal-infra` and
-`matabar/matabar.online` repositories. The static site lives in
-[`apps/home`](../apps/home.md).
+`matabar/matabar.online` repositories. The site lives in
+[`apps/home`](../apps/home.md), a Next.js app that runs on Cloud Run.
 
 This repository is public. Its history was rewritten on 2026-11-27 to drop
 author email addresses and the retired VM stack's SSH allowlist IPs. The
@@ -27,7 +28,7 @@ former repositories, including the private archive, have been deleted.
   - `infra/modules/gcp/project-checks`: read-only `check` blocks for project settings no CI unit manages (today the enabled API set)
   - `infra/modules/gcp/identity-platform`: Identity Platform (Google sign-in only), the OAuth client secret container, and the browser API key
   - `infra/modules/github/repos`: This repository: vulnerability alerts, branch rules, and the `production` and `github-plan` environments
-- `.github/workflows/`: `pr-checks` (Nx-driven fmt, validate, tflint, trivy, plus plan), `deploy` (plan and gated apply on `main`), `drift` (daily plan), and `terragrunt-run` (shared plan/apply).
+- `.github/workflows/`: `pr-checks` (every check on the affected projects, plus the infra plan; see [Nx and pull request checks](../development/nx-and-checks.md)), `deploy` (plan and gated apply on `main`), `drift` (daily plan), `terragrunt-run` (shared plan/apply) and `deploy-home` (builds and deploys the app; see [home](../apps/home.md#deploy)). See [Plan, deploy and drift](plan-deploy-drift.md).
 - `infra/live/`: Live infrastructure configurations.
   - `infra/live/prod/env.hcl`: Project id, billing account, and organization parent
   - `infra/live/prod/gcp/provider.hcl`: Generated Google provider block

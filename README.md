@@ -8,7 +8,7 @@ commit personal data.
 
 ## Layout
 
-The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `REVIEW.md`, `docs/`, `CODEOWNERS`, `flake.nix`, `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`, `bun.lock`, `nx.json`, `CLAUDE.md`, `tsconfig.common.json`, `eslint.config.mjs`, `.gitignore`, `.env.example`). Each project lives in its own directory with a short README; the guides live under [`docs/`](docs/index.md). This file stays a map.
+The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `REVIEW.md`, `docs/`, `CODEOWNERS`, `flake.nix`, `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`, `bun.lock`, `nx.json`, `CLAUDE.md`, `project.json`, `tsconfig.common.json`, `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`, `.editorconfig`, `.shellcheckrc`, `.gitignore`, `.env.example`). Each project lives in its own directory with a short README; the guides live under [`docs/`](docs/index.md). This file stays a map.
 
 | Path | Project | Docs |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `REVI
 | `packages/auth/` | Session cookie verification for apps on `matabar.online` (`@workspace/auth`) | [docs/packages/auth.md](docs/packages/auth.md) |
 | `apps/home/` | The site (project `home`): a Next.js app on Bun, built as a container for Cloud Run and serves `matabar.online` | [docs/apps/home.md](docs/apps/home.md) |
 
-CI lives in `.github/workflows/`: `pr-checks`, `deploy`, `drift` and `terragrunt-run` serve infra (see [Plan, deploy and drift](docs/infrastructure/plan-deploy-drift.md)); `deploy-home` deploys `apps/home` to Cloud Run (see [home](docs/apps/home.md#deploy)).
+CI lives in `.github/workflows/`: `pr-checks` runs every check on the affected projects (see [Nx and pull request checks](docs/development/nx-and-checks.md)); `deploy`, `drift` and `terragrunt-run` plan and apply infra (see [Plan, deploy and drift](docs/infrastructure/plan-deploy-drift.md)); `deploy-home` deploys `apps/home` to Cloud Run (see [home](docs/apps/home.md#deploy)).
 
 Future deployables go under `apps/<name>` and shared code under `packages/<name>`. A new project adds a directory; nothing existing moves (see [Adding a project](docs/development/adding-a-project.md)).
 
@@ -45,9 +45,7 @@ request per concern, reviewed against [REVIEW.md](REVIEW.md), with
 Conventional Commits. Agents follow [AGENTS.md](AGENTS.md). The details are in
 [Contributing](docs/development/contributing.md).
 
-Run the checks before pushing (inside `nix develop`, after
-`bun install --frozen-lockfile --ignore-scripts`):
-
-```bash
-bun run check
-```
+Set up a machine with [New machine](docs/getting-started/new-machine.md), and
+run the checks before pushing as described in [Nx and pull request
+checks](docs/development/nx-and-checks.md#run-the-checks-locally) (`bun run
+check` is the short form).

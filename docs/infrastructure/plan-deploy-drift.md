@@ -54,7 +54,7 @@ is not secret. Fix the project or the list,
 never the check. The unit lists `project` and `github-wif` in `dependencies`
 for ordering only. Its remote state was seeded once by hand with `init`
 (2026-12-03), before the plan identity could create a new unit's state (see
-"State Backend").
+[State Backend](state-backend.md)).
 
 A daily plan, also available from the Actions tab, plans every CI-managed
 unit. Drift opens or updates an issue titled `Drift detected in matabar`
@@ -79,5 +79,5 @@ providers (labels `dependencies`, `infra`). One `directories` glob covers every
 module under `infra/modules/*/*`, so a new module needs no config change, and
 provider bumps across modules arrive as one grouped pull request. Dependabot
 only applies labels that already exist; the GitHub unit manages them
-(`issue_labels`, see "GitHub repositories"). `CODEOWNERS` requests
+(`issue_labels`, see [GitHub repositories](github-repositories.md)). `CODEOWNERS` requests
 review from `@matabar`.

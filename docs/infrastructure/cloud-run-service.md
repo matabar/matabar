@@ -1,6 +1,6 @@
 # Cloud Run service (`home`)
 
-Two CI-applied units in `europe-west4` (see "Cloud Run foundation" for the bootstrap prerequisites they rely on):
+Two CI-applied units in `europe-west4` (see [Cloud Run foundation](cloud-run-foundation.md) for the bootstrap prerequisites they rely on):
 
 - `artifact-registry`: the Docker repository `home`. The deploy service account may push (`roles/artifactregistry.writer` on this repository only). Cleanup policy: keep the 10 most recent versions, delete anything older than 30 days. Reading is the Cloud Run service agent's job; it works in the same project without a grant.
 - `cloud-run/home`: the Cloud Run v2 service `home`: scale to zero, at most 2 instances, 1 CPU and 512 Mi, runs as the runtime service account `home-run` (created by `github-wif`; its only role is `homeAuthUsers`). **Unauthenticated invocations are allowed on purpose** (`allUsers` has `roles/run.invoker`): it is a public website. The Trivy checks in this repository have nothing for Cloud Run, so no exception is needed; if a future Trivy version adds one, put a single inline `#trivy:ignore` with this reason on that resource. The deploy service account gets `roles/run.developer` on this service only (it cannot change its IAM policy).
@@ -11,7 +11,7 @@ The service ran from the placeholder until the first deploy (the deploy workflow
 
 ## Production addresses `matabar.online` and `www.matabar.online`
 
-Phase 2 of [#64](https://github.com/matabar/matabar/issues/64) ([#66](https://github.com/matabar/matabar/issues/66)). `cloud-run/apex-domain` and `cloud-run/www-domain` map the apex and `www` to the service `home`. The apply service account is already a verified owner of `matabar.online`, so they need no owner step. (Their remote state was seeded by hand with `init` before the plan identity could create a new unit's state; see "State Backend".)
+Phase 2 of [#64](https://github.com/matabar/matabar/issues/64) ([#66](https://github.com/matabar/matabar/issues/66)). `cloud-run/apex-domain` and `cloud-run/www-domain` map the apex and `www` to the service `home`. The apply service account is already a verified owner of `matabar.online`, so they need no owner step. (Their remote state was seeded by hand with `init` before the plan identity could create a new unit's state; see [State Backend](state-backend.md).)
 
 The mappings were created before the cutover, while DNS still pointed at the old host. Their `resource_records` list the records the DNS unit publishes; the cutover copied them. Google issues each managed certificate only after DNS points at it, so HTTPS on the apex fails for roughly 15 to 40 minutes after the cutover apply (plus resolver caching of the old records, TTL 3600). `www` is served by the same app, which redirects it to the apex (see [home docs](../apps/home.md)).
 

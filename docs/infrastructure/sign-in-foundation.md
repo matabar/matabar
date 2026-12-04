@@ -7,7 +7,7 @@ What the bootstrap change contains:
 - `projects/matabar-prod/project` enables `identitytoolkit.googleapis.com` (Identity Platform; initializing it needs the project's billing, which is already linked), `secretmanager.googleapis.com` (the OAuth client secret) and `apikeys.googleapis.com` (the browser API key of the sign-in page).
 - `bootstrap/github-wif` adds:
   - **Apply roles** for the `identity-platform` unit. Two custom roles:
-    - `identityPlatformConfigAdmin`: `firebaseauth.configs.create|get|update|getSecret`. It covers initializing Identity Platform and configuring the Google provider. (Later also `firebasehosting.sites.get|update`; see "Firebase service account and Hosting permissions".) `roles/identityplatform.admin` would also give CI every user and the power to create sessions.
+    - `identityPlatformConfigAdmin`: `firebaseauth.configs.create|get|update|getSecret`. It covers initializing Identity Platform and configuring the Google provider. (Later also `firebasehosting.sites.get|update`; see [Firebase service account and Hosting permissions](firebase-service-account.md).) `roles/identityplatform.admin` would also give CI every user and the power to create sessions.
     - `secretContainersAdmin`: secrets `create|get|list|update|delete|getIamPolicy|setIamPolicy` and versions `get|list|access`. CI can create the secret container, grant access to it and read the value for the provider. It cannot add, disable or destroy versions; `roles/secretmanager.admin` could.
 
     Plus `roles/serviceusage.apiKeysAdmin` for the browser key.
