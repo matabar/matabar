@@ -48,7 +48,7 @@
       "cache": false,
       "options": {
         "cwd": "{workspaceRoot}",
-        "command": "apps/home/scripts/image-smoke.sh"
+        "command": "apps/home/scripts/check-bun-tag.sh && apps/home/scripts/image-smoke.sh"
       }
     },
     "links-external": {
