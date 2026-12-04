@@ -1,14 +1,14 @@
 # GitHub repositories
 
-`infra/live/prod/github/repos` uses the `integrations/github` provider. The
-token is the `GITHUB_TOKEN` environment variable. In CI it is an installation
-token of one of two GitHub Apps, minted for this repository only: the plan App
-for the drift and Deploy plans (pull request and branch plans get no GitHub
-token and leave this unit out), the apply App for the approved apply (see GitHub
-Apps in [Outside code](outside-code.md)). An App token cannot create a
-repository under a personal account; none is needed, since the unit imports the
-one that holds this code. The token is not a Terraform variable and is not
-written to state.
+`infra/live/prod/github/repos` uses the `integrations/github` provider (and
+`Mastercard/restapi` for one setting, below). The token is the `GITHUB_TOKEN`
+environment variable. In CI it is an installation token of one of two GitHub
+Apps, minted for this repository only: the plan App for the drift and Deploy
+plans (pull request and branch plans get no GitHub token and leave this unit
+out), the apply App for the approved apply (see GitHub Apps in
+[Outside code](outside-code.md)). An App token cannot create a repository under
+a personal account; none is needed, since the unit imports the one that holds
+this code. The token is not a Terraform variable and is not written to state.
 
 The unit imports `matabar/matabar` (public, so rulesets and environment
 reviewers work on GitHub Free).
@@ -38,10 +38,30 @@ blocks ([#100](https://github.com/matabar/matabar/issues/100)):
   `.github/dependabot.yml` uses all four. GitHub's default labels
   (`accessibility`, `bug` and the rest) are left unmanaged.
 
+Private vulnerability reporting is on
+([#202](https://github.com/matabar/matabar/issues/202)): it is the `Contact` of
+the site's `security.txt`
+([#194](https://github.com/matabar/matabar/issues/194)), which names no mailbox.
+No `integrations/github` release manages it (6.13.0 has no argument or resource
+for it), so a `restapi_object` of the `Mastercard/restapi` provider (pinned to
+3.0.0, used for nothing else) sets it through the REST API: `PUT`
+`/repos/matabar/matabar/private-vulnerability-reporting` turns it on, `GET`
+reads `{"enabled": ...}`, so the drift plan shows a change if it is turned off
+by hand, and `DELETE` turns it off on destroy. The unit's generated provider
+block points the provider at `https://api.github.com` only, and Terragrunt hands
+it the same `GITHUB_TOKEN` as `REST_API_BEARER`, for OpenTofu commands only, so
+the token is still not a Terraform variable and is not written to state or a
+plan. It needs no App permission beyond Administration, which both Apps hold.
+When a provider release ships
+`github_repository_private_vulnerability_reporting`
+([integrations/terraform-provider-github#2969](https://github.com/integrations/terraform-provider-github/pull/2969)),
+the setting moves to it and the `restapi` provider is removed
+([#222](https://github.com/matabar/matabar/issues/222)).
+
 Not managed by provider 6.13.0, so recorded here instead: secret scanning
 non-provider patterns (off; the argument exists but the provider neither sends
-nor reads it), validity checks (off) and private vulnerability reporting (off).
-Change them only together with a provider version that manages them.
+nor reads it) and validity checks (off). Change them only together with a
+provider version that manages them.
 
 `main` requires a pull request, linear history (squash merges only, so the pull
 request title is the commit subject), and rejects force pushes. It also requires
@@ -76,12 +96,12 @@ recreate those repositories or reuse their resource addresses.
 App permissions (repository permissions; Metadata read comes with every App).
 Each line is what the unit manages and the endpoints it calls:
 
-| Permission     | Plan App | Apply App | Used for                                                                                                                                                                                        |
-| -------------- | -------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Administration | write    | write     | repository settings (including `security_and_analysis`), vulnerability alerts, Dependabot security updates, the ruleset, Actions and workflow permissions, creating or updating the environment |
-| Actions        | read     | read      | reading the environment and its branch policy                                                                                                                                                   |
-| Variables      | read     | write     | the Actions variables ([#107](https://github.com/matabar/matabar/pull/107))                                                                                                                     |
-| Issues         | read     | write     | the labels ([#108](https://github.com/matabar/matabar/pull/108))                                                                                                                                |
+| Permission     | Plan App | Apply App | Used for                                                                                                                                                                                                                         |
+| -------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Administration | write    | write     | repository settings (including `security_and_analysis`), vulnerability alerts, private vulnerability reporting, Dependabot security updates, the ruleset, Actions and workflow permissions, creating or updating the environment |
+| Actions        | read     | read      | reading the environment and its branch policy                                                                                                                                                                                    |
+| Variables      | read     | write     | the Actions variables ([#107](https://github.com/matabar/matabar/pull/107))                                                                                                                                                      |
+| Issues         | read     | write     | the labels ([#108](https://github.com/matabar/matabar/pull/108))                                                                                                                                                                 |
 
 Nothing else: no Contents, Environments, Secrets or Workflows permission, and no
 webhook. The plan App needs Administration **write** although it never writes:
