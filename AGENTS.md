@@ -149,13 +149,13 @@ mistake made twice is added here in the same pull request that fixes it):
   section. CI, which installs from `flake.lock`, stays the arbiter. The checks
   are Nx targets declared in each project's `project.json` (`infra`: `fmt`,
   `validate`, `tflint`, `trivy`; `home`: `lint`, `typecheck`, `test`, `build`,
-  `image`, advisory `links-external`; `ui`: `lint`, `typecheck`; `auth`: `lint`,
-  `typecheck`, `test`; `repo`, the root project for repo-wide files: `fmt`
-  (shfmt, Prettier) and `lint` (ShellCheck, markdownlint-cli2) on every tracked
-  shell script or Markdown file, and the `docs/` sidebar JSON). So is every
-  other task that works on the repo's own files: `infra:plan`, `infra:apply`,
-  `infra:fmt-fix`, `repo:fmt-fix` (shfmt in place), `infra:tg` (manual
-  Terragrunt, refuses `CI=true`), `infra:bootstrap-plan` and
+  `image`, advisory `links-external`; `ui`: `lint`, `typecheck`, `test`; `auth`:
+  `lint`, `typecheck`, `test`; `repo`, the root project for repo-wide files:
+  `fmt` (shfmt, Prettier) and `lint` (ShellCheck, markdownlint-cli2) on every
+  tracked shell script or Markdown file, and the `docs/` sidebar JSON). So is
+  every other task that works on the repo's own files: `infra:plan`,
+  `infra:apply`, `infra:fmt-fix`, `repo:fmt-fix` (shfmt in place), `infra:tg`
+  (manual Terragrunt, refuses `CI=true`), `infra:bootstrap-plan` and
   `infra:bootstrap-apply` (the three bootstrap units in apply order, local only,
   refuse `CI=true`). These targets are the only definition of the commands:
   change them there and keep the workflow a thin caller. **What stays outside
@@ -166,6 +166,9 @@ mistake made twice is added here in the same pull request that fixes it):
   `nx-affected-projects.sh`, `find-open-issue.sh` and `render-drift-issue.sh`
   (they write workflow outputs, call `gh`, or render the drift issue body in the
   `issue` job of `drift.yml`, which installs no Nx); the glue script
+  `delete-leftover-branches.sh` (the `cleanup` job of `branch-cleanup.yml`,
+  which deletes leftover branches with the job token and installs no Nx, see
+  `docs/development/branch-cleanup.md`); the glue script
   `nix-drop-access-token.sh` (it removes the job token that
   `cachix/install-nix-action` writes into the Nix configuration, once the dev
   shell is realised, and fails if the configuration is missing); the `nx.json`
@@ -595,6 +598,10 @@ mistake made twice is added here in the same pull request that fixes it):
     the definition text and `REVIEW.md`, and says so in the pull request.
   - **Stack dependent work**. Branch from the previous PR and target that
     branch. Independent work branches from `main`.
+  - **Leftover branches**: never delete branches by hand or ask the owner to.
+    The `Branch cleanup` workflow deletes them by the rule in
+    `docs/development/branch-cleanup.md`; keep a pull request open (a draft is
+    enough) for a branch that must outlive a day without a push or commit.
   - **NO DIRECT COMMITS TO MAIN**: Committing directly to the `main` branch is
     strictly forbidden.
   - **Enforcement**: The `protect-main` ruleset requires pull requests. The

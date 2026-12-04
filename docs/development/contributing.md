@@ -8,7 +8,8 @@ one, in the order a change goes.
   `Closes #<n>`. See "Intent lives in GitHub issues" under Planning & Strategy.
 - **Branch**: a [Conventional Branch](https://conventionalbranch.org/) name
   (`<type>/<description>`, for example `feature/add-login-page`), one concern
-  per pull request, never `main`. See "Branching" under Workflow & Git.
+  per pull request, never `main`. See "Branching" under Workflow & Git. Leftover
+  branches are deleted automatically; see [Branch cleanup](branch-cleanup.md).
 - **Commits and title**: Conventional Commits with one stable scope per project;
   the pull request title becomes the commit subject, because pull requests are
   squash-merged only. See "Commits" and "Commit scopes".

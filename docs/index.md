@@ -18,6 +18,8 @@ README that links here. Agent rules stay at the repository root
   detection and the local check commands.
 - [Adding a project](development/adding-a-project.md)
 - [Git hooks](development/git-hook.md)
+- [Branch cleanup](development/branch-cleanup.md): how leftover branches are
+  deleted.
 - [AI agent conventions](development/ai-agents.md): rules, hooks, skills and
   subagents.
 

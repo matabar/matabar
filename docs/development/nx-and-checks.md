@@ -11,7 +11,7 @@ caching is local only (`.nx/`, gitignored).
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
 | `infra`                      | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only); `bootstrap-plan`, `bootstrap-apply` (the three bootstrap units in order, local only) | `type:infra`, `scope:platform` |
 | `home`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network)                                       | `type:app`, `scope:home`       |
-| `ui`                         | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`                                                                                                                                                                | `type:package`, `scope:ui`     |
+| `ui`                         | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test` (theme contrast guard)                                                                                                                                 | `type:package`, `scope:ui`     |
 | `auth`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`                                                                                                                                                        | `type:package`, `scope:auth`   |
 | `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2); `fmt-fix` (all in place)                  | `type:repo`, `scope:repo`      |
 
@@ -53,7 +53,8 @@ Nx before authentication, run one `nx run infra:<mode>` after it, no
 `affected`/`show`/`graph`, no Nx Cloud, daemon, cache or dotenv loading, and an
 `nx-config` job that rejects `plugins` in `nx.json`. Outside Nx stay only
 published actions, toolchain install/bootstrap, the glue scripts
-`nx-affected-projects.sh`, `find-open-issue.sh` and `render-drift-issue.sh`, the
+`nx-affected-projects.sh`, `find-open-issue.sh`, `render-drift-issue.sh` and
+`delete-leftover-branches.sh` ([Branch cleanup](branch-cleanup.md)), the
 `nx.json` check, the convention scripts `check-branch-name.sh` (the `branch`
 job) and `check-commit-message.sh` (the `title` job), and the Lefthook hooks
 (the `main` guard, `format-staged.sh`, and the commit message and branch name
