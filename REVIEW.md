@@ -121,12 +121,13 @@ Findings:
 `approve` only when there is no open Important or Nit finding, every
 Out-of-scope finding has an issue (filed now or already open) listed in the
 verdict, and the whole diff was read. `approve` covers only the `Head` SHA: the
-author pins auto-merge to it, and any later commit needs a fresh review
-(`AGENTS.md`, Workflow & Git, "Review and merge flow"). Write `Findings: none`
-when empty. A finding without a file and line is not actionable; for the pull
-request body or a commit message, name that instead of a path. The author fixes
-the in-scope findings and asks for a fresh review; the author does not classify
-findings or file issues, and the reviewer does not fix anything.
+author pins auto-merge (or the merge) to it, and any later commit needs a fresh
+review (`AGENTS.md`, Workflow & Git, "Review and merge flow"). Write
+`Findings: none` when empty. A finding without a file and line is not
+actionable; for the pull request body or a commit message, name that instead of
+a path. The author fixes the in-scope findings and asks for a fresh review; the
+author does not classify findings or file issues, and the reviewer does not fix
+anything.
 
 A mistake found twice goes into `AGENTS.md`, "Things agents get wrong" (Start
 here), in the pull request that fixes it, so the next change avoids it.
