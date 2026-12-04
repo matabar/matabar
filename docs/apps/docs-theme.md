@@ -35,9 +35,11 @@ quickly.
 The site switches with a `.dark` class on `<html>`, set by `next-themes` through
 Fumadocs' `RootProvider` in the root layout (`attribute: class`, default
 `system`). The `prefers-color-scheme` media query in `apps/home/app/globals.css`
-goes. Visitors get a light, dark and system switch in the site header and in the
-docs sidebar; the default stays the system setting. Fumadocs' `RootProvider`
-toggles the theme on the `d` key by default; it is turned off
+goes, and so does its `color-scheme: light dark` line: `next-themes` sets
+`color-scheme` from the chosen theme, so native controls and scrollbars follow
+the switch. Visitors get a light, dark and system switch in the site header and
+in the docs sidebar; the default stays the system setting. Fumadocs'
+`RootProvider` toggles the theme on the `d` key by default; it is turned off
 (`theme.hotKey: false`), so a stray key press does not change the theme.
 
 Why: Fumadocs, `packages/ui` and shadcn's `dark:` variants all key on the class,
@@ -58,10 +60,11 @@ possible.
 Today `packages/ui/src/styles/globals.css` holds every shadcn token (light in
 `:root`, dark in `.dark`, sidebar tokens included), and
 `apps/home/app/globals.css` overrides only `--background`, `--foreground` and
-`--primary` inside a `prefers-color-scheme` media query. Those three overrides
-move into the existing `packages/ui` file, which also gets the site's values for
-the remaining tokens in both schemes, including the `--sidebar-*` tokens (the
-prototype's docs sidebar was still stock shadcn grey). That one file is where
+`--primary` (light in `:root`, dark inside a `prefers-color-scheme` media
+query). Both sets of those three overrides move into the existing `packages/ui`
+file, which also gets the site's values for the remaining tokens in both
+schemes, including the `--sidebar-*` tokens (the prototype's docs sidebar was
+still stock shadcn grey). That one file is where
 [#183](https://github.com/matabar/matabar/issues/183) sets its contrast-checked
 values. The docs import Fumadocs' `fumadocs-ui/css/shadcn.css` preset, which
 maps each `--color-fd-*` token to the shadcn token of the same name, so the docs
