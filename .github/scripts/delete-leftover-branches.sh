@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+#
+# Deletes leftover branches in this repository. A branch is a leftover when it
+# is not the default branch, not protected, not the head or the base of an
+# open pull request, and either
+#   - still points at the head commit of a closed or merged pull request from
+#     the same repository, or
+#   - has had no push and no commit for MIN_IDLE_HOURS (the newer of its last
+#     push, from the repository activity API, and its head commit date).
+# Each deletion is logged with its commit, so a branch can be restored with
+# `git push origin <sha>:refs/heads/<name>`. Run by the `cleanup` job in
+# .github/workflows/branch-cleanup.yml; see docs/development/branch-cleanup.md.
+#
+# Env: GITHUB_REPOSITORY    owner/name
+#      GH_TOKEN             token with contents: write, pull-requests: read
+#      DRY_RUN              "true" to only log what would be deleted
+#      MIN_IDLE_HOURS       idle window, default 24
+#      GITHUB_STEP_SUMMARY  optional; the deletions are appended to it
+
+set -euo pipefail
+
+# Exported so the jq filters can read it as env.REPO.
+export REPO="${GITHUB_REPOSITORY:?owner/name}"
+readonly REPO
+readonly DRY_RUN="${DRY_RUN:-false}"
+readonly MIN_IDLE_HOURS="${MIN_IDLE_HOURS:-24}"
+readonly SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+#######################################
+# Encodes a branch name for a REST path, one segment at a time.
+# Arguments:
+#   Branch name.
+# Outputs:
+#   The encoded name to stdout.
+#######################################
+encode_ref() {
+  jq -rn --arg ref "$1" '$ref | split("/") | map(@uri) | join("/")'
+}
+
+#######################################
+# Prints the latest of a branch's last push and its head commit date.
+# Globals:
+#   REPO
+# Arguments:
+#   Branch name.
+#   Head commit SHA.
+# Outputs:
+#   Seconds since the epoch to stdout.
+#######################################
+last_activity() {
+  local name="$1"
+  local sha="$2"
+  local committed
+  local pushed
+  local latest
+
+  committed="$(gh api "repos/${REPO}/commits/${sha}" --jq '.commit.committer.date')"
+  pushed="$(gh api "repos/${REPO}/activity?ref=refs/heads/$(encode_ref "${name}")&per_page=1" \
+    --jq '.[0].timestamp // empty')"
+  latest="$(date -d "${committed}" +%s)"
+  if [[ -n "${pushed}" && "$(date -d "${pushed}" +%s)" -gt "${latest}" ]]; then
+    latest="$(date -d "${pushed}" +%s)"
+  fi
+  echo "${latest}"
+}
+
+#######################################
+# Checks right before a deletion that the branch has not moved and that no
+# open pull request uses it, in case one was opened during the run.
+# Globals:
+#   REPO
+# Arguments:
+#   Branch name.
+#   Head commit SHA seen when the branches were listed.
+# Returns:
+#   0 if the branch can still be deleted, 1 otherwise.
+#######################################
+still_leftover() {
+  local name="$1"
+  local sha="$2"
+  local current
+  local open
+
+  current="$(gh api "repos/${REPO}/branches/$(encode_ref "${name}")" --jq '.commit.sha')"
+  [[ "${current}" == "${sha}" ]] || return 1
+  open="$(BRANCH="${name}" gh api "repos/${REPO}/pulls?state=open&per_page=100" \
+    --paginate \
+    --jq '.[] | select(.head.ref == env.BRANCH or .base.ref == env.BRANCH) | .number')"
+  [[ -z "${open}" ]]
+}
+
+#######################################
+# Deletes one branch, or logs it in a dry run.
+# Globals:
+#   REPO
+#   DRY_RUN
+#   SUMMARY
+# Arguments:
+#   Branch name.
+#   Head commit SHA.
+#   Reason, for the log.
+# Outputs:
+#   One log line to stdout and one to the job summary.
+#######################################
+delete_branch() {
+  local name="$1"
+  local sha="$2"
+  local reason="$3"
+
+  if ! still_leftover "${name}" "${sha}"; then
+    echo "Kept ${name}: it moved or an open pull request uses it now."
+    return 0
+  fi
+  if [[ "${DRY_RUN}" == "true" ]]; then
+    echo "Would delete ${name} at ${sha}: ${reason}."
+    echo "- would delete \`${name}\` at \`${sha}\`: ${reason}" >> "${SUMMARY}"
+    return 0
+  fi
+  gh api -X DELETE "repos/${REPO}/git/refs/heads/$(encode_ref "${name}")" > /dev/null
+  echo "Deleted ${name} at ${sha}: ${reason}."
+  echo "- deleted \`${name}\` at \`${sha}\`: ${reason}" >> "${SUMMARY}"
+}
+
+main() {
+  local default_branch
+  local in_use
+  local closed
+  local branches
+  local now
+  local name
+  local sha
+  local protected
+  local pr
+  local idle_hours
+
+  default_branch="$(gh api "repos/${REPO}" --jq '.default_branch')"
+  # Heads and bases of open pull requests from this repository, one per line.
+  in_use="$(gh api "repos/${REPO}/pulls?state=open&per_page=100" --paginate \
+    --jq '.[] | (select(.head.repo.full_name == env.REPO) | .head.ref), .base.ref')"
+  # "<branch> <sha> <number>" for each closed or merged pull request from this
+  # repository; a branch name has no spaces.
+  closed="$(gh api "repos/${REPO}/pulls?state=closed&per_page=100" --paginate \
+    --jq '.[] | select(.head.repo.full_name == env.REPO)
+      | "\(.head.ref) \(.head.sha) \(.number)"')"
+  branches="$(gh api "repos/${REPO}/branches?per_page=100" --paginate \
+    --jq '.[] | [.name, .commit.sha, (.protected | tostring)] | @tsv')"
+  now="$(date +%s)"
+
+  echo "## Branch cleanup" >> "${SUMMARY}"
+  while IFS=$'\t' read -r name sha protected; do
+    if [[ "${name}" == "${default_branch}" || "${protected}" == "true" ]]; then
+      echo "Kept ${name}: default or protected."
+      continue
+    fi
+    if grep -qxF -- "${name}" <<< "${in_use}"; then
+      echo "Kept ${name}: an open pull request uses it."
+      continue
+    fi
+    pr="$(awk -v name="${name}" -v sha="${sha}" \
+      '$1 == name && $2 == sha { print $3; exit }' <<< "${closed}")"
+    if [[ -n "${pr}" ]]; then
+      delete_branch "${name}" "${sha}" "pull request #${pr} is closed or merged"
+      continue
+    fi
+    idle_hours="$(((now - $(last_activity "${name}" "${sha}")) / 3600))"
+    if ((idle_hours >= MIN_IDLE_HOURS)); then
+      delete_branch "${name}" "${sha}" "no push or commit for ${idle_hours} hours"
+    else
+      echo "Kept ${name}: active ${idle_hours} hours ago."
+    fi
+  done <<< "${branches}"
+}
+
+main "$@"

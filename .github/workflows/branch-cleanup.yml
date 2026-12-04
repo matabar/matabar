@@ -1,0 +1,48 @@
+name: Branch cleanup
+
+# Deletes leftover branches; the rule is in
+# .github/scripts/delete-leftover-branches.sh and
+# docs/development/branch-cleanup.md. Only the schedule (default branch) and
+# a manual dispatch from the default branch start it; it has no pull request
+# trigger, so a fork cannot reach its write token.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only log what would be deleted
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: branch-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: cleanup
+    # A dispatch on another branch would run that branch's script with the
+    # write token. A scheduled run always has the default branch, main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      # Only the cleanup script is needed from the repository.
+      - name: Checkout scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Delete leftover branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+          MIN_IDLE_HOURS: "24"
+        run: .github/scripts/delete-leftover-branches.sh
