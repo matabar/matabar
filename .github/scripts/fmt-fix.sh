@@ -8,7 +8,6 @@ set -euo pipefail
 
 repo_root="$(git rev-parse --show-toplevel)"
 readonly repo_root
-readonly repo_root
 cd "${repo_root}/infra"
 
 files="${1:-}"

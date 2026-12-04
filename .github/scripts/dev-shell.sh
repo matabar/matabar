@@ -33,5 +33,4 @@ fi
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly root
-readonly root
 exec nix develop "${root}" --command "$@"
