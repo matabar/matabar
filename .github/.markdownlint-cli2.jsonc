@@ -1,0 +1,5 @@
+{
+  // The pull request template is a body, not a page: it starts with a hidden
+  // comment and no H1 title.
+  "config": { "MD041": false }
+}

@@ -6,15 +6,15 @@ keeps a short README that links here. Agent rules stay at the repository root
 
 ## Getting started
 
-- [New machine](getting-started/new-machine.md): what to install, then the
-  setup commands.
+- [New machine](getting-started/new-machine.md): what to install, then the setup
+  commands.
 
 ## Development
 
 - [Contributing](development/contributing.md): intent issues, pull requests,
   review, branches and commits.
-- [Nx and pull request checks](development/nx-and-checks.md): targets,
-  affected detection and the local check commands.
+- [Nx and pull request checks](development/nx-and-checks.md): targets, affected
+  detection and the local check commands.
 - [Adding a project](development/adding-a-project.md)
 - [Git hooks](development/git-hook.md)
 - [AI agent conventions](development/ai-agents.md): rules, hooks, skills and
