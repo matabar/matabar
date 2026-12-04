@@ -619,7 +619,8 @@ mistake made twice is added here in the same pull request that fixes it):
 - **Atomicity**: One logical change per commit.
 - **Worktrees**: When creating git worktrees (`/worktree`, split-to-PRs,
   parallel feature work):
-  - Use the **git branch name** as the worktree directory name.
+  - Use the **git branch name** as the worktree directory name (the slash in
+    `<type>/<description>` nests the directory: `feature/dns-zone`).
   - Do **not** prefix with PR numbers (`pr1-`, `pr2-`, etc.).
   - Path pattern: `~/.cursor/worktrees/<WORKTREE_ID>/<branch-name>/` (e.g.
     `dns-zone`, not `pr1-dns-zone`).

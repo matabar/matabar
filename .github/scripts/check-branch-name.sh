@@ -7,10 +7,12 @@
 # `chore`), and the description is lowercase letters, digits, hyphens and dots,
 # with no leading, trailing or consecutive hyphens or dots, for example
 # `feature/issue-123-new-login` or `release/v1.2.0`. The spec's trunk names
-# (`master`, `develop`) are not used here and `main` is not a working branch. The spec's optional AI agent
-# source prefixes (`ai/`, `claude/`, `codex/`, `copilot/`, `cursor/`) are
-# rejected on purpose, by the owner's decision: agents name branches like
-# everyone else, by purpose.
+# (`master`, `develop`) are not used here and `main` is not a working branch.
+# The spec's optional AI agent source prefixes (`ai/`, `claude/`, `codex/`,
+# `copilot/`, `cursor/`) are rejected on purpose, by the owner's decision:
+# agents name branches like everyone else, by purpose. Keep AI_PREFIXES below
+# and AGENTS.md in step with this list.
+#
 # Dependabot's own branches (`dependabot/...`) pass only when Dependabot is the
 # author, so the prefix is not a way around the rule.
 #
