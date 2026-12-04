@@ -5,8 +5,8 @@ import {join} from 'node:path';
 // Guards the WCAG 2.2 AA contrast of the theme tokens in both schemes: 4.5:1
 // for text (1.4.3) and 3:1 for the boundary of a UI component (1.4.11). The
 // pairs mirror how the site and the shadcn Button use the tokens; a pair that
-// draws on a translucent fill (`bg-destructive/10`, `hover:bg-primary/80`) is
-// checked on that fill laid over the page background.
+// draws on a translucent fill (`bg-destructive/10`) is checked on that fill
+// laid over the page background.
 
 type Rgba = {r: number; g: number; b: number; a: number};
 
@@ -26,10 +26,14 @@ const css = readFileSync(
   'utf8',
 );
 
-/** The custom properties of the first top-level rule with this selector. */
+/**
+ * The custom properties of the first top-level rule with this selector. The
+ * rule ends at its first `}`, so the theme file must keep comments and values
+ * in these rules free of braces.
+ */
 function tokens(selector: string): Map<string, string> {
   const start = css.search(
-    new RegExp(`^${selector.replace('.', '\\.')} \\{`, 'm'),
+    new RegExp(`^${selector.replaceAll('.', '\\.')} \\{`, 'm'),
   );
   if (start < 0) throw new Error(`no ${selector} rule in globals.css`);
   const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
