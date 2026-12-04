@@ -1,13 +1,15 @@
 import type {Metadata} from 'next';
 import Link from 'next/link';
 
+import {siteName, siteUrl} from '../../lib/site';
+
 /** Page metadata with its own canonical address and link preview. */
 export function documentMetadata(
   path: string,
   title: string,
   description: string,
 ): Metadata {
-  const url = `https://matabar.online${path}`;
+  const url = `${siteUrl}${path}`;
   return {
     title: `${title} · matabar.online`,
     description,
@@ -15,8 +17,16 @@ export function documentMetadata(
     openGraph: {
       title: `${title} · matabar.online`,
       description,
+      siteName,
       url,
       type: 'website',
+    },
+    // Metadata is merged one level deep, so a page that sets openGraph or
+    // twitter must repeat the layout's fields it wants to keep.
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} · matabar.online`,
+      description,
     },
   };
 }
