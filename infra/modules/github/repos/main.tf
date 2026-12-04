@@ -22,11 +22,14 @@ resource "github_repository" "this" {
   has_wiki     = false
 
   # Squash only: the pull request title becomes the commit subject, so the
-  # title check covers every commit on main.
+  # title check covers every commit on main. Auto-merge stands in for the merge
+  # queue, which GitHub offers only to organization-owned repositories (#224):
+  # agents arm it after review and GitHub merges once ci is green on an
+  # up-to-date branch.
   allow_merge_commit     = false
   allow_squash_merge     = true
   allow_rebase_merge     = false
-  allow_auto_merge       = false
+  allow_auto_merge       = true
   delete_branch_on_merge = true
   allow_update_branch    = true
 
