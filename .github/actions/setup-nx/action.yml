@@ -20,6 +20,8 @@ runs:
     # No cache: some jobs run with cloud credentials.
     - name: Install Nix
       uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      with:
+        extra_nix_config: lazy-trees = true
     # Realises the dev shell now (everything downloads here, before any
     # authentication) and exports its PATH and variables to the later steps.
     - name: Load dev shell
