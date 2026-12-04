@@ -224,6 +224,10 @@ mistake made twice is added here in the same pull request that fixes it):
     `README.md` stays a short map: what the repo is, the layout, a summary of
     the contribution workflow, and links into `docs/`. Update the page of the
     project you change.
+  - `docs/` is also served at `matabar.online/docs` by `apps/home` (Fumadocs;
+    `docs/apps/home.md`, "Docs"): each page starts with its `#` title and no
+    frontmatter, links are relative to the file as GitHub reads them, and
+    `docs/meta.json` orders the top level of the sidebar.
   - Plan documentation updates as first-class citizens in every task.
 
 ## Infrastructure Conventions

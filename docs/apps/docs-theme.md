@@ -7,8 +7,9 @@ A decision of the `home` app: how the planned Fumadocs documentation, served by
 implementation issues ([#183](https://github.com/matabar/matabar/issues/183),
 [#188](https://github.com/matabar/matabar/issues/188),
 [#190](https://github.com/matabar/matabar/issues/190) and the docs migration,
-[#207](https://github.com/matabar/matabar/issues/207)) follow it. Nothing here
-is built yet; this page is the target.
+[#207](https://github.com/matabar/matabar/issues/207)) follow it. The `/docs`
+route itself is built (see [home, Docs](home.md#docs)); the rest of this page is
+the target.
 
 ## Evidence
 
@@ -98,10 +99,11 @@ Rejected: turning Fumadocs' nav off and rendering the site header above
 
 ### Hosting
 
-The docs are a `/docs` route in `apps/home`: content under
-`apps/home/content/docs`, a `docs` layout with Fumadocs' `DocsLayout`, and its
-search route under `app/api/`. One Cloud Run service, one deploy, one set of
-security headers (#194) and one `robots.ts` and `sitemap.ts`
+The docs are a `/docs` route in `apps/home`: content read from the repository's
+`docs/` folder (kept there as the one source, which GitHub also renders, instead
+of a copy under `apps/home/content/docs`), a `docs` layout with Fumadocs'
+`DocsLayout`, and its search route under `app/api/`. One Cloud Run service, one
+deploy, one set of security headers (#194) and one `robots.ts` and `sitemap.ts`
 ([#187](https://github.com/matabar/matabar/issues/187)), which lists the docs
 pages from Fumadocs' page source.
 

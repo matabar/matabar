@@ -13,6 +13,8 @@ RUN bun install --frozen-lockfile --ignore-scripts --filter home
 COPY apps/home apps/home
 COPY packages/ui packages/ui
 COPY packages/auth packages/auth
+# The Markdown that /docs renders (apps/home/source.config.ts reads ../../docs).
+COPY docs docs
 RUN cd apps/home && bun --bun run next build
 
 FROM oven/bun:1.4.4-slim

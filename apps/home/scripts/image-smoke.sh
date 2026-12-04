@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Build the apps/home image and prove it: it serves the landing page with its
-# security headers (and the /__/auth/ Firebase helper without them) and
-# /.well-known/security.txt, and the image holds no Node (the only `node` is
-# the symlink to bun that the official Bun image ships for scripts with a node
-# shebang). Run from the repo root.
+# security headers (and the /__/auth/ Firebase helper without them),
+# /.well-known/security.txt and a /docs page, and the image holds no Node (the
+# only `node` is the symlink to bun that the official Bun image ships for
+# scripts with a node shebang). Run from the repo root.
 set -euo pipefail
 
 readonly tag="home-smoke:$$"
@@ -63,6 +63,12 @@ main() {
     "http://127.0.0.1:${port}/__/auth/iframe" || true)"
   if grep -qi '^reporting-endpoints: csp="/api/csp-report"' <<< "${auth}"; then
     echo "the Firebase helper got the site's security headers" >&2
+    exit 1
+  fi
+  # The docs are prerendered into the image from docs/.
+  if ! curl -fsS "http://127.0.0.1:${port}/docs/infrastructure/approval-gate" \
+    | grep -q "Approval gate"; then
+    echo "the docs page /docs/infrastructure/approval-gate is not served" >&2
     exit 1
   fi
   txt="$(curl -fsS "http://127.0.0.1:${port}/.well-known/security.txt")"

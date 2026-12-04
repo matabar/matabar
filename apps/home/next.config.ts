@@ -1,4 +1,5 @@
 import path from 'node:path';
+import {createMDX} from 'fumadocs-mdx/next';
 import type {NextConfig} from 'next';
 
 import {SECURITY_HEADERS_SOURCE, securityHeaders} from './lib/security-headers';
@@ -51,4 +52,8 @@ const nextConfig: NextConfig = {
   rewrites: async () => firebaseRewrites,
 };
 
-export default nextConfig;
+// Fumadocs MDX compiles the docs/ Markdown for the /docs pages (see
+// source.config.ts) and writes its generated index to .source/.
+const withMDX = createMDX();
+
+export default withMDX(nextConfig);
