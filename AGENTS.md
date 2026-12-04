@@ -447,7 +447,11 @@ mistake made twice is added here in the same pull request that fixes it):
   reach the files.
 - **Public repository**: `matabar/matabar` is public. Never commit personal data
   either: email addresses, home or office IPs, or anything identifying beyond
-  the GitHub login. Commit with the GitHub noreply address.
+  the GitHub login. Commit with the GitHub noreply address. Pull request
+  attribution names only the GitHub login, as `_Requested by **@<login>**_`,
+  with the HTML comment kept before it; a personal name in a pull request body
+  or commit message is a finding. The reviewer applies this (`REVIEW.md`,
+  "Before you start").
 
 ## CI Workflows
 
