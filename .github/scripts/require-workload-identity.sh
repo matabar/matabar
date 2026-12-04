@@ -6,7 +6,7 @@
 #      SERVICE_ACCOUNT  service account email
 set -euo pipefail
 
-if [ -z "${PROVIDER:-}" ] || [ -z "${SERVICE_ACCOUNT:-}" ]; then
+if [[ -z "${PROVIDER:-}" ]] || [[ -z "${SERVICE_ACCOUNT:-}" ]]; then
   echo "Set the WIF_PLAN_* or WIF_APPLY_* repository variables from the github-wif outputs."
   exit 1
 fi
