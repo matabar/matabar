@@ -1714,6 +1714,13 @@ function parseXargs(args: Word[]): {prog: Word[]; repl: string | null} {
         XARGS_LONG_VALUED.some(o => o.startsWith(name))
       )
         k++;
+      // --max-lines, and --max-args other than 1, turn the replace string
+      // off: GNU xargs keeps the option written last, with a warning.
+      if (name.length >= 5 && 'max-lines'.startsWith(name)) repl = null;
+      if (name.length >= 5 && 'max-args'.startsWith(name)) {
+        const n = value ?? args[k]?.text;
+        if (n !== '1') repl = null;
+      }
       continue;
     }
     for (let c = 1; c < t.length; c++) {
@@ -1722,10 +1729,13 @@ function parseXargs(args: Word[]): {prog: Word[]; repl: string | null} {
       if (XARGS_SHORT_VALUED.includes(ch)) {
         const value = tail !== '' ? tail : args[++k]?.text;
         if (ch === 'I' || ch === 'J') repl = value ?? null;
+        // -L, and -n other than 1, turn the replace string off (see above).
+        if (ch === 'L' || (ch === 'n' && value !== '1')) repl = null;
         break;
       }
       if (XARGS_SHORT_OPTIONAL.includes(ch)) {
         if (ch === 'i') repl = tail !== '' ? tail : '{}';
+        if (ch === 'l') repl = null;
         break;
       }
     }
@@ -1756,7 +1766,7 @@ function xargsSedRisk(args: Word[], repl: string | null): string | null {
       const head = t.slice(0, at);
       const inPlace = head.match(/^--([a-z-]+)=/);
       const suffix =
-        /^-[^efli]*i/.test(head) ||
+        /^-[^-efli][^efli]*i|^-i/.test(head) ||
         (inPlace !== null && 'in-place'.startsWith(inPlace[1]));
       if (at === 0 || (t.startsWith('-') && !suffix))
         return 'the sed script or an option';
@@ -1775,18 +1785,17 @@ function xargsSedRisk(args: Word[], repl: string | null): string | null {
 
 // GNU sed's arguments, read as its getopt does: the script words (the
 // `-e`/`--expression` values, or else the first operand), whether a script
-// comes from a file (`-f`/`--file`) and the files named, the operands,
-// and the index of the `--` that ended the options (the length when none
-// did; a `--` that is an option's value does not count). Long options may be shortened to any
-// unambiguous prefix (`--expr`, `--fil`, `--l`); in a short-option group the
-// first of e, f, l takes the rest of the word or the next word, and i takes
-// the rest as its backup suffix. A word that holds an option's value keeps
-// its `dynamic` mark.
+// comes from a file (`-f`/`--file`) and the files named, and the index of
+// the `--` that ended the options (the length when none did; a `--` that is
+// an option's value does not count). Long options may be shortened to any
+// unambiguous prefix (`--expr`, `--fil`, `--l`); in a short-option group
+// the first of e, f, l takes the rest of the word or the next word, and i
+// takes the rest as its backup suffix. A word that holds an option's value
+// keeps its `dynamic` mark.
 function parseSed(rest: Word[]): {
   scripts: Word[];
   fromFile: boolean;
   scriptFiles: string[];
-  operands: Word[];
   end: number;
 } {
   const scripts: Word[] = [];
@@ -1834,7 +1843,7 @@ function parseSed(rest: Word[]): {
   }
   if (scripts.length === 0 && !fromFile && operands.length > 0)
     scripts.push(operands[0]);
-  return {scripts, fromFile, scriptFiles, operands, end};
+  return {scripts, fromFile, scriptFiles, end};
 }
 
 const TF_READ = new Set(
