@@ -3,8 +3,8 @@ name: reviewer
 description:
   Reviews a pull request in matabar/matabar against REVIEW.md and returns its
   verdict (approve or changes requested, with findings). Use after the verifier
-  subagent and before every squash-merge, with the pull request number. Never
-  use it on work this same agent wrote.
+  subagent and before auto-merge is turned on or the pinned merge, with the
+  pull request number. Never use it on work this same agent wrote.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
 model: inherit
@@ -36,7 +36,10 @@ edit, commit, push, merge, approve on GitHub, or change cloud or GitHub state.
    not allowed and prompts (the approval gate covers it). Any other `gh api`
    call is not allowed. Run nothing else; if you need more, say so in the
    verdict.
-4. If `ci` is still running, say so; never approve while it runs or is red.
+4. If `ci` is still running, say so; never approve while it runs or is red. Put
+   the head SHA you reviewed (`head.sha` of the pull request, read again just
+   before you answer) on the verdict's `Head` line; if it changed while you
+   reviewed, review the new head.
 5. Classify each finding as `REVIEW.md`, "Severity" sets out. You decide the
    scope; the author does not.
 6. For each Out-of-scope finding, first list the open issues
