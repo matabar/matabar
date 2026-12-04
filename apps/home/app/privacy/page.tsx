@@ -67,9 +67,10 @@ export default function Privacy() {
         matabar.online and its subdomains. It is a signed token that contains
         your account id, email address, name and picture address; scripts on the
         pages cannot read it. It lasts 14 days, is removed when you log out, and
-        is needed for sign-in to work. While you sign in, in a pop-up or in this
-        tab, the sign-in may keep temporary state in this site&apos;s browser
-        storage. There are no other cookies and no tracking.
+        is needed for sign-in to work. While you sign in, whether in a pop-up or
+        by a full-page redirect to Google, the sign-in may keep temporary state
+        in this site&apos;s browser storage. There are no other cookies and no
+        tracking.
       </p>
 
       <h2>Deleting your account</h2>
