@@ -60,6 +60,11 @@ const DANGEROUS_VERBS = new Set([
   "infra:bootstrap-apply",
   "infra:tg",
 ]);
+// GNU sed's `e` command: at the start of the script or after `;`, a newline,
+// `{`, `}`, `!` or an address (a line number, `$`, a `/regex/`).
+const SED_EXEC = /(?:^|[;\n{}!$\d/,])\s*e(?:\s|;|}|$)/;
+// The `e` flag of `s`: `s<d>...<d>...<d>` followed by flags that include e.
+const SED_S_EXEC = /s([^\s\\\w])(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1[a-zA-Z0-9]*e/;
 // Programs whose arguments are data, never a command to run.
 const DATA_PROGRAMS = new Set(
   (
@@ -602,10 +607,48 @@ class Analyser {
       if (GATED_NAME.test(all)) this.gate(words, `${name} code that mentions a gated tool`);
       return;
     }
+    if (name === "sed" || name === "gsed") return this.sed(words, rest, seg);
     if (DATA_PROGRAMS.has(name)) return;
     // Unknown program (find -exec, ssh, direnv exec, tmux, ...): look for a
     // gated program or a command string among its arguments, leniently.
     this.scan(rest);
+  }
+
+  // GNU sed runs shell commands: the `e` command (`1e terragrunt apply`, or a
+  // bare `e`, which runs the pattern space, so the input is the command) and
+  // the `e` flag of `s///e`. Ask when the script may hold either, or comes
+  // from a file (`-f`), and the line (heredocs and the input of a pipe
+  // included) mentions a gated tool. Other sed scripts are data.
+  sed(words: Word[], rest: Word[], seg: Seg): void {
+    const scripts: string[] = [];
+    let fromFile = false;
+    let explicit = false;
+    const positional: string[] = [];
+    for (let k = 0; k < rest.length; k++) {
+      const t = rest[k].text;
+      if (t === "-e" || t === "--expression") {
+        explicit = true;
+        scripts.push(rest[++k]?.text ?? "");
+      } else if (t.startsWith("--expression=")) {
+        explicit = true;
+        scripts.push(t.slice("--expression=".length));
+      } else if (/^-[a-zA-Z]*e./.test(t) && !t.startsWith("--")) {
+        explicit = true;
+        scripts.push(t.slice(t.indexOf("e") + 1));
+      } else if (t === "-f" || t === "--file" || t.startsWith("--file=") || /^-[a-zA-Z]*f/.test(t) && !t.startsWith("--")) {
+        fromFile = true;
+        if (t === "-f" || t === "--file") k++;
+      } else if (t === "-l" || t === "--line-length") {
+        k++;
+      } else if (!t.startsWith("-") || t === "-") {
+        positional.push(t);
+      }
+    }
+    if (!explicit && !fromFile && positional.length > 0) scripts.push(positional[0]);
+    if (!explicit && !fromFile && positional.length === 0 && rest.some((x) => x.dynamic)) fromFile = true;
+    const runs = fromFile || rest.some((x) => x.dynamic) || scripts.some((x) => SED_EXEC.test(x) || SED_S_EXEC.test(x));
+    const all = [this.raw, ...seg.bodies].join("\n");
+    if (runs && GATED_NAME.test(all)) this.gate(words, "a sed script that can run a command (the e command or flag) in a line that mentions a gated tool");
   }
 
   // Generic lenient scan of an unknown program's arguments.
