@@ -32,4 +32,5 @@ if [[ -n "${MATABAR_DEV_SHELL:-}" ]] || ! command -v nix > /dev/null 2>&1; then
 fi
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly root
 exec nix develop "${root}" --command "$@"

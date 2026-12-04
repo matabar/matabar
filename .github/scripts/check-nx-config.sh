@@ -5,7 +5,7 @@
 # repo. This check does not call Nx, because it guards Nx's own configuration.
 set -euo pipefail
 
-file="${1:-nx.json}"
+readonly file="${1:-nx.json}"
 bad=$(jq -r 'keys | map(select(IN("plugins", "tasksRunnerOptions", "nxCloudId", "nxCloudAccessToken", "nxCloudUrl", "nxCloudEncryptionKey", "extends", "cacheDirectory", "sync"))) | join(", ")' "${file}")
 if [[ -n "${bad}" ]]; then
   echo "${file} must not set: ${bad} (see AGENTS.md, PR Checks)." >&2

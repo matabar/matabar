@@ -13,7 +13,7 @@
       ],
       "options": {
         "cwd": "{workspaceRoot}",
-        "command": "git ls-files -z -- '*.sh' | xargs -0 shfmt --diff"
+        "command": ".github/scripts/shell-files.sh shfmt --diff"
       }
     },
     "lint": {
@@ -26,14 +26,14 @@
       ],
       "options": {
         "cwd": "{workspaceRoot}",
-        "command": "git ls-files -z -- '*.sh' | xargs -0 shellcheck"
+        "command": ".github/scripts/shell-files.sh shellcheck"
       }
     },
     "fmt-fix": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "{workspaceRoot}",
-        "command": "git ls-files -z -- '*.sh' | xargs -0 shfmt --write"
+        "command": ".github/scripts/shell-files.sh shfmt --write"
       }
     }
   }

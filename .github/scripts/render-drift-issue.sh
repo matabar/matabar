@@ -37,6 +37,9 @@ print_log() {
   fi
 }
 
+# Read the drifting units from the plan log and write the issue body.
+# Globals: PLAN_LOG, OUT, run_url, changes, log_limit
+# Outputs: the issue body to OUT; the findings on stdout
 main() {
   local findings units size truncated
   # One line per finding: "- `<unit>`: <plan summary or failed check>".

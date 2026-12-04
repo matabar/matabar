@@ -14,6 +14,9 @@ cleanup() {
   docker rmi "${tag}" > /dev/null 2>&1 || true
 }
 
+# Build, run and probe the image; exits non-zero on the first failed check.
+# Globals: name, tag
+# Outputs: progress on stdout, the reason for a failure on stderr
 main() {
   local port body www user
   trap cleanup EXIT

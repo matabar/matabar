@@ -32,6 +32,9 @@ render_markdown() {
   } > "${out}/plan.md"
 }
 
+# Run Terragrunt for MODE, tee its log, and set the `changes` output.
+# Globals: mode, repo_root, log, out, TG_FILTER, GITHUB_OUTPUT
+# Outputs: the Terragrunt log on stdout; changes=<bool> to GITHUB_OUTPUT
 main() {
   local changes
   mkdir -p "${out}"

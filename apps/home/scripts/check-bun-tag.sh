@@ -10,6 +10,7 @@ set -euo pipefail
 
 readonly dockerfile="apps/home/Dockerfile"
 want="$(bun --version)"
+readonly want
 
 lines="$(grep -n -i -E 'oven/bun|^[[:space:]]*from[[:space:]]' "${dockerfile}" || true)"
 [[ -n "${lines}" ]] || {
