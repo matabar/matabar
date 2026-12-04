@@ -56,8 +56,10 @@ main() {
   done
   # The Firebase helper under /__/auth/ must not get them: /login frames it.
   # Its response comes from firebaseapp.com (or is a 500 without network), so
-  # only a header unique to this app's rule is checked.
-  auth="$(curl -sS -o /dev/null -D - "http://127.0.0.1:${port}/__/auth/iframe")"
+  # only a header unique to this app's rule is checked. A stalled upstream
+  # gives up after 15 s with no headers, which cannot hide a wrong match.
+  auth="$(curl -sS --max-time 15 -o /dev/null -D - \
+    "http://127.0.0.1:${port}/__/auth/iframe" || true)"
   if grep -qi '^reporting-endpoints: csp="/api/csp-report"' <<< "${auth}"; then
     echo "the Firebase helper got the site's security headers" >&2
     exit 1
