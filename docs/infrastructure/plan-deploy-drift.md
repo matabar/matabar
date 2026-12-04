@@ -1,7 +1,7 @@
 # Plan, deploy and drift
 
 The infra jobs `fmt`, `validate`, `tflint`, `trivy`, and `plan / terragrunt`
-run only when `infra` is affected (Nx decides: see the root README; the four checks are `infra` targets in `infra/project.json`, run with `bun --bun nx run infra:<target>`). Otherwise they report as skipped, which
+run only when `infra` is affected (Nx decides: see [Nx and pull request checks](../development/nx-and-checks.md); the four checks are `infra` targets in `infra/project.json`, run with `bun --bun nx run infra:<target>`). Otherwise they report as skipped, which
 counts as passing. Validate uses `-backend=false` and the committed provider
 lock. `plan` uses Workload Identity and does not lock state.
 

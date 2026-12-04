@@ -55,7 +55,7 @@ locals {
   site_verification_txt = "\"google-site-verification=QqxHlART57RagrPJu5Pf0w9t2rXrJ1-fGHdVaiq7dsA\""
 
   # Off until a forwarder is chosen. Turning this on publishes ImprovMX MX
-  # and SPF records and does not create the ImprovMX account. See docs/infrastructure/index.md.
+  # and SPF records and does not create the ImprovMX account. See docs/infrastructure/dns.md.
   enable_email_forwarding = false
 
   email_forwarding_spf = "\"v=spf1 include:spf.improvmx.com ~all\""

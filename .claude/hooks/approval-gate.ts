@@ -20,7 +20,7 @@
 // Apart from the repository's three Terragrunt scripts and aliases or
 // functions defined in the same line, it does not follow scripts, aliases,
 // functions or programs the command runs (see "Known bypasses" in
-// docs/infrastructure/index.md).
+// docs/infrastructure/approval-gate.md).
 //
 // Fail safe: unreadable input blocks (exit 2); an error inside the analysis
 // blocks (exit 2) when the command mentions a gated tool and lets it through
