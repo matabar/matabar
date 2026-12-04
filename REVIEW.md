@@ -31,18 +31,22 @@ Claude's managed Code Review on GitHub reads this file from the root of the base
 
 ## Severity
 
-- **Important**: the change breaks behaviour, leaks data or a secret, breaks a rule in `AGENTS.md`, or does not do what the issue asks. Blocks approval.
-- **Nit**: wording, naming, a small improvement. At most five, the most useful first; never blocks.
-- **Pre-existing**: a real problem the change did not introduce. Report it as a follow-up; never blocks.
+Every finding is one of three kinds. The rule for each kind is fixed here; the author does not choose it, and no finding is dropped.
+
+- **Important**: the change breaks behaviour, leaks data or a secret, breaks a rule in `AGENTS.md`, or does not do what the issue asks. It is fixed in the pull request and blocks approval.
+- **Nit**: wording, naming, a small improvement inside the pull request's scope. A correct nit is fixed in the same pull request, like any other in-scope finding, and blocks approval until it is fixed. Nits are not deferred and not capped.
+- **Out of scope**: a correct finding the change did not introduce, or that lies outside the pull request's scope (a pre-existing problem included). If it moves the repository in the right direction, the reviewer files a GitHub issue for it (after checking no open issue already covers it) and lists the issue in its verdict. A finding covered by an issue that is already open is listed with that issue's number instead of a new one. A filed out-of-scope finding does not block approval. It is never silently dropped.
+
+Scope is decided by the reviewer, not by the author. The implementing agent fixes in-scope findings and cannot reclassify a finding as out of scope. If the author disagrees with a finding, it says so in its reply for the next review round, with the reason, and the reviewer decides in that round.
 
 ## What you return
 
 ```text
 Verdict: approve | changes requested
 Findings:
-- [Important|Nit|Pre-existing] path/to/file:line - what is wrong, and the concrete case where it fails or the rule it breaks
+- [Important|Nit|Out-of-scope] path/to/file:line - what is wrong, and the concrete case where it fails or the rule it breaks; for Out-of-scope, the issue filed or already open, as #n and its link
 ```
 
-`approve` only when there is no Important finding and the whole diff was read. Write `Findings: none` when empty. A finding without a file and line is not actionable; for the pull request body or a commit message, name that instead of a path. The author fixes the findings and asks for a fresh review; the reviewer does not fix them.
+`approve` only when there is no open Important or Nit finding, every Out-of-scope finding has an issue (filed now or already open) listed in the verdict, and the whole diff was read. Write `Findings: none` when empty. A finding without a file and line is not actionable; for the pull request body or a commit message, name that instead of a path. The author fixes the in-scope findings and asks for a fresh review; the author does not classify findings or file issues, and the reviewer does not fix anything.
 
 A mistake found twice goes into `AGENTS.md`, "Things agents get wrong" (Start here), in the pull request that fixes it, so the next change avoids it.
