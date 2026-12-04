@@ -1,5 +1,14 @@
+import type {Metadata} from 'next';
+
 import {Landing} from './_components/landing';
 import {currentUser} from '../lib/server';
+import {openGraph} from '../lib/site';
+
+// The home page is the canonical address of the site; other pages set their own.
+export const metadata: Metadata = {
+  alternates: {canonical: '/'},
+  openGraph: {...openGraph, url: '/'},
+};
 
 export default async function Page({
   searchParams,
