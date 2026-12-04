@@ -511,6 +511,8 @@ const issueCases: Array<[string, string]> = [
     'P',
     'gh api -X POST repos/matabar/matabar/issues -q .number --silent -f title=x',
   ],
+  // Quoting the program name still runs gh itself.
+  ['P', '"gh" api -X POST repos/matabar/matabar/issues -f title=x'],
   // File and stdin input, headers, other hosts.
   ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x -F body=@.env'],
   [
@@ -629,7 +631,6 @@ const issueCases: Array<[string, string]> = [
   ['G', 'command gh api -X POST repos/matabar/matabar/issues -f title=x'],
   ['G', '/tmp/gh api -X POST repos/matabar/matabar/issues -f title=x'],
   ['G', './gh api -X POST repos/matabar/matabar/issues -f title=x'],
-  ['G', '"gh" api -X POST repos/matabar/matabar/issues -f title=x'],
   ['G', "bash -c 'gh api -X POST repos/matabar/matabar/issues -f title=x'"],
   ['G', "eval 'gh api -X POST repos/matabar/matabar/issues -f title=x'"],
   [
