@@ -9,10 +9,10 @@ set -euo pipefail
 
 files=""
 for f in "$@"; do
-  case "$f" in
-    *[!A-Za-z0-9._/-]*) echo "pre-commit: skipping $f (characters outside [A-Za-z0-9._/-])" >&2 ;;
-    *) files="${files:+$files,}$f" ;;
+  case "${f}" in
+    *[!A-Za-z0-9._/-]*) echo "pre-commit: skipping ${f} (characters outside [A-Za-z0-9._/-])" >&2 ;;
+    *) files="${files:+${files},}${f}" ;;
   esac
 done
-[ -n "$files" ] || exit 0
-exec bun --bun nx run infra:fmt-fix --files="$files"
+[[ -n "${files}" ]] || exit 0
+exec bun --bun nx run infra:fmt-fix --files="${files}"
