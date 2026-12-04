@@ -28,7 +28,7 @@ export function loginReason(returnTo: string): string {
 export function LoginReason({returnTo}: {returnTo: string | null}) {
   if (returnTo === null) return null;
   return (
-    <p role="status" className="mb-8 font-medium">
+    <p role="status" className="mb-4 font-medium">
       {loginReason(returnTo)}
     </p>
   );
