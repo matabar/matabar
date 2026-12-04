@@ -714,7 +714,7 @@ class Analyser {
         return this.program(r.slice(1), seg, strict, assigns); // r[0] is the duration
       }
       case 'xargs': {
-        const {prog, repl} = parseXargs(rest);
+        const {prog, repl, appends} = parseXargs(rest);
         // With a replace string in the program word (`xargs -Ised sed apply`),
         // the input chooses the program.
         if (repl !== null && repl !== '' && prog[0]?.text.includes(repl))
@@ -728,7 +728,7 @@ class Analyser {
         // sed fed by xargs: the input may become its script or an option.
         const pb0 = prog.length > 0 ? basename(prog[0].text) : '';
         if (pb0 === 'sed' || pb0 === 'gsed') {
-          const sedWhy = xargsSedRisk(prog.slice(1), repl);
+          const sedWhy = xargsSedRisk(prog.slice(1), repl, appends);
           const all = [this.raw, ...seg.bodies].join('\n');
           if (sedWhy !== null && GATED_NAME.test(all))
             this.gate(
@@ -1694,33 +1694,48 @@ const XARGS_LONG_VALUED = [
   'process-slot-var',
 ];
 
-// An xargs command line split into the program it runs (with its arguments)
-// and the replace string (-I, -J, -i, --replace, short groups such as -rI{}
-// and long prefixes such as --repl=@@ included), or null when there is none.
-function parseXargs(args: Word[]): {prog: Word[]; repl: string | null} {
+// An xargs command line split into the program it runs (with its arguments),
+// the replace string (-I, -J, -i, --replace, short groups such as -rI{} and
+// long prefixes such as --repl=@@ included), or null when there is none, and
+// whether xargs may still append its input at the end although a replace
+// string is set. GNU xargs keeps the last of a replace option and -L, -l,
+// --max-lines or -n/--max-args (with a warning), so one of those written
+// after it turns the replace string off; BSD xargs keeps both. Such a line
+// is judged both ways.
+function parseXargs(args: Word[]): {
+  prog: Word[];
+  repl: string | null;
+  appends: boolean;
+} {
   let repl: string | null = null;
+  let appends = false;
+  const done = (prog: Word[]) => ({
+    prog,
+    repl,
+    appends: repl === null || appends,
+  });
   for (let k = 0; k < args.length; k++) {
     const t = args[k].text;
-    if (t === '--') return {prog: args.slice(k + 1), repl};
-    if (!t.startsWith('-') || t === '-') return {prog: args.slice(k), repl};
+    if (t === '--') return done(args.slice(k + 1));
+    if (!t.startsWith('-') || t === '-') return done(args.slice(k));
     if (t.startsWith('--')) {
       const m = t.match(/^--([a-z-]+)(?:=(.*))?$/s);
       if (!m) continue;
       const [, name, value] = m;
-      if ('replace'.startsWith(name)) repl = value ?? '{}';
-      else if (
+      if ('replace'.startsWith(name)) {
+        repl = value ?? '{}';
+        appends = false;
+      } else if (
         value === undefined &&
         !'max-lines'.startsWith(name) &&
         XARGS_LONG_VALUED.some(o => o.startsWith(name))
       )
         k++;
-      // --max-lines, and --max-args other than 1, turn the replace string
-      // off: GNU xargs keeps the option written last, with a warning.
-      if (name.length >= 5 && 'max-lines'.startsWith(name)) repl = null;
-      if (name.length >= 5 && 'max-args'.startsWith(name)) {
-        const n = value ?? args[k]?.text;
-        if (n !== '1') repl = null;
-      }
+      if (
+        name.length >= 5 &&
+        ('max-lines'.startsWith(name) || 'max-args'.startsWith(name))
+      )
+        appends = true;
       continue;
     }
     for (let c = 1; c < t.length; c++) {
@@ -1728,19 +1743,24 @@ function parseXargs(args: Word[]): {prog: Word[]; repl: string | null} {
       const tail = t.slice(c + 1);
       if (XARGS_SHORT_VALUED.includes(ch)) {
         const value = tail !== '' ? tail : args[++k]?.text;
-        if (ch === 'I' || ch === 'J') repl = value ?? null;
-        // -L, and -n other than 1, turn the replace string off (see above).
-        if (ch === 'L' || (ch === 'n' && value !== '1')) repl = null;
+        if (ch === 'I' || ch === 'J') {
+          repl = value ?? null;
+          appends = false;
+        }
+        if (ch === 'L' || ch === 'n') appends = true;
         break;
       }
       if (XARGS_SHORT_OPTIONAL.includes(ch)) {
-        if (ch === 'i') repl = tail !== '' ? tail : '{}';
-        if (ch === 'l') repl = null;
+        if (ch === 'i') {
+          repl = tail !== '' ? tail : '{}';
+          appends = false;
+        }
+        if (ch === 'l') appends = true;
         break;
       }
     }
   }
-  return {prog: [], repl};
+  return done([]);
 }
 
 // What xargs could supply to a sed it runs (`args` are sed's arguments), or
@@ -1751,7 +1771,11 @@ function parseXargs(args: Word[]): {prog: Word[]; repl: string | null} {
 // sed reads options after operands. Without one, xargs appends the input as
 // words at the end: the script when the line gives none, and options unless
 // the line ends sed's options with `--`.
-function xargsSedRisk(args: Word[], repl: string | null): string | null {
+function xargsSedRisk(
+  args: Word[],
+  repl: string | null,
+  appends: boolean,
+): string | null {
   const sed = parseSed(args);
   if (repl !== null && repl !== '') {
     // Before the `--` that ends sed's options, the input may become an
@@ -1775,8 +1799,8 @@ function xargsSedRisk(args: Word[], repl: string | null): string | null {
       return 'the sed script or an option';
     if (sed.scriptFiles.some(f => f.includes(repl)))
       return 'the sed script file';
-    return null;
   }
+  if (!appends) return null;
   // Without a replace string xargs appends its input at the end.
   if (sed.scripts.length === 0 && !sed.fromFile) return 'the sed script';
   if (sed.end === args.length) return 'sed options (such as -e)';
