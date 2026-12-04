@@ -34,43 +34,52 @@ export default async function AccountPage() {
         <dd className="[overflow-wrap:anywhere]">{user.email ?? '—'}</dd>
       </dl>
 
-      <p className="mb-10">
-        <Link
-          href="/logout?return=/"
-          className="text-primary underline underline-offset-4"
-        >
-          Log out
-        </Link>
-      </p>
+      <section className="mb-10">
+        <h2 className="mb-2 text-lg font-bold">Log out</h2>
+        <p className="mb-4">
+          Removes the session cookie from this browser and revokes your sessions
+          in other browsers: they can no longer delete the account, and they
+          expire within 14 days.
+        </p>
+        <form method="post" action="/api/logout">
+          <input type="hidden" name="return" value="/" />
+          <Button type="submit" size="lg">
+            Log out
+          </Button>
+        </form>
+      </section>
 
-      <h2 className="mb-2 text-lg font-bold">Delete account</h2>
-      <p className="mb-4">
-        Removes your account and everything the site keeps about you (see the{' '}
-        <Link
-          href="/privacy"
-          className="text-primary underline underline-offset-4"
-        >
-          privacy notice
-        </Link>
-        ) from Identity Platform at once, and logs you out. Sessions in other
-        browsers can no longer manage the account. This cannot be undone;
-        signing in again later creates a new, empty account.
-      </p>
-      <form method="post" action="/api/account/delete" className="space-y-4">
-        <label className="flex items-start gap-2">
-          <input
-            type="checkbox"
-            name="confirm"
-            value="delete"
-            required
-            className="mt-1"
-          />
-          <span>I want to delete my account.</span>
-        </label>
-        <Button type="submit" variant="destructive" size="lg">
-          Delete account
-        </Button>
-      </form>
+      <section className="rounded-lg border border-destructive p-6">
+        <h2 className="mb-2 text-lg font-bold text-destructive">Danger zone</h2>
+        <h3 className="mb-2 font-bold">Delete account</h3>
+        <p className="mb-4">
+          Removes your account and everything the site keeps about you (see the{' '}
+          <Link
+            href="/privacy"
+            className="text-primary underline underline-offset-4"
+          >
+            privacy notice
+          </Link>
+          ) from Identity Platform at once, and logs you out. Sessions in other
+          browsers can no longer manage the account. This cannot be undone;
+          signing in again later creates a new, empty account.
+        </p>
+        <form method="post" action="/api/account/delete" className="space-y-4">
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              name="confirm"
+              value="delete"
+              required
+              className="mt-1"
+            />
+            <span>I want to delete my account.</span>
+          </label>
+          <Button type="submit" variant="destructive" size="lg">
+            Delete account
+          </Button>
+        </form>
+      </section>
     </main>
   );
 }
