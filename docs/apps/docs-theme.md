@@ -8,7 +8,7 @@ implementation issues ([#183](https://github.com/matabar/matabar/issues/183),
 [#188](https://github.com/matabar/matabar/issues/188),
 [#190](https://github.com/matabar/matabar/issues/190) and the docs migration,
 [#207](https://github.com/matabar/matabar/issues/207)) follow it. Nothing here
-is built yet; this page is the target.
+is built yet except the dark mode and tokens of #183; this page is the target.
 
 ## Evidence
 
@@ -42,6 +42,13 @@ in the docs sidebar; the default stays the system setting. Fumadocs'
 `RootProvider` toggles the theme on the `d` key by default; it is turned off
 (`theme.hotKey: false`), so a stray key press does not change the theme.
 
+Status: [#183](https://github.com/matabar/matabar/issues/183) sets the class
+with `next-themes`' own `ThemeProvider` in the root layout and removes the media
+query; Fumadocs' `RootProvider`, which wraps `next-themes`, takes its place when
+the docs arrive. The switch comes with the site header of
+[#188](https://github.com/matabar/matabar/issues/188); until then the site
+always follows the system.
+
 Why: Fumadocs, `packages/ui` and shadcn's `dark:` variants all key on the class,
 so one mechanism serves site and docs. In the prototype the class alone made the
 shadcn dark tokens apply, which gave the "Continue with Google" button dark text
@@ -57,18 +64,15 @@ possible.
 
 ### Tokens
 
-Today `packages/ui/src/styles/globals.css` holds every shadcn token (light in
-`:root`, dark in `.dark`, sidebar tokens included), and
-`apps/home/app/globals.css` overrides only `--background`, `--foreground` and
-`--primary` (light in `:root`, dark inside a `prefers-color-scheme` media
-query). Both sets of those three overrides move into the existing `packages/ui`
-file, which also gets the site's values for the remaining tokens in both
-schemes, including the `--sidebar-*` tokens (the prototype's docs sidebar was
-still stock shadcn grey). That one file is where
-[#183](https://github.com/matabar/matabar/issues/183) sets its contrast-checked
-values. The docs import Fumadocs' `fumadocs-ui/css/shadcn.css` preset, which
-maps each `--color-fd-*` token to the shadcn token of the same name, so the docs
-follow the site with no second copy.
+`packages/ui/src/styles/globals.css` holds every shadcn token, light in `:root`
+and dark in `.dark`, with the site's values in both schemes, including the
+`--sidebar-*` tokens (the prototype's docs sidebar was still stock shadcn grey);
+`apps/home/app/globals.css` overrides none. Done in
+[#183](https://github.com/matabar/matabar/issues/183), which set the
+contrast-checked values and a test that guards them (see
+[ui](../packages/ui.md), "Theme"). The docs import Fumadocs'
+`fumadocs-ui/css/shadcn.css` preset, which maps each `--color-fd-*` token to the
+shadcn token of the same name, so the docs follow the site with no second copy.
 
 Rejected: a hand-written `--color-fd-*` map (a second copy of the palette) and a
 stock Fumadocs preset (the docs would not look like the site).

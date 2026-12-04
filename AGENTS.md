@@ -142,18 +142,18 @@ mistake made twice is added here in the same pull request that fixes it):
   section. CI, which installs from `flake.lock`, stays the arbiter. The checks
   are Nx targets declared in each project's `project.json` (`infra`: `fmt`,
   `validate`, `tflint`, `trivy`; `home`: `lint`, `typecheck`, `test`, `build`,
-  `image`, advisory `links-external`; `ui`: `lint`, `typecheck`; `auth`: `lint`,
-  `typecheck`, `test`; `repo`, the root project for repo-wide files: `fmt`
-  (shfmt, Prettier) and `lint` (ShellCheck, markdownlint-cli2) on every tracked
-  shell script or Markdown file). So is every other task that works on the
-  repo's own files: `infra:plan`, `infra:apply`, `infra:fmt-fix`, `repo:fmt-fix`
-  (shfmt in place), `infra:tg` (manual Terragrunt, refuses `CI=true`),
-  `infra:bootstrap-plan` and `infra:bootstrap-apply` (the three bootstrap units
-  in apply order, local only, refuse `CI=true`). These targets are the only
-  definition of the commands: change them there and keep the workflow a thin
-  caller. **What stays outside Nx** (the complete list): published actions
-  (including `plan-comment`, the drift issue steps, `title`, `ci`); install and
-  bootstrap of the toolchain (`cachix/install-nix-action`,
+  `image`, advisory `links-external`; `ui`: `lint`, `typecheck`, `test`; `auth`:
+  `lint`, `typecheck`, `test`; `repo`, the root project for repo-wide files:
+  `fmt` (shfmt, Prettier) and `lint` (ShellCheck, markdownlint-cli2) on every
+  tracked shell script or Markdown file). So is every other task that works on
+  the repo's own files: `infra:plan`, `infra:apply`, `infra:fmt-fix`,
+  `repo:fmt-fix` (shfmt in place), `infra:tg` (manual Terragrunt, refuses
+  `CI=true`), `infra:bootstrap-plan` and `infra:bootstrap-apply` (the three
+  bootstrap units in apply order, local only, refuse `CI=true`). These targets
+  are the only definition of the commands: change them there and keep the
+  workflow a thin caller. **What stays outside Nx** (the complete list):
+  published actions (including `plan-comment`, the drift issue steps, `title`,
+  `ci`); install and bootstrap of the toolchain (`cachix/install-nix-action`,
   `nicknovitski/nix-develop`, `bun install`, the `setup-nx` composite), since Nx
   is installed by it; the glue scripts `nx-affected-projects.sh`,
   `find-open-issue.sh` and `render-drift-issue.sh` (they write workflow outputs,

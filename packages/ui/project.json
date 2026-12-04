@@ -43,6 +43,15 @@
         "cwd": "{projectRoot}",
         "command": "bun --bun run tsc --noEmit"
       }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "jsTooling"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "bun test"
+      }
     }
   }
 }
