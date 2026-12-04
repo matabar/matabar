@@ -11,6 +11,12 @@
 # - Otherwise: run it as is, with whatever the PATH has (Nix is a contributor
 #   requirement; a missing tool then fails with "command not found").
 #
+# The marker says only "a matabar dev shell": one loaded from another checkout
+# (a worktree on an older flake.lock) is trusted too, so its tools are used.
+# The first call outside the shell after a fresh clone or a flake.lock bump
+# downloads the tools and can outlast a hook's timeout; run `nix develop` once
+# after pulling to build the shell first.
+#
 # Usage: dev-shell.sh <command> [args...]
 set -euo pipefail
 

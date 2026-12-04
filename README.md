@@ -52,7 +52,7 @@ bun --bun lefthook install
 bun run check
 ```
 
-Bun, OpenTofu, Terragrunt, TFLint, Trivy and lychee need not be installed globally; if they are, the dev shell's copies come first on the `PATH` inside it. The git pre-commit hook and the Claude Code hooks enter the dev shell on their own when started outside it (`.github/scripts/dev-shell.sh`), so a GUI git client or a Claude Code session started from another terminal uses the pinned tools too.
+Bun, OpenTofu, Terragrunt, TFLint, Trivy and lychee need not be installed globally; if they are, the dev shell's copies come first on the `PATH` inside it. The git pre-commit hook and the Claude Code hooks enter the dev shell on their own when started outside it (`.github/scripts/dev-shell.sh`), so a GUI git client or a Claude Code session started from another terminal uses the pinned tools too. After a `flake.lock` bump, run `nix develop` once so the hooks find the new shell already built.
 
 ## Nx and pull request checks
 
