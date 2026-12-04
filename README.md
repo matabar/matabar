@@ -30,6 +30,30 @@ Future deployables go under `apps/<name>` and shared code under `packages/<name>
 - **Commits**: Conventional Commits. The scope is optional; if present it is one of `infra`, `home`, `ui`, `auth`, `ci`, `deps`, `repo`, or a new `apps/<name>` or `packages/<name>` directory name. The full list is in [AGENTS.md](AGENTS.md) and is enforced on the pull request title by the `title` job of the PR checks workflow, which feeds `ci`. Pull requests are squash-merged only, so the title becomes the commit subject on `main`.
 - **Documentation**: each project documents itself in its own README. Update the README of the project you change, and keep this file and `AGENTS.md` in sync.
 
+## New machine
+
+Everything the checks run comes from the dev shell (`flake.nix`, pinned by `flake.lock`). Nothing else is assumed from a contributor's own machine configuration. What a new machine needs before the setup below:
+
+| Need | Why |
+| --- | --- |
+| [Nix](https://nixos.org/download/) with flakes turned on | The dev shell. The upstream installer leaves flakes off: add `experimental-features = nix-command flakes` to `~/.config/nix/nix.conf` (the Determinate Systems installer turns them on). |
+| git | Cloning, the pre-commit hook, `infra:fmt-fix`. |
+| Docker (a running daemon) and curl | `home:image`, which is part of `bun run check`: it builds the container and smoke-tests it with curl. |
+| Network to GitHub, the Nix cache, the npm registry and Docker Hub | Installing the tools and dependencies; `tflint --init` uses the GitHub API (set `GITHUB_TOKEN` if rate-limited). |
+| Optional: [direnv](https://direnv.net) with [nix-direnv](https://github.com/nix-community/nix-direnv) | Loads the dev shell on `cd` (`.envrc`); otherwise run `nix develop`. |
+| Owner only: the Google Cloud CLI (`gcloud`) | Credentials for local `infra:tg` and the bootstrap targets; checks need none. |
+
+Then, from the repository root:
+
+```bash
+nix develop                                     # or: direnv allow
+bun install --frozen-lockfile --ignore-scripts
+bun --bun lefthook install
+bun run check
+```
+
+Bun, OpenTofu, Terragrunt, TFLint, Trivy and lychee need not be installed globally; if they are, the dev shell's copies come first on the `PATH` inside it. The git pre-commit hook and the Claude Code hooks enter the dev shell on their own when started outside it (`.github/scripts/dev-shell.sh`), so a GUI git client or a Claude Code session started from another terminal uses the pinned tools too. After a `flake.lock` bump, run `nix develop` once so the hooks find the new shell already built.
+
 ## Nx and pull request checks
 
 [Nx](https://nx.dev) (pinned in `package.json`, installed with `bun install --frozen-lockfile --ignore-scripts`) is the monorepo tool. Each project has a `project.json` that declares its checks as targets with their inputs; `nx.json` holds the shared named inputs (`flake.nix` and `flake.lock`, CI config, `nx.json`). Nx Cloud is never connected (`neverConnectToCloud`); caching is local only (`.nx/`, gitignored).
@@ -79,7 +103,7 @@ Boundary rules: the `@nx/enforce-module-boundaries` ESLint rule in the root `esl
 
 ## Git hook
 
-One optional pre-commit hook, run by [Lefthook](https://lefthook.dev) (pinned in `package.json` and `bun.lock`, configured in `lefthook.yml`): it refuses commits on `main` and formats (through `nx run infra:fmt-fix --files=...`, by `.github/scripts/format-staged.sh`) and re-stages staged HCL and Terraform files; a path with characters outside `[A-Za-z0-9._/-]` is skipped with a warning. `bun install --ignore-scripts` skips Lefthook's own install step, so install the hook once per clone, after `bun install --frozen-lockfile --ignore-scripts` (it is written to `.git/hooks`). The `main` guard compares the current branch name with `main`, so a commit on a detached HEAD is not blocked:
+One optional pre-commit hook, run by [Lefthook](https://lefthook.dev) (pinned in `package.json` and `bun.lock`, configured in `lefthook.yml`): it refuses commits on `main` and formats (through `nx run infra:fmt-fix --files=...`, by `.github/scripts/format-staged.sh`) and re-stages staged HCL and Terraform files; a path with characters outside `[A-Za-z0-9._/-]` is skipped with a warning. The formatter runs through `.github/scripts/dev-shell.sh`, so a commit made outside the dev shell (a GUI git client, an IDE) still formats with the pinned tools: when the shell is not loaded and `nix` is on the `PATH`, it enters `nix develop` first. That needs flakes turned on (see [New machine](#new-machine)); with them off, the hook fails. `bun install --ignore-scripts` skips Lefthook's own install step, so install the hook once per clone, after `bun install --frozen-lockfile --ignore-scripts` (it is written to `.git/hooks`). The `main` guard compares the current branch name with `main`, so a commit on a detached HEAD is not blocked:
 
 ```bash
 bun --bun lefthook install
