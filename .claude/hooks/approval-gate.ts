@@ -714,8 +714,7 @@ class Analyser {
         return this.program(r.slice(1), seg, strict, assigns); // r[0] is the duration
       }
       case 'xargs': {
-        const prog = skipFlags(rest, XARGS_VALUED);
-        const repl = xargsReplace(rest);
+        const {prog, repl} = parseXargs(rest);
         const before = this.findings.length;
         this.program(prog, seg, strict, assigns);
         if (this.findings.length > before) return;
@@ -1733,41 +1732,59 @@ function basename(t: string): string {
   return /^nx\.[cm]?js$/.test(b) ? 'nx' : b;
 }
 
-// The xargs options that take their value as the next word.
-const XARGS_VALUED = [
-  '-I',
-  '-L',
-  '-n',
-  '-P',
-  '-s',
-  '-d',
-  '-E',
-  '-a',
-  '-J',
-  '-R',
-  '-S',
-  '--max-args',
-  '--max-procs',
-  '--delimiter',
-  '--arg-file',
+// xargs options, as GNU getopt reads them (BSD's -J, -R, -S included): short
+// options that take a value (the rest of the word or the next word), short
+// options whose value is optional (only the rest of the word), and long
+// options that take a value (after `=` or as the next word). A long option
+// may be shortened to any unambiguous prefix.
+const XARGS_SHORT_VALUED = 'adEILnPsJRS';
+const XARGS_SHORT_OPTIONAL = 'iel';
+const XARGS_LONG_VALUED = [
+  'arg-file',
+  'delimiter',
+  'max-args',
+  'max-chars',
+  'max-procs',
+  'process-slot-var',
 ];
 
-// The replace string of an xargs command line (-I, -J, -i, --replace), or null.
-// The values of other options are skipped (`xargs -P 4 -I{} ...`).
-function xargsReplace(args: Word[]): string | null {
+// An xargs command line split into the program it runs (with its arguments)
+// and the replace string (-I, -J, -i, --replace, short groups such as -rI{}
+// and long prefixes such as --repl=@@ included), or null when there is none.
+function parseXargs(args: Word[]): {prog: Word[]; repl: string | null} {
+  let repl: string | null = null;
   for (let k = 0; k < args.length; k++) {
     const t = args[k].text;
-    if (t === '-I' || t === '-J') return args[k + 1]?.text ?? null;
-    if (XARGS_VALUED.includes(t)) {
-      k++;
+    if (t === '--') return {prog: args.slice(k + 1), repl};
+    if (!t.startsWith('-') || t === '-') return {prog: args.slice(k), repl};
+    if (t.startsWith('--')) {
+      const m = t.match(/^--([a-z-]+)(?:=(.*))?$/s);
+      if (!m) continue;
+      const [, name, value] = m;
+      if ('replace'.startsWith(name)) repl = value ?? '{}';
+      else if (
+        value === undefined &&
+        !'max-lines'.startsWith(name) &&
+        XARGS_LONG_VALUED.some(o => o.startsWith(name))
+      )
+        k++;
       continue;
     }
-    let m: RegExpMatchArray | null;
-    if ((m = t.match(/^-[IJ](.+)$/s))) return m[1];
-    if ((m = t.match(/^(?:-i|--replace)(?:=(.*))?$/s))) return m[1] ?? '{}';
-    if (!t.startsWith('-')) return null;
+    for (let c = 1; c < t.length; c++) {
+      const ch = t[c];
+      const tail = t.slice(c + 1);
+      if (XARGS_SHORT_VALUED.includes(ch)) {
+        const value = tail !== '' ? tail : args[++k]?.text;
+        if (ch === 'I' || ch === 'J') repl = value ?? null;
+        break;
+      }
+      if (XARGS_SHORT_OPTIONAL.includes(ch)) {
+        if (ch === 'i') repl = tail !== '' ? tail : '{}';
+        break;
+      }
+    }
   }
-  return null;
+  return {prog: [], repl};
 }
 
 // What xargs could supply to a sed it runs (`args` are sed's arguments), or
