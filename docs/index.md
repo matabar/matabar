@@ -16,7 +16,7 @@ keeps a short README that links here. Agent rules stay at the repository root
 - [Nx and pull request checks](development/nx-and-checks.md): targets,
   affected detection and the local check commands.
 - [Adding a project](development/adding-a-project.md)
-- [Git hook](development/git-hook.md)
+- [Git hooks](development/git-hook.md)
 - [AI agent conventions](development/ai-agents.md): rules, hooks, skills and
   subagents.
 

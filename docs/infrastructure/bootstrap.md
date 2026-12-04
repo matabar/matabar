@@ -5,7 +5,7 @@ apply. Branch protection is not active until the GitHub unit is applied, so
 the merge is not blocked by the new required checks. The deploy workflow on
 `main` fails until the steps below are done; re-run it at the end.
 
-Get OpenTofu, Terragrunt, TFLint and Trivy from the dev shell (`nix develop` at the repository root, or direnv with nix-direnv; `flake.nix` defines them and `flake.lock` pins the versions; any other install that puts them on the `PATH` works too). Install the pre-commit hook (see the root README, "Git hook"). Then:
+Get OpenTofu, Terragrunt, TFLint and Trivy from the dev shell (`nix develop` at the repository root, or direnv with nix-direnv; `flake.nix` defines them and `flake.lock` pins the versions; any other install that puts them on the `PATH` works too). Install the Git hooks (see [Git hooks](../development/git-hook.md)). Then:
 
 ```bash
 gcloud auth login
