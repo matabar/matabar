@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build the apps/home image and prove it: it serves the landing page with its
-# security headers and /.well-known/security.txt, and the image holds no Node (the only `node` is the symlink to bun that the official
-# Bun image ships for scripts with a node shebang). Run from the repo root.
+# security headers and /.well-known/security.txt, and the image holds no Node
+# (the only `node` is the symlink to bun that the official Bun image ships for
+# scripts with a node shebang). Run from the repo root.
 set -euo pipefail
 
 readonly tag="home-smoke:$$"
@@ -46,8 +47,8 @@ main() {
   # The security headers are on the page, and security.txt is served.
   headers="$(curl -fsS -o /dev/null -D - "http://127.0.0.1:${port}/")"
   for h in strict-transport-security content-security-policy \
-    content-security-policy-report-only x-frame-options referrer-policy \
-    permissions-policy; do
+    content-security-policy-report-only reporting-endpoints x-frame-options \
+    x-content-type-options referrer-policy permissions-policy; do
     grep -qi "^${h}:" <<< "${headers}" || {
       echo "the landing page has no ${h} header" >&2
       exit 1

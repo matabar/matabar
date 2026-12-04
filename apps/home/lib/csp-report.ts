@@ -72,7 +72,11 @@ export function parseCspReports(body: unknown): CspViolation[] {
   if (Array.isArray(body)) {
     // application/reports+json: [{ type, url, body: { ... } }]
     for (const report of body) {
-      if (report?.type !== 'csp-violation' || typeof report.body !== 'object')
+      if (
+        report?.type !== 'csp-violation' ||
+        !report.body ||
+        typeof report.body !== 'object'
+      )
         continue;
       const r = report.body as Record<string, unknown>;
       add(

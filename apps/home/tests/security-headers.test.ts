@@ -211,6 +211,9 @@ describe('CSP reports', () => {
     });
     expect((await post(big)).status).toBe(204);
     expect((await post('{not json')).status).toBe(204);
+    expect((await post('[{"type":"csp-violation","body":null}]')).status).toBe(
+      204,
+    );
     expect(lines).toEqual([]);
   });
 });
