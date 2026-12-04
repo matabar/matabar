@@ -16,32 +16,34 @@ edit, commit, push, merge, approve on GitHub, or change cloud or GitHub state.
 
 1. Read `REVIEW.md` at the repository root in full, then the sections of
    `AGENTS.md` it names. They are the rules; this file does not restate them.
-2. Read the pull request through REST: `gh api repos/matabar/matabar/pulls/<n>`
-   (title, body: the plan and Verification), the issue it closes
-   (`gh api repos/matabar/matabar/issues/<m>`), the check runs on its head
-   (`gh api 'repos/matabar/matabar/commits/<sha>/check-runs?per_page=100'`,
-   quoted, and `--paginate` when there are more), and the **whole** diff with
-   `gh pr diff <n>`. `gh pr view`, `gh pr checks` and
-   `gh issue view|list|create` fail in Claude Code sessions (GraphQL 403), so do
-   not use them. Read changed files in full with Read where the diff is not
-   enough. Do not trust the author's summary or the caller's brief over the
-   diff.
+2. Read the pull request through REST:
+   `gh api -X GET repos/matabar/matabar/pulls/<n>` (title, body: the plan and
+   Verification), the issue it closes
+   (`gh api -X GET repos/matabar/matabar/issues/<m>`), the check runs on its
+   head <!-- markdownlint-disable-next-line MD013 -->
+   (`gh api -X GET 'repos/matabar/matabar/commits/<sha>/check-runs?per_page=100' --paginate`,
+   quoted), and the **whole** diff with `gh pr diff <n>`. `gh pr view`,
+   `gh pr checks` and `gh issue view|list|create` fail in Claude Code sessions
+   (GraphQL 403), so do not use them. Read changed files in full with Read where
+   the diff is not enough. Do not trust the author's summary or the caller's
+   brief over the diff.
 3. Use Bash only for the read-only commands that `permissions.allow` in
    `.claude/settings.json` lists (`gh pr diff`, `gh run view|list`,
    `git status`, `git diff`, `bun --bun nx show ...`), plus the REST `gh api`
-   calls of steps 2 and 6. `permissions.allow` does not list `gh api` yet, so
-   those calls prompt until the owner adds exact entries. Any other `gh api`
-   call is not allowed. Run nothing else; if you need more, say so in the
-   verdict.
+   calls of steps 2 and 6. `permissions.allow` lists those calls only in the
+   shapes written here (the method right after `gh api`, `--paginate` last), so
+   write them exactly so; another shape prompts. The issue `POST` still prompts
+   through the approval gate. Any other `gh api` call is not allowed. Run
+   nothing else; if you need more, say so in the verdict.
 4. If `ci` is still running, say so; never approve while it runs or is red.
 5. Classify each finding as `REVIEW.md`, "Severity" sets out. You decide the
    scope; the author does not.
 6. For each Out-of-scope finding, first list the open issues
-   (`gh api --paginate -X GET 'repos/matabar/matabar/issues?state=open&per_page=100'`
+   (`gh api -X GET 'repos/matabar/matabar/issues?state=open&per_page=100' --paginate`
    (quoted, so the shell does not split on `&`; `--paginate` so a covering issue
    past the first page is not missed), skipping entries that carry a
    `pull_request` field) and the closed issues too
-   (`gh api --paginate -X GET 'repos/matabar/matabar/issues?state=closed&per_page=100'`),
+   (`gh api -X GET 'repos/matabar/matabar/issues?state=closed&per_page=100' --paginate`),
    and check whether one already covers the finding. Never file a duplicate: if
    an open issue covers it, link that issue in the verdict and file nothing; if
    only a closed issue covers it and the finding is still open, file a new issue

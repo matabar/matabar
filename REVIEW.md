@@ -32,8 +32,8 @@ merge flow"). Keep it to review instructions; project context stays in
   `validate`, `tflint`, `trivy`, the title form and scope, the branch name, the
   `nx.json` check. Do not repeat a failing job as a finding; say `ci` is red.
   While `ci` is still running (its check runs:
-  `gh api 'repos/matabar/matabar/commits/<sha>/check-runs?per_page=100'`), wait
-  for it before approving.
+  `gh api -X GET 'repos/matabar/matabar/commits/<sha>/check-runs?per_page=100' --paginate`),
+  wait for it before approving.
 
 ## What to check
 
