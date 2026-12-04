@@ -129,8 +129,8 @@ resource "github_repository_vulnerability_alerts" "this" {
   }
 }
 
-# Private vulnerability reporting (#202): the Contact of the site's
-# security.txt. No integrations/github release manages it (6.13.0 has no
+# Private vulnerability reporting (#202), so the site's planned security.txt
+# (#194) can name it as its Contact. No integrations/github release manages it (6.13.0 has no
 # argument or resource; github_repository_private_vulnerability_reporting is
 # proposed in integrations/terraform-provider-github#2969), so it is set
 # through the REST endpoint. PUT turns it on, GET reads {"enabled": ...} (a

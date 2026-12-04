@@ -39,8 +39,9 @@ blocks ([#100](https://github.com/matabar/matabar/issues/100)):
   (`accessibility`, `bug` and the rest) are left unmanaged.
 
 Private vulnerability reporting is on
-([#202](https://github.com/matabar/matabar/issues/202)): it is the `Contact` of
-the site's `security.txt`, which names no mailbox. No `integrations/github`
+([#202](https://github.com/matabar/matabar/issues/202)), so that the site's
+planned `security.txt` ([#194](https://github.com/matabar/matabar/issues/194)),
+which names no mailbox, can name it as its `Contact`. No `integrations/github`
 release manages it (6.13.0 has no argument or resource for it), so a
 `restapi_object` of the `Mastercard/restapi` provider (pinned to 3.0.0, used for
 nothing else) sets it through the REST API: `PUT`
