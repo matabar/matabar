@@ -45,6 +45,11 @@ fail() {
   exit 1
 }
 
+# An empty message: leave it to Git, which aborts the commit itself.
+if [ "$mode" = commit ] && [[ ! "$subject" =~ [^[:space:]] ]]; then
+  exit 0
+fi
+
 if [ "$mode" = commit ] && [[ "$subject" =~ ^(Merge\ |Revert\ \"|fixup!\ |squash!\ |amend!\ ) ]]; then
   echo "Git-generated subject passes."
   exit 0

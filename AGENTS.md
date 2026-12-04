@@ -92,7 +92,7 @@ The day-one essentials. Where a line names a section below, that section holds t
 
 ## Workflow & Git
 - **Branching**: 
-    - **Branch names**: a short lowercase kebab-case name that says what the change does, with no prefix and no slash, at most 50 characters (for example `branch-name-check`). Every branch is a work branch, so a shared prefix such as `feature/` would say nothing, and the kind of change is in the pull request title. Never `main`. Only Dependabot uses `dependabot/...`. Branches made before this rule keep their names until they merge.
+    - **Branch names**: a short lowercase kebab-case name that says what the change does, with no prefix and no slash, at most 50 characters (for example `branch-name-check`). Every branch is a work branch, so a shared prefix such as `feature/` would say nothing, and the kind of change is in the pull request title. Never `main`. Only Dependabot uses `dependabot/...`. An open pull request on an older name (`feature/...`, `claude/...`) is moved to a convention name before its next push (`git branch -m <name>`, push, open a new pull request, close the old one).
     - **One concern per pull request**. Do not mix unrelated changes. A PR must be reviewable on its own.
     - **Pull request body**: Fill in the pull request template (plan, issue link, verification output); see "The plan lives in the pull request body" under Planning & Strategy.
     - **Review**: Every pull request is reviewed against `REVIEW.md` at the root (what to check, severity, the verdict format), by a person or by an agent that did not write the change. The author never approves its own work. Change what reviews check there, not in a reviewer's brief.
@@ -117,7 +117,7 @@ The day-one essentials. Where a line names a section below, that section holds t
     - **Merge method**: squash only (ruleset and repository settings in `infra/`), so the pull request title is the commit subject on `main` and the title check covers every commit. Commit messages inside a pull request are checked only by the local `commit-msg` hook; CI checks the title.
 - **Atomicity**: One logical change per commit.
 - **Worktrees**: When creating git worktrees (`/worktree`, split-to-PRs, parallel feature work):
-    - Use the **git branch name** as the worktree directory name (slashes preserved).
+    - Use the **git branch name** as the worktree directory name.
     - Do **not** prefix with PR numbers (`pr1-`, `pr2-`, etc.).
     - Path pattern: `~/.cursor/worktrees/<WORKTREE_ID>/<branch-name>/` (e.g. `dns-zone`, not `pr1-dns-zone`).
     - For multi-repo batches under one `WORKTREE_ID`, keep the branch-name leaf; do not insert numeric PR ordinals.
