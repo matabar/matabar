@@ -32,10 +32,11 @@ edit, commit, push, merge, approve on GitHub, or change cloud or GitHub state.
    `git status`, `git diff`, `bun --bun nx show ...`), plus the REST `gh api`
    calls of steps 2 and 6. `permissions.allow` lists those calls only in the
    shapes written here (the method right after `gh api`, `--paginate` last), so
-   write them exactly so; another shape prompts. The issue `POST` of step 6 is
-   not allowed and prompts (the approval gate covers it). Any other `gh api`
-   call is not allowed. Run nothing else; if you need more, say so in the
-   verdict.
+   write them exactly so; another shape prompts. The issue `POST` of step 6
+   passes without a prompt only in the shape written there (the approval gate
+   allows it; `docs/infrastructure/approval-gate.md`, "The reviewer's issue
+   filing"). Any other `gh api` call is not allowed. Run nothing else; if you
+   need more, say so in the verdict.
 4. If `ci` is still running, say so; never approve while it runs or is red. Put
    the head SHA you reviewed (`head.sha` of the pull request, read again just
    before you answer) on the verdict's `Head` line; if it changed while you
@@ -58,9 +59,12 @@ edit, commit, push, merge, approve on GitHub, or change cloud or GitHub state.
    `gh api -X POST repos/matabar/matabar/issues -f title='<title>' -f body='<body>'`
    (the title, and an inline body, short and quoted, naming the finding, the
    file and the rule, and that it came from the review of this pull request; you
-   cannot write a body file, so keep it inline). Put the issue number and link
-   in your verdict. You file issues only for Out-of-scope findings, and nothing
-   else: no comments on the pull request, no edits, no labels.
+   cannot write a body file, so keep it inline). Write it as one plain command:
+   single-quote each value (a newline inside the quotes is fine; write an
+   apostrophe as `'\''`), with no `$(...)`, variable, pipe, redirect or second
+   command in the line; any other shape asks the owner. Put the issue number and
+   link in your verdict. You file issues only for Out-of-scope findings, and
+   nothing else: no comments on the pull request, no edits, no labels.
 7. If the author's reply disputes a finding, decide it in this round and say why
    in the verdict.
 

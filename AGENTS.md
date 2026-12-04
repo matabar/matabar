@@ -288,8 +288,11 @@ mistake made twice is added here in the same pull request that fixes it):
   in `docs/infrastructure/approval-gate.md` ("Approval gate"); change the set
   there and in the hook in the same pull request. Read-only commands (`plan`,
   `validate`, `output`, `describe`, `list`, `view`, GET requests) are never
-  gated, and neither is `gh pr merge` (unless `--admin`). The gate is a
-  guardrail for honest mistakes, not a sandbox; in CI the `production`
+  gated, and neither is `gh pr merge` (unless `--admin`). One write passes
+  without a prompt: the reviewer subagent's issue filing, a plain `gh api` POST
+  to this repository's issues endpoint with only title, body and labels fields,
+  which the hook allows itself (#210; the exact shape is on the page). The gate
+  is a guardrail for honest mistakes, not a sandbox; in CI the `production`
   environment approval stays the gate.
 - **Workload Identity providers**: `bootstrap/github-wif` has one pool provider
   per CI identity (`github-plan`, `github-apply`, `github-deploy`). Each service
@@ -712,26 +715,27 @@ mistake made twice is added here in the same pull request that fixes it):
   install nothing. `ask` makes those `gh api` rules prompt again when the rest
   of the line sets another method or another host, adds a header, or reads a
   local file into the request (`-F`, `--field`, `--input`), because `*` in a
-  Bash rule matches any text. The reviewer's issue `POST` is not allowed: the
-  approval gate covers it, and its page says no allow rule is added for a gated
-  command. `deny` is the secret-file list under Secrets. Nothing else that
-  installs, and nothing that applies, deploys, pushes, merges or changes cloud
-  or GitHub state is allowed: no `infra:plan`, `infra:apply`, `infra:tg`,
-  bootstrap or `fmt-fix` target, no wildcard `nx run`, no other `gh api` call,
-  no `gcloud` or `git push`, and no `git` wildcard (`git diff`, `log` and `show`
-  take `--output=<file>`, and `git diff --no-index` or `git blame --contents`
-  print any file, denied ones included). Allow only exact read-only or check
-  commands; Claude Code merges the lists with user and managed settings, and a
-  deny anywhere wins. Keep the block when refreshing the generated files.
-  `CLAUDE.md` holds only the `@AGENTS.md` import, inside the `nx configuration`
-  markers: Nx then writes its rules into `AGENTS.md` and leaves `CLAUDE.md`
-  alone, so there is one copy. **Node exception**: the generated `monitor-ci`
-  skill under `.agents/skills` still calls `node` because Nx does not switch to
-  Bun; it is left as generated. The other Node use is GitHub's own runtime for
-  JavaScript actions (`actions/checkout`, `google-github-actions/auth` and so
-  on), which this repo cannot replace. Do not hand-edit the generated files or
-  the block between the `nx configuration` markers below (the `protect-files`
-  hook refuses such edits).
+  Bash rule matches any text. The reviewer's issue `POST` has no allow rule: the
+  approval gate allows that exact call itself and asks for every other shape
+  (Approval gate under Infrastructure Conventions). `deny` is the secret-file
+  list under Secrets. Nothing else that installs, and nothing that applies,
+  deploys, pushes, merges or changes cloud or GitHub state is allowed: no
+  `infra:plan`, `infra:apply`, `infra:tg`, bootstrap or `fmt-fix` target, no
+  wildcard `nx run`, no other `gh api` call, no `gcloud` or `git push`, and no
+  `git` wildcard (`git diff`, `log` and `show` take `--output=<file>`, and
+  `git diff --no-index` or `git blame --contents` print any file, denied ones
+  included). Allow only exact read-only or check commands; Claude Code merges
+  the lists with user and managed settings, and a deny anywhere wins. Keep the
+  block when refreshing the generated files. `CLAUDE.md` holds only the
+  `@AGENTS.md` import, inside the `nx configuration` markers: Nx then writes its
+  rules into `AGENTS.md` and leaves `CLAUDE.md` alone, so there is one copy.
+  **Node exception**: the generated `monitor-ci` skill under `.agents/skills`
+  still calls `node` because Nx does not switch to Bun; it is left as generated.
+  The other Node use is GitHub's own runtime for JavaScript actions
+  (`actions/checkout`, `google-github-actions/auth` and so on), which this repo
+  cannot replace. Do not hand-edit the generated files or the block between the
+  `nx configuration` markers below (the `protect-files` hook refuses such
+  edits).
 - **Claude Code hooks**: Deterministic guardrails behind the skills, registered
   in the `hooks` block of `.claude/settings.json` (hand-written, like
   `permissions`; keep it when refreshing the generated files). Each hook is one
@@ -780,19 +784,21 @@ mistake made twice is added here in the same pull request that fixes it):
   command the line could run instead and asks when the line names a gated tool
   and a changing verb, see `docs/infrastructure/approval-gate.md`) and answers
   `ask` for a gated command (see Approval gate under Infrastructure
-  Conventions), `deny` in `bypassPermissions` and `dontAsk` mode; when part of a
-  command cannot be parsed or the program is computed, it asks if the command
-  mentions a gated tool. Apart from the three repository scripts
-  (`terragrunt-bootstrap.sh`, `terragrunt-local.sh`, `terragrunt-ci.sh`) and
-  aliases or functions defined in the same line, it does not follow scripts,
-  aliases or programs the command runs. The other hooks see only Claude Code's
-  file tools: a file written through `Bash` is not checked, and no hook sees
-  commands run outside the `Bash` tool (the user's own terminal, MCP tools). A
-  hook is not a permission rule: the formatting hook runs the scoped `fmt-fix`
-  target even though `permissions.allow` does not list it. A new hook adds a
-  script and a `hooks` entry, and is tested by piping sample hook input (one
-  allowed and one blocked case at least; the approval gate keeps at least 15 of
-  each in `.claude/hooks/approval-gate.test.ts`, run with
+  Conventions), `deny` in `bypassPermissions` and `dontAsk` mode, and `allow` in
+  every mode for one exact command only, the reviewer's issue filing, checked on
+  the raw line before the parse; when part of a command cannot be parsed or the
+  program is computed, it asks if the command mentions a gated tool. Apart from
+  the three repository scripts (`terragrunt-bootstrap.sh`,
+  `terragrunt-local.sh`, `terragrunt-ci.sh`) and aliases or functions defined in
+  the same line, it does not follow scripts, aliases or programs the command
+  runs. The other hooks see only Claude Code's file tools: a file written
+  through `Bash` is not checked, and no hook sees commands run outside the
+  `Bash` tool (the user's own terminal, MCP tools). A hook is not a permission
+  rule: the formatting hook runs the scoped `fmt-fix` target even though
+  `permissions.allow` does not list it. A new hook adds a script and a `hooks`
+  entry, and is tested by piping sample hook input (one allowed and one blocked
+  case at least; the approval gate keeps at least 15 of each in
+  `.claude/hooks/approval-gate.test.ts`, run with
   `bun test ./.claude/hooks/approval-gate.test.ts` on every change to it) into
   the script; the `repo` project's `fmt` target formats them with Prettier, and
   nothing else checks them (no `lint` or test target).
