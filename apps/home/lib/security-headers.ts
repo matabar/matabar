@@ -1,0 +1,138 @@
+// The security headers of every response of the site (#194), set by
+// next.config.ts. Independent of Next.js, so the tests import it directly.
+//
+// The Content Security Policy is report-only for now: browsers send what it
+// would block to /api/csp-report (lib/csp-report.ts) and block nothing. Only
+// the framing rules, which report-only mode ignores, are enforced, through a
+// small separate policy and X-Frame-Options. See docs/apps/home.md, "Security
+// headers".
+
+/** A CSP directive name and its source list. */
+export type CspDirectives = Readonly<Record<string, readonly string[]>>;
+
+/** Where browsers post CSP violation reports (a route of this app). */
+export const CSP_REPORT_PATH = '/api/csp-report';
+
+/** The Reporting API endpoint name that `report-to` refers to. */
+const REPORT_GROUP = 'csp';
+
+/**
+ * The policy the site is meant to enforce. Sources outside 'self' are the ones
+ * the Firebase sign-in on /login needs: the SDK loads Google's iframe library
+ * from apis.google.com, calls the Identity Toolkit and Secure Token APIs, and
+ * frames its helper at /__/auth/iframe on our own domain (frame-src 'self').
+ * 'unsafe-inline' for scripts is needed by Next.js's inline bootstrap scripts
+ * on prerendered pages, which cannot carry a per-request nonce. Framing rules
+ * live only in `enforcedDirectives`: browsers ignore frame-ancestors in a
+ * report-only policy and log a console error for it on every page. Enforcing
+ * (#200) sends these together with `enforcedDirectives`.
+ */
+export const siteDirectives: CspDirectives = {
+  'default-src': ["'self'"],
+  'script-src': ["'self'", "'unsafe-inline'", 'https://apis.google.com'],
+  'style-src': ["'self'", "'unsafe-inline'"],
+  'img-src': ["'self'", 'data:'],
+  'font-src': ["'self'"],
+  'connect-src': [
+    "'self'",
+    'https://identitytoolkit.googleapis.com',
+    'https://securetoken.googleapis.com',
+  ],
+  'frame-src': ["'self'"],
+  'object-src': ["'none'"],
+  'base-uri': ["'self'"],
+  // /api/logout redirects to the `return` address, which may be a subdomain.
+  'form-action': ["'self'", 'https://*.matabar.online'],
+};
+
+/**
+ * The enforced policy: only rules that cannot break a page of this site.
+ * frame-ancestors stops clickjacking (it has no effect in report-only mode).
+ */
+export const enforcedDirectives: CspDirectives = {
+  'frame-ancestors': ["'none'"],
+  'object-src': ["'none'"],
+  'base-uri': ["'self'"],
+};
+
+/**
+ * Serialises directives, with the sources of each `extras` entry appended per
+ * directive (a future section such as /docs adds what it needs without copying
+ * the rest).
+ */
+export function contentSecurityPolicy(
+  directives: CspDirectives,
+  ...extras: CspDirectives[]
+): string {
+  const all = [directives, ...extras];
+  const names = [...new Set(all.flatMap(d => Object.keys(d)))];
+  return names
+    .map(name => {
+      const sources = [...new Set(all.flatMap(d => d[name] ?? []))];
+      return [name, ...sources].join(' ');
+    })
+    .join('; ');
+}
+
+/** The report-only policy: the site policy plus where to report. */
+export function reportOnlyPolicy(
+  options: {dev?: boolean; extra?: CspDirectives} = {},
+): string {
+  // next dev evaluates code with eval (React Refresh); production never does.
+  const dev: CspDirectives = options.dev
+    ? {'script-src': ["'unsafe-eval'"]}
+    : {};
+  const policy = contentSecurityPolicy(
+    siteDirectives,
+    dev,
+    options.extra ?? {},
+  );
+  return `${policy}; report-uri ${CSP_REPORT_PATH}; report-to ${REPORT_GROUP}`;
+}
+
+/** A response header as next.config.ts `headers()` takes it. */
+export type Header = {key: string; value: string};
+
+/**
+ * HSTS starts at one day without includeSubDomains or preload; it is raised
+ * once the site has served it without trouble (#201).
+ */
+export const HSTS_MAX_AGE_SECONDS = 86_400;
+
+/** Every security header of a page response. */
+export function securityHeaders(
+  options: {dev?: boolean; extra?: CspDirectives} = {},
+): Header[] {
+  return [
+    {
+      key: 'Strict-Transport-Security',
+      value: `max-age=${HSTS_MAX_AGE_SECONDS}`,
+    },
+    {
+      key: 'Content-Security-Policy',
+      value: contentSecurityPolicy(enforcedDirectives),
+    },
+    {
+      key: 'Content-Security-Policy-Report-Only',
+      value: reportOnlyPolicy(options),
+    },
+    {key: 'Reporting-Endpoints', value: `${REPORT_GROUP}="${CSP_REPORT_PATH}"`},
+    {key: 'X-Frame-Options', value: 'DENY'},
+    {key: 'X-Content-Type-Options', value: 'nosniff'},
+    {key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin'},
+    {
+      key: 'Permissions-Policy',
+      value:
+        'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
+    },
+  ];
+}
+
+/**
+ * The paths the headers apply to: every path except the Firebase sign-in
+ * helper under /__/auth/, which is Firebase's own page proxied from
+ * firebaseapp.com. It is framed by /login (/__/auth/iframe) and loads Google
+ * scripts the site policy does not list, so it keeps Firebase's headers.
+ * HSTS still reaches the whole host from every other response.
+ */
+export const SECURITY_HEADERS_SOURCE = '/:path((?!__/auth/).*)';

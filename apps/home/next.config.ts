@@ -1,6 +1,8 @@
 import path from 'node:path';
 import type {NextConfig} from 'next';
 
+import {SECURITY_HEADERS_SOURCE, securityHeaders} from './lib/security-headers';
+
 // www.matabar.online is served by the same Cloud Run service (a second domain
 // mapping) and sent to the apex here, keeping path and query.
 const wwwRedirect = {
@@ -25,6 +27,16 @@ const firebaseRewrites = [
   },
 ];
 
+// HSTS, CSP (report-only, with framing enforced), Referrer-Policy and
+// Permissions-Policy on every response except the Firebase helper; see
+// lib/security-headers.ts and docs/apps/home.md, "Security headers".
+const securityHeaderRules = [
+  {
+    source: SECURITY_HEADERS_SOURCE,
+    headers: securityHeaders({dev: process.env.NODE_ENV === 'development'}),
+  },
+];
+
 const nextConfig: NextConfig = {
   // A self-contained server in .next/standalone, run by Bun in the container.
   output: 'standalone',
@@ -34,6 +46,7 @@ const nextConfig: NextConfig = {
   // Image optimisation needs sharp (a native module); the page has no images.
   images: {unoptimized: true},
   poweredByHeader: false,
+  headers: async () => securityHeaderRules,
   redirects: async () => [wwwRedirect],
   rewrites: async () => firebaseRewrites,
 };

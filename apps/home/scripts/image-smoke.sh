@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Build the apps/home image and prove it: it serves the landing page, and the
-# image holds no Node (the only `node` is the symlink to bun that the official
-# Bun image ships for scripts with a node shebang). Run from the repo root.
+# Build the apps/home image and prove it: it serves the landing page with its
+# security headers (and the /__/auth/ Firebase helper without them) and
+# /.well-known/security.txt, and the image holds no Node (the only `node` is
+# the symlink to bun that the official Bun image ships for scripts with a node
+# shebang). Run from the repo root.
 set -euo pipefail
 
 readonly tag="home-smoke:$$"
@@ -18,7 +20,7 @@ cleanup() {
 # Globals: name, tag
 # Outputs: progress on stdout, the reason for a failure on stderr
 main() {
-  local port body www user
+  local port body www user headers txt h auth
   trap cleanup EXIT
 
   docker build -f apps/home/Dockerfile -t "${tag}" .
@@ -43,6 +45,33 @@ main() {
     exit 1
   }
 
+  # The security headers are on the page, and security.txt is served.
+  headers="$(curl -fsS -o /dev/null -D - "http://127.0.0.1:${port}/")"
+  for h in strict-transport-security content-security-policy \
+    content-security-policy-report-only reporting-endpoints x-frame-options \
+    x-content-type-options referrer-policy permissions-policy; do
+    grep -qi "^${h}:" <<< "${headers}" || {
+      echo "the landing page has no ${h} header" >&2
+      exit 1
+    }
+  done
+  # The Firebase helper under /__/auth/ must not get them: /login frames it.
+  # Its response comes from firebaseapp.com (or is a 500 without network), so
+  # only a header unique to this app's rule is checked. A stalled upstream
+  # gives up after 15 s with no headers, which cannot hide a wrong match.
+  auth="$(curl -sS --max-time 15 -o /dev/null -D - \
+    "http://127.0.0.1:${port}/__/auth/iframe" || true)"
+  if grep -qi '^reporting-endpoints: csp="/api/csp-report"' <<< "${auth}"; then
+    echo "the Firebase helper got the site's security headers" >&2
+    exit 1
+  fi
+  txt="$(curl -fsS "http://127.0.0.1:${port}/.well-known/security.txt")"
+  if ! grep -q "^Contact: https://" <<< "${txt}" \
+    || ! grep -q "^Expires: " <<< "${txt}"; then
+    echo "security.txt has no Contact or Expires" >&2
+    exit 1
+  fi
+
   if ! user="$(docker exec "${name}" id -un)" || [[ "${user}" != "bun" ]]; then
     echo "container does not run as the bun user" >&2
     exit 1
@@ -56,7 +85,7 @@ main() {
     done
     [ -z "$(find / -xdev -name "libnode*" 2>/dev/null)" ] || { echo "libnode found" >&2; exit 1; }
   '
-  echo "image ok: served the landing page, no Node in the image"
+  echo "image ok: security headers on the page (not on /__/auth/), security.txt, no Node"
 }
 
 main "$@"
