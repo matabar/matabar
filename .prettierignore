@@ -1,0 +1,8 @@
+# Generated or vendored files that Prettier must not rewrite.
+**/node_modules/
+**/.next/
+**/dist/
+.agents/
+.opencode/
+.nx/
+apps/home/next-env.d.ts

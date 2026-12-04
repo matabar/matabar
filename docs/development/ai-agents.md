@@ -1,0 +1,37 @@
+# AI agent conventions
+
+[AGENTS.md](../../AGENTS.md) is the one source of the rules for AI agents.
+`CLAUDE.md` only imports it, so Claude Code reads the same file as everyone
+else. This page is a map of the agent setup; each rule lives in the place it
+links to.
+
+- **Where to start**: "Start here" in [AGENTS.md](../../AGENTS.md) holds the
+  commands, the definition of done and the mistakes agents have made in this
+  repository. The workflow rules (branches, commits, review and merge) are in
+  its "Workflow & Git" section, summarized for people in
+  [Contributing](contributing.md).
+- **Tools configured**: Claude Code only. The Nx plugin and the shared Nx skills
+  come from `nx configure-ai-agents`, run with `--agents claude`; the command,
+  and why `CLAUDE.md` is a thin import, are in the "Nx Agent Support" section of
+  [AGENTS.md](../../AGENTS.md).
+- **Permissions**: the hand-written `permissions` block of
+  `.claude/settings.json` pre-approves the check commands and denies secret
+  files; the exact rules and their limits are in "Secrets" and "Nx Agent
+  Support" of [AGENTS.md](../../AGENTS.md).
+- **Hooks**: Bun scripts in [`.claude/hooks/`](../../.claude/hooks/) that guard
+  secret files, format edited HCL, and ask the owner before a command that
+  applies, destroys or changes cloud or GitHub state. The set and its limits are
+  in [Approval gate](../infrastructure/approval-gate.md) and in "Nx Agent
+  Support" of [AGENTS.md](../../AGENTS.md).
+- **Skills** in [`.claude/skills/`](../../.claude/skills/):
+  [`terragrunt-unit`](../../.claude/skills/terragrunt-unit/SKILL.md) for
+  Terragrunt units and OpenTofu modules (see the
+  [infrastructure docs](../infrastructure/index.md)), and
+  [`ci-workflow`](../../.claude/skills/ci-workflow/SKILL.md) for workflows, jobs
+  and CI scripts (see [Nx and pull request checks](nx-and-checks.md)).
+- **Subagents** in [`.claude/agents/`](../../.claude/agents/):
+  [`verifier`](../../.claude/agents/verifier.md) re-runs the checks in a pull
+  request's Verification section, and
+  [`reviewer`](../../.claude/agents/reviewer.md) reviews it by
+  [REVIEW.md](../../REVIEW.md). Ask for one by name ("use the reviewer subagent
+  on pull request N").

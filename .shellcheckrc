@@ -1,0 +1,9 @@
+# ShellCheck settings for every shell script (the `repo:lint` Nx target and
+# editors). The optional checks below enforce Google Shell Style Guide rules
+# (https://google.github.io/styleguide/shellguide.html): `[[ ]]` over `[ ]`,
+# "${var}" with braces, and no return value hidden inside another command.
+# See AGENTS.md, "Style guides".
+external-sources=true
+enable=require-double-brackets
+enable=require-variable-braces
+enable=check-extra-masked-returns

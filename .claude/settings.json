@@ -55,6 +55,8 @@
       "Bash(bun --bun nx run auth:lint)",
       "Bash(bun --bun nx run auth:typecheck)",
       "Bash(bun --bun nx run auth:test)",
+      "Bash(bun --bun nx run repo:fmt)",
+      "Bash(bun --bun nx run repo:lint)",
       "Bash(bun --bun nx show *)",
       "Bash(git status)",
       "Bash(git status --short)",
@@ -118,7 +120,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-files.ts\"",
+            "command": "\"$CLAUDE_PROJECT_DIR/.github/scripts/dev-shell.sh\" bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-files.ts\"",
             "timeout": 10
           }
         ]
@@ -128,7 +130,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/approval-gate.ts\"",
+            "command": "\"$CLAUDE_PROJECT_DIR/.github/scripts/dev-shell.sh\" bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/approval-gate.ts\"",
             "timeout": 10,
             "onFailure": "block"
           }
@@ -141,7 +143,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-hcl.ts\"",
+            "command": "\"$CLAUDE_PROJECT_DIR/.github/scripts/dev-shell.sh\" bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-hcl.ts\"",
             "timeout": 120
           }
         ]

@@ -6,17 +6,18 @@
 # command (for example -refresh-only). Stops at the first unit that fails.
 set -euo pipefail
 
-if [ -n "${CI:-}" ] && [ "${CI}" != false ]; then
+if [[ -n "${CI:-}" ]] && [[ "${CI}" != false ]]; then
   echo "infra:bootstrap-* is for local use. The bootstrap units never run in CI." >&2
   exit 1
 fi
 
 mode="${1:?plan or apply}"
+readonly mode
 shift
-case "$mode" in
+case "${mode}" in
   plan | apply) ;;
   *)
-    echo "mode must be plan or apply, got: $mode" >&2
+    echo "mode must be plan or apply, got: ${mode}" >&2
     exit 1
     ;;
 esac
@@ -30,5 +31,5 @@ units=(
 
 for unit in "${units[@]}"; do
   echo "==> terragrunt ${mode} ${unit}"
-  terragrunt --working-dir "$unit" "$mode" "$@"
+  terragrunt --working-dir "${unit}" "${mode}" "$@"
 done

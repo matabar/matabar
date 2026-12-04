@@ -1,30 +1,45 @@
-import { matabar, type AuthConfig } from "./config"
-import { readSessionCookie } from "./cookie"
-import { googleSessionKeys, type KeyResolver } from "./keys"
-import { loginUrl, publicUrl } from "./return-url"
-import { verifySessionCookie, type User } from "./verify"
+import {matabar, type AuthConfig} from './config';
+import {readSessionCookie} from './cookie';
+import {googleSessionKeys, type KeyResolver} from './keys';
+import {loginUrl, publicUrl} from './return-url';
+import {verifySessionCookie, type User} from './verify';
 
-export { matabar, SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS, type AuthConfig } from "./config"
-export { clearedSessionCookie, readCookie, readSessionCookie, sessionCookie } from "./cookie"
-export { googleSessionKeys, SESSION_KEYS_URL, type KeyResolver } from "./keys"
-export { loginUrl, publicUrl, safeReturnUrl } from "./return-url"
-export { CLOCK_TOLERANCE_SECONDS, verifySessionCookie, type User, type VerifyOptions } from "./verify"
+export {
+  matabar,
+  SESSION_COOKIE_NAME,
+  SESSION_MAX_AGE_SECONDS,
+  type AuthConfig,
+} from './config';
+export {
+  clearedSessionCookie,
+  readCookie,
+  readSessionCookie,
+  sessionCookie,
+} from './cookie';
+export {googleSessionKeys, SESSION_KEYS_URL, type KeyResolver} from './keys';
+export {loginUrl, publicUrl, safeReturnUrl} from './return-url';
+export {
+  CLOCK_TOLERANCE_SECONDS,
+  verifySessionCookie,
+  type User,
+  type VerifyOptions,
+} from './verify';
 
 export interface Auth {
   /** The user of a request's session cookie, or null. */
-  getUser(request: Request): Promise<User | null>
+  getUser(request: Request): Promise<User | null>;
   /**
    * The user, or a `303` redirect to the login page that returns to the
    * request's address afterwards. Return the response as is when you get one.
    */
-  requireUser(request: Request): Promise<User | Response>
+  requireUser(request: Request): Promise<User | Response>;
 }
 
 export interface CreateAuthOptions extends Partial<AuthConfig> {
   /** Key source; Google's published session cookie keys by default. */
-  keys?: KeyResolver
+  keys?: KeyResolver;
   /** Clock for tests. */
-  currentDate?: () => Date
+  currentDate?: () => Date;
 }
 
 /**
@@ -37,25 +52,28 @@ export function createAuth(options: CreateAuthOptions = {}): Auth {
     projectId: options.projectId ?? matabar.projectId,
     domain: options.domain ?? matabar.domain,
     loginUrl: options.loginUrl ?? matabar.loginUrl,
-  }
-  const keys = options.keys ?? googleSessionKeys()
+  };
+  const keys = options.keys ?? googleSessionKeys();
 
   const getUser = (request: Request) =>
     verifySessionCookie(readSessionCookie(request), {
       projectId: config.projectId,
       keys,
       currentDate: options.currentDate,
-    })
+    });
 
   return {
     getUser,
     async requireUser(request) {
-      const user = await getUser(request)
-      if (user) return user
+      const user = await getUser(request);
+      if (user) return user;
       return new Response(null, {
         status: 303,
-        headers: { location: loginUrl(publicUrl(request), config), "cache-control": "no-store" },
-      })
+        headers: {
+          location: loginUrl(publicUrl(request), config),
+          'cache-control': 'no-store',
+        },
+      });
     },
-  }
+  };
 }
