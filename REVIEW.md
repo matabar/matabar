@@ -34,7 +34,7 @@ merge flow"). Keep it to review instructions; project context stays in
   as a finding; say `ci` is red. Do check that the branch's type fits the change
   (`feature/` for new behaviour, `bugfix/` or `fix/` for fixes, `chore/` for
   upkeep): `ci` checks only the form. While `ci` is still running (its check
-  runs:
+  runs: <!-- markdownlint-disable-next-line MD013 -->
   `gh api -X GET 'repos/matabar/matabar/commits/<sha>/check-runs?per_page=100' --paginate`),
   wait for it before approving.
 

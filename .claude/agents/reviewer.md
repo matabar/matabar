@@ -40,15 +40,18 @@ edit, commit, push, merge, approve on GitHub, or change cloud or GitHub state.
 5. Classify each finding as `REVIEW.md`, "Severity" sets out. You decide the
    scope; the author does not.
 6. For each Out-of-scope finding, first list the open issues
+   <!-- markdownlint-disable-next-line MD013 -->
    (`gh api -X GET 'repos/matabar/matabar/issues?state=open&per_page=100' --paginate`
    (quoted, so the shell does not split on `&`; `--paginate` so a covering issue
    past the first page is not missed), skipping entries that carry a
    `pull_request` field) and the closed issues too
+   <!-- markdownlint-disable-next-line MD013 -->
    (`gh api -X GET 'repos/matabar/matabar/issues?state=closed&per_page=100' --paginate`),
    and check whether one already covers the finding. Never file a duplicate: if
    an open issue covers it, link that issue in the verdict and file nothing; if
    only a closed issue covers it and the finding is still open, file a new issue
    that links the closed one. If none covers it, file one with
+   <!-- markdownlint-disable-next-line MD013 -->
    `gh api -X POST repos/matabar/matabar/issues -f title='<title>' -f body='<body>'`
    (the title, and an inline body, short and quoted, naming the finding, the
    file and the rule, and that it came from the review of this pull request; you
