@@ -641,14 +641,21 @@ mistake made twice is added here in the same pull request that fixes it):
   `bun --bun nx affected` and `run-many` check commands from Commands, the exact
   `bun --bun nx` check commands for each tool group and each project's check
   targets by name, `nx show`, a few exact read-only `git` commands such as
-  `git status` and `git diff` with no arguments, and the `gh` view, list, diff
-  and checks subcommands). `bun run check` and `bun run check:all` only run the
-  two Nx commands; they install nothing. `deny` is the secret-file list under
-  Secrets. Nothing else that installs, and nothing that applies, deploys,
-  pushes, merges or changes cloud or GitHub state is allowed: no `infra:plan`,
-  `infra:apply`, `infra:tg`, bootstrap or `fmt-fix` target, no wildcard
-  `nx run`, no `gh api`, `gcloud` or `git push`, and no `git` wildcard
-  (`git diff`, `log` and `show` take `--output=<file>`, and
+  `git status` and `git diff` with no arguments, the `gh` view, list, diff and
+  checks subcommands, and the reviewer subagent's REST calls: `gh api -X GET` on
+  this repository's pull requests, issues, issue lists and check runs, and
+  `gh api -X POST` on its issues to file an out-of-scope finding).
+  `bun run check` and `bun run check:all` only run the two Nx commands; they
+  install nothing. `ask` makes those `gh api` rules prompt again when the rest
+  of the line sets another method or, for the issue `POST`, reads a file (`-F`,
+  `--field`, `--input`), because `*` in a Bash rule matches any text. The
+  approval gate still asks for the issue `POST`, like any `gh api` write, so
+  filing an issue prompts until the gate exempts it. `deny` is the secret-file
+  list under Secrets. Nothing else that installs, and nothing that applies,
+  deploys, pushes, merges or changes cloud or GitHub state is allowed: no
+  `infra:plan`, `infra:apply`, `infra:tg`, bootstrap or `fmt-fix` target, no
+  wildcard `nx run`, no other `gh api` call, no `gcloud` or `git push`, and no
+  `git` wildcard (`git diff`, `log` and `show` take `--output=<file>`, and
   `git diff --no-index` or `git blame --contents` print any file, denied ones
   included). Allow only exact read-only or check commands; Claude Code merges
   the lists with user and managed settings, and a deny anywhere wins. Keep the
