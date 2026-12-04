@@ -714,30 +714,26 @@ class Analyser {
         return this.program(r.slice(1), seg, strict, assigns); // r[0] is the duration
       }
       case 'xargs': {
-        const prog = skipFlags(rest, [
-          '-I',
-          '-L',
-          '-n',
-          '-P',
-          '-s',
-          '-d',
-          '-E',
-          '-a',
-          '-J',
-          '-R',
-          '-S',
-          '--max-args',
-          '--max-procs',
-          '--delimiter',
-          '--arg-file',
-          '--replace',
-        ]);
+        const prog = skipFlags(rest, XARGS_VALUED);
+        const repl = xargsReplace(rest);
         const before = this.findings.length;
         this.program(prog, seg, strict, assigns);
         if (this.findings.length > before) return;
+        // sed fed by xargs: the input may become its script or an option.
+        const pb0 = prog.length > 0 ? basename(prog[0].text) : '';
+        if (pb0 === 'sed' || pb0 === 'gsed') {
+          const sedWhy = xargsSedRisk(prog.slice(1), repl);
+          const all = [this.raw, ...seg.bodies].join('\n');
+          if (sedWhy !== null && GATED_NAME.test(all))
+            this.gate(
+              words,
+              `xargs supplies ${sedWhy} from its input in a line that mentions a gated tool`,
+            );
+          return;
+        }
         // xargs always adds words from its input (stdin, a redirect, -a): a
         // gated tool run this way passes only when its verb is in the line.
-        const why = xargsRisk(prog, xargsReplace(rest));
+        const why = xargsRisk(prog, repl);
         if (why !== null)
           return this.gate(words, `xargs supplies ${why} from its input`);
         // A program the hook does not know (a tool manager's `exec`, a task
@@ -1738,15 +1734,103 @@ function basename(t: string): string {
   return /^nx\.[cm]?js$/.test(b) ? 'nx' : b;
 }
 
+// The xargs options that take their value as the next word.
+const XARGS_VALUED = [
+  '-I',
+  '-L',
+  '-n',
+  '-P',
+  '-s',
+  '-d',
+  '-E',
+  '-a',
+  '-J',
+  '-R',
+  '-S',
+  '--max-args',
+  '--max-procs',
+  '--delimiter',
+  '--arg-file',
+  '--replace',
+];
+
 // The replace string of an xargs command line (-I, -J, -i, --replace), or null.
+// The values of other options are skipped (`xargs -P 4 -I{} ...`).
 function xargsReplace(args: Word[]): string | null {
   for (let k = 0; k < args.length; k++) {
     const t = args[k].text;
     if (t === '-I' || t === '-J') return args[k + 1]?.text ?? null;
+    if (XARGS_VALUED.includes(t)) {
+      k++;
+      continue;
+    }
     let m: RegExpMatchArray | null;
     if ((m = t.match(/^-[IJ](.+)$/s))) return m[1];
     if ((m = t.match(/^(?:-i|--replace)(?:=(.*))?$/s))) return m[1] ?? '{}';
     if (!t.startsWith('-')) return null;
+  }
+  return null;
+}
+
+// What xargs could supply to a sed it runs (`args` are sed's arguments), or
+// null when its input can only be file operands. With a replace string the
+// input lands where that string is written: in the script (`-e`, `-f` value,
+// or the first operand when neither is given) it is the script, and in a word
+// that starts with it before `--` it may be an option such as `-e`, since GNU
+// sed reads options after operands. Without one, xargs appends the input as
+// words at the end: the script when the line gives none, and options unless
+// the line ends sed's options with `--`.
+function xargsSedRisk(args: Word[], repl: string | null): string | null {
+  // Whether a text holds the replace string, so the input lands in it.
+  const fed = (text: string | undefined): boolean =>
+    repl !== null && repl !== '' && text !== undefined && text.includes(repl);
+  let explicit = false; // a script given with -e/--expression or -f/--file
+  let dashDash = false;
+  let risky = false;
+  const operands: Word[] = [];
+  for (let k = 0; k < args.length; k++) {
+    const t = args[k].text;
+    if (t === '--') {
+      dashDash = true;
+      operands.push(...args.slice(k + 1));
+      break;
+    }
+    // Before `--`, a word that starts with the input may become an option.
+    if (repl !== null && repl !== '' && t.startsWith(repl)) risky = true;
+    let script = false; // the option's value is a script or a script file
+    let valued = false; // the option takes a value
+    let value: string | undefined;
+    const long = t.match(/^--([a-z-]+)(?:=(.*))?$/s);
+    if (long) {
+      const name = long[1];
+      script =
+        'expression'.startsWith(name) ||
+        (name.length >= 2 && 'file'.startsWith(name));
+      valued = script || (name.length >= 2 && 'line-length'.startsWith(name));
+      value = long[2];
+    } else if (/^-[a-zA-Z]/.test(t)) {
+      // A short-flag cluster: the first of e, f, l takes the rest of the
+      // word or the next word; i takes the rest as its backup suffix.
+      const m = t.slice(1).match(/^[^efli]*([efli])(.*)$/s);
+      if (m && m[1] !== 'i') {
+        script = m[1] !== 'l';
+        valued = true;
+        value = m[2] === '' ? undefined : m[2];
+      }
+    } else {
+      operands.push(args[k]);
+      continue;
+    }
+    if (script) explicit = true;
+    if (valued && value === undefined) value = args[++k]?.text;
+    if (script && fed(value)) risky = true;
+  }
+  // Without -e or -f, the first operand is the script.
+  if (!explicit && fed(operands[0]?.text)) risky = true;
+  if (risky) return 'the sed script or an option';
+  if (repl === null) {
+    if (!explicit && operands.length === 0) return 'the sed script';
+    if (!dashDash) return 'sed options (such as -e)';
   }
   return null;
 }
