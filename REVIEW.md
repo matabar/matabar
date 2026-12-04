@@ -21,6 +21,14 @@ merge flow"). Keep it to review instructions; project context stays in
   you have not read.
 - You must not review your own work. The session or agent that wrote the change
   cannot approve it.
+- The attribution block at the top of a pull request body is required by the
+  project setup. It is an HTML comment
+  (`<!-- claude-projects-attribution: ... -->`) and a line
+  `_Requested by **@<login>** · [project thread](...)_`. Check that it is
+  present and first in the body, and do not flag its form or ask for it to be
+  removed. The name in it is the GitHub login only, as `AGENTS.md`, "Public
+  repository" sets out. Flag any personal name in a pull request body or commit
+  message as Important.
 - Skip generated files (`.agents/skills/`, the `nx configuration` block in
   `AGENTS.md` and `CLAUDE.md`) except to flag that they were hand-edited. Flag
   any config for an AI tool other than Claude Code (`.codex/`, `.cursor/`,
@@ -34,7 +42,8 @@ merge flow"). Keep it to review instructions; project context stays in
   as a finding; say `ci` is red. Do check that the branch's type fits the change
   (`feature/` for new behaviour, `bugfix/` or `fix/` for fixes, `chore/` for
   upkeep): `ci` checks only the form. While `ci` is still running (its check
-  runs: `gh api 'repos/matabar/matabar/commits/<sha>/check-runs?per_page=100'`),
+  runs: <!-- markdownlint-disable-next-line MD013 -->
+  `gh api -X GET 'repos/matabar/matabar/commits/<sha>/check-runs?per_page=100' --paginate`),
   wait for it before approving.
 
 ## What to check
