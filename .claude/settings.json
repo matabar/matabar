@@ -78,7 +78,22 @@
       "Bash(gh issue list *)",
       "Bash(gh run view *)",
       "Bash(gh run list *)",
-      "Bash(gh repo view *)"
+      "Bash(gh repo view *)",
+      "Bash(gh api -X GET repos/matabar/matabar/pulls/*)",
+      "Bash(gh api -X GET repos/matabar/matabar/issues/*)",
+      "Bash(gh api -X GET 'repos/matabar/matabar/commits/*/check-runs?per_page=100' --paginate)",
+      "Bash(gh api -X GET 'repos/matabar/matabar/issues?state=open&per_page=100' --paginate)",
+      "Bash(gh api -X GET 'repos/matabar/matabar/issues?state=closed&per_page=100' --paginate)"
+    ],
+    "ask": [
+      "Bash(gh api -X GET *-X*)",
+      "Bash(gh api -X GET *--method*)",
+      "Bash(gh api -X GET *-F*)",
+      "Bash(gh api -X GET *--field*)",
+      "Bash(gh api -X GET *--input*)",
+      "Bash(gh api -X GET *-H*)",
+      "Bash(gh api -X GET *--header*)",
+      "Bash(gh api -X GET *--hostname*)"
     ],
     "deny": [
       "Read(//**/*.tfstate)",
