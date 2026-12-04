@@ -348,12 +348,17 @@ jobs:
   # allowed method) use it as the commit subject on main. Runs on
   # `pull_request`, so fork pull requests get a read-only token and no secrets;
   # the action only reads the title and needs no write permission.
+  # A second step adds the rules the action has no inputs for (length,
+  # imperative lowercase description, no final period; AGENTS.md, Workflow &
+  # Git, "Commits") with the script the commit-msg hook runs. Dependabot
+  # writes its own titles, so only the action checks them.
   title:
     name: title
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       pull-requests: read
     steps:
       - name: Check the pull request title
@@ -383,6 +388,17 @@ jobs:
             deps
             repo
           requireScope: false
+      - name: Checkout
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - name: Check the title's length and wording
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        run: .github/scripts/check-commit-message.sh --title "$TITLE"
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
 
   # The single check to require. It always runs and fails when any job that
   # ran failed or was cancelled. Skipped jobs are fine. Add new jobs to needs.
