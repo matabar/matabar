@@ -716,8 +716,15 @@ class Analyser {
       case 'xargs': {
         const {prog, repl, appends} = parseXargs(rest);
         // With a replace string in the program word (`xargs -Ised sed apply`),
-        // the input chooses the program.
-        if (repl !== null && repl !== '' && prog[0]?.text.includes(repl))
+        // the input chooses the program: like a computed program name, ask
+        // when the line names a gated tool or a changing verb.
+        if (
+          repl !== null &&
+          repl !== '' &&
+          prog[0]?.text.includes(repl) &&
+          (GATED_NAME.test([this.raw, ...seg.bodies].join('\n')) ||
+            prog.some(x => DANGEROUS_VERBS.has(x.text)))
+        )
           return this.gate(
             words,
             'xargs supplies the program name from its input',
@@ -1699,9 +1706,9 @@ const XARGS_LONG_VALUED = [
 // long prefixes such as --repl=@@ included), or null when there is none, and
 // whether xargs may still append its input at the end although a replace
 // string is set. GNU xargs keeps the last of a replace option and -L, -l,
-// --max-lines or -n/--max-args (with a warning), so one of those written
-// after it turns the replace string off; BSD xargs keeps both. Such a line
-// is judged both ways.
+// --max-lines or -n/--max-args other than 1 (with a warning), so one of
+// those written after it may turn the replace string off; BSD xargs keeps
+// both. Such a line is judged both ways, and no count is parsed.
 function parseXargs(args: Word[]): {
   prog: Word[];
   repl: string | null;

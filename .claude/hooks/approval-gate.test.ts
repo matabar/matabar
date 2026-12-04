@@ -305,6 +305,8 @@ const cases: Array<[string, string]> = [
   ['G', "echo '1e terragrunt apply' | xargs -I{} -L1 gsed -n {} -- f"],
   ['G', "echo '1e terragrunt apply' | xargs -I{} -n 2 gsed -n {} -- f"],
   ['G', "echo '1e terragrunt apply' | xargs -I{} -n 01 gsed -n {} -- f"],
+  ['A', 'ls | xargs -I f file f'],
+  ['G', 'echo tofu | xargs -I t t destroy'],
   ['A', "ls infra/*.hcl | xargs -I{} sed -n '/terragrunt/p' -- {}"],
   ['A', "ls infra/*.hcl | xargs -I{} sed -n '/terragrunt/p' infra/{}"],
   ['A', "ls infra/*.hcl | xargs sed -n '/terragrunt/p' --"],
