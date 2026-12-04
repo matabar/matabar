@@ -8,7 +8,7 @@
 # Takes no arguments. Run from the repo root.
 set -euo pipefail
 
-dockerfile="apps/home/Dockerfile"
+readonly dockerfile="apps/home/Dockerfile"
 want="$(bun --version)"
 
 lines="$(grep -n -i -E 'oven/bun|^[[:space:]]*from[[:space:]]' "${dockerfile}" || true)"

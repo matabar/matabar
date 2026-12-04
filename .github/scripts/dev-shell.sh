@@ -22,11 +22,14 @@
 # Usage: dev-shell.sh <command> [args...]
 set -euo pipefail
 
-[ "$#" -gt 0 ] || { echo "usage: dev-shell.sh <command> [args...]" >&2; exit 2; }
+[[ "$#" -gt 0 ]] || {
+  echo "usage: dev-shell.sh <command> [args...]" >&2
+  exit 2
+}
 
-if [ -n "${MATABAR_DEV_SHELL:-}" ] || ! command -v nix >/dev/null 2>&1; then
+if [[ -n "${MATABAR_DEV_SHELL:-}" ]] || ! command -v nix > /dev/null 2>&1; then
   exec "$@"
 fi
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-exec nix develop "$root" --command "$@"
+exec nix develop "${root}" --command "$@"

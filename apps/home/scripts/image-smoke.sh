@@ -13,6 +13,7 @@ cleanup() {
   docker rm -f "${name}" > /dev/null 2>&1 || true
   docker rmi "${tag}" > /dev/null 2>&1 || true
 }
+
 main() {
   local port body www user
   trap cleanup EXIT
@@ -39,11 +40,10 @@ main() {
     exit 1
   }
 
-  user="$(docker exec "${name}" id -un)"
-  [[ "${user}" == "bun" ]] || {
+  if ! user="$(docker exec "${name}" id -un)" || [[ "${user}" != "bun" ]]; then
     echo "container does not run as the bun user" >&2
     exit 1
-  }
+  fi
 
   # Every executable named node must resolve to bun.
   docker exec "${name}" sh -c '

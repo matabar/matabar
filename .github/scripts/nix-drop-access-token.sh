@@ -7,7 +7,7 @@
 # jobs", rule 6).
 set -euo pipefail
 
-conf=/etc/nix/nix.conf
+readonly conf=/etc/nix/nix.conf
 if [[ ! -f "${conf}" ]]; then
   echo "nix-drop-access-token: ${conf} is missing, so the token cannot be checked" >&2
   exit 1
