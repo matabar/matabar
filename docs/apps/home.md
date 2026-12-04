@@ -123,8 +123,9 @@ headers ([#194](https://github.com/matabar/matabar/issues/194)), set in
   `/__/auth/iframe`). `script-src` keeps `'unsafe-inline'` because Next.js puts
   inline bootstrap scripts in prerendered pages, which cannot carry a
   per-request nonce. Browsers block nothing in report-only mode and post what
-  the policy would block to `/api/csp-report`; enforcing it is
-  [#200](https://github.com/matabar/matabar/issues/200).
+  the policy would block to `/api/csp-report`, named by `report-uri` and by
+  `report-to csp` with `Reporting-Endpoints: csp="/api/csp-report"`; enforcing
+  it is [#200](https://github.com/matabar/matabar/issues/200).
 - `Content-Security-Policy` with only `frame-ancestors 'none'`,
   `object-src 'none'` and `base-uri 'self'`, and `X-Frame-Options: DENY`:
   enforced, because report-only mode ignores `frame-ancestors`; no page may be
@@ -148,8 +149,10 @@ Logging with `jsonPayload.message="csp-violation"` or a text search for
 
 **Adding a section.** A future section such as a Fumadocs `/docs`
 ([#189](https://github.com/matabar/matabar/issues/189)) fits the policy as it is
-(inline theme script, styles and search under `'self'`). If it needs more, add a
-second `headers` entry for its paths after the general one, with
+(inline theme script, styles and search under `'self'`; see
+[Docs theme and navigation](docs-theme.md), whose `next-themes` script can be
+allowed by hash once the policy is enforced). If it needs more, add a second
+`headers` entry for its paths after the general one, with
 `securityHeaders({extra: {...}})`: the extra sources are appended to the site
 policy, and the later entry's headers replace the general ones on those paths.
 
