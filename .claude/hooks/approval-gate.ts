@@ -60,6 +60,81 @@ const DANGEROUS_VERBS = new Set([
   "infra:bootstrap-apply",
   "infra:tg",
 ]);
+// Whether a sed script can run a shell command: the `e` command, or the `e`
+// flag of `s`. It walks the script command by command (addresses, `/regex/`
+// and `\cREGEXc` included, `s` and `y` arguments skipped), so an `e` inside a
+// regex or a replacement does not count. Unreadable input counts as true.
+function sedRunsCommand(script: string): boolean {
+  let i = 0;
+  const n = script.length;
+  const delimited = (d: string): boolean => {
+    // From just after an opening delimiter to just after the closing one.
+    while (i < n && script[i] !== d) {
+      if (script[i] === "\\") i++;
+      i++;
+    }
+    if (i >= n) return false;
+    i++;
+    return true;
+  };
+  const address = (): boolean => {
+    if (script[i] === "/" || script[i] === "\\") {
+      const d = script[i] === "/" ? "/" : script[i + 1];
+      i += script[i] === "/" ? 1 : 2;
+      if (d === undefined || !delimited(d)) return false;
+      while (script[i] === "I" || script[i] === "M") i++;
+    } else {
+      while (i < n && /[0-9$~+]/.test(script[i])) i++;
+    }
+    return true;
+  };
+  while (i < n) {
+    while (i < n && /[\s;{}]/.test(script[i])) i++;
+    if (i >= n) break;
+    if (!address()) return true;
+    while (script[i] === " ") i++;
+    if (script[i] === ",") {
+      i++;
+      while (script[i] === " ") i++;
+      if (!address()) return true;
+    }
+    while (i < n && /[\s!]/.test(script[i])) i++;
+    const c = script[i++];
+    if (c === undefined) break;
+    if (c === "e") return true;
+    if (c === "s" || c === "y") {
+      const d = script[i++];
+      if (d === undefined || d === "\n" || d === "\\") return true;
+      if (!delimited(d) || !delimited(d)) return true;
+      if (c === "s") {
+        const flags = script.slice(i).match(/^[a-zA-Z0-9]*/)?.[0] ?? "";
+        if (flags.includes("e")) return true;
+        i += flags.length;
+        // A `w` flag takes a file name to the end of the line.
+        if (flags.includes("w")) while (i < n && script[i] !== "\n") i++;
+      }
+      continue;
+    }
+    if ("aicrRwW".includes(c)) {
+      // Text or a file name to the end of the line.
+      while (i < n && script[i] !== "\n") i++;
+      continue;
+    }
+    if (":btT".includes(c)) {
+      // A label to `;` or the end of the line.
+      while (i < n && script[i] !== "\n" && script[i] !== ";") i++;
+      continue;
+    }
+    if ("qQlL".includes(c)) {
+      while (i < n && /[ 0-9]/.test(script[i])) i++;
+      continue;
+    }
+    // One-letter commands (p, d, n, N, g, G, h, H, x, D, P, z, F, =, #...).
+    if (c === "#") while (i < n && script[i] !== "\n") i++;
+  }
+  return false;
+}
+
 // Programs whose arguments are data, never a command to run.
 const DATA_PROGRAMS = new Set(
   (
@@ -602,17 +677,86 @@ class Analyser {
       if (GATED_NAME.test(all)) this.gate(words, `${name} code that mentions a gated tool`);
       return;
     }
+    if (name === "sed" || name === "gsed") return this.sed(words, rest, seg);
     if (DATA_PROGRAMS.has(name)) return;
     // Unknown program (find -exec, ssh, direnv exec, tmux, ...): look for a
     // gated program or a command string among its arguments, leniently.
     this.scan(rest);
   }
 
+  // GNU sed runs shell commands: the `e` command (`1e terragrunt apply`, or a
+  // bare `e`, which runs the pattern space, so the input is the command) and
+  // the `e` flag of `s///e`. Ask when the script may hold either, or comes
+  // from a file (`-f`), and the line (heredocs and the input of a pipe
+  // included) mentions a gated tool. Other sed scripts are data.
+  sed(words: Word[], rest: Word[], seg: Seg): void {
+    // Script-position words: -e/--expression values (GNU accepts long-option
+    // prefixes such as --expr), the rest of a short-flag cluster after `e`
+    // (`-ne` takes the next word), or the first operand when there is none.
+    const scripts: Word[] = [];
+    let fromFile = false;
+    let explicit = false;
+    const positional: Word[] = [];
+    for (let k = 0; k < rest.length; k++) {
+      const w = rest[k];
+      const t = w.text;
+      if (t === "--") {
+        // `--` ends the options: the rest are operands.
+        positional.push(...rest.slice(k + 1));
+        break;
+      }
+      const long = t.match(/^--([a-z-]+)(?:=(.*))?$/s);
+      if (long) {
+        const name = long[1];
+        const value = long[2];
+        if ("expression".startsWith(name)) {
+          explicit = true;
+          if (value !== undefined) scripts.push({ ...w, text: value });
+          else if (rest[k + 1]) scripts.push(rest[++k]);
+        } else if (name.length >= 2 && "file".startsWith(name)) {
+          fromFile = true;
+          if (value === undefined) k++;
+        } else if (name.length >= 2 && "line-length".startsWith(name) && value === undefined) {
+          k++;
+        }
+        continue;
+      }
+      if (/^-[a-zA-Z]/.test(t)) {
+        for (let c = 1; c < t.length; c++) {
+          const ch = t[c];
+          if (ch === "e") {
+            explicit = true;
+            const tail = t.slice(c + 1);
+            if (tail !== "") scripts.push({ ...w, text: tail });
+            else if (rest[k + 1]) scripts.push(rest[++k]);
+            break;
+          }
+          if (ch === "f") {
+            fromFile = true;
+            if (t.slice(c + 1) === "") k++;
+            break;
+          }
+          if (ch === "l") {
+            if (t.slice(c + 1) === "") k++;
+            break;
+          }
+          if (ch === "i") break; // the rest is the backup suffix
+        }
+        continue;
+      }
+      positional.push(w);
+    }
+    if (!explicit && !fromFile && positional.length > 0) scripts.push(positional[0]);
+    const runs = fromFile || scripts.some((x) => x.dynamic || sedRunsCommand(x.text));
+    const all = [this.raw, ...seg.bodies].join("\n");
+    if (runs && GATED_NAME.test(all)) this.gate(words, "a sed script that can run a command (the e command or flag) in a line that mentions a gated tool");
+  }
+
   // Generic lenient scan of an unknown program's arguments.
   scan(rest: Word[]): void {
     for (let j = 0; j < rest.length; j++) {
       const b = basename(rest[j].text);
-      if (KNOWN_PROGRAMS.has(b) || SHELLS.has(b)) {
+      if (KNOWN_PROGRAMS.has(b) || SHELLS.has(b) || b === "sed" || b === "gsed") {
         this.program(rest.slice(j), { words: rest.slice(j), bodies: [], pipedIn: false }, false, new Map());
         return;
       }
