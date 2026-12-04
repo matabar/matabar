@@ -103,8 +103,8 @@ jobs:
       # secrets that only main can reach: the plan App's in github-plan (drift
       # and Deploy plans), the apply App's in production (the approved
       # apply). With no owner or repositories input the token covers the
-      # current repository only. A plan outside github-plan (pull requests and
-      # branch pushes) skips this step: GITHUB_TOKEN is empty and the GitHub
+      # current repository only. A plan outside github-plan (pull requests)
+      # skips this step: GITHUB_TOKEN is empty and the GitHub
       # unit excludes itself. An apply, or a plan in github-plan, without its
       # key fails here instead of leaving the GitHub unit out.
       - name: Create GitHub App token

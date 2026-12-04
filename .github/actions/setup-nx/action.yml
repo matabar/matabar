@@ -4,7 +4,7 @@ description: >-
   of the following steps, installs Nx from the lockfile and sets
   NX_BASE and NX_HEAD for `nx affected` (unless set_shas is false). Run
   actions/checkout with fetch-depth: 0 first. Callers that set shas need
-  `actions: read` for branch pushes.
+  `actions: read`.
 inputs:
   set_shas:
     description: >-
@@ -32,9 +32,8 @@ runs:
     - name: Install Nx
       shell: bash
       run: bun install --frozen-lockfile --ignore-scripts
-    # Pull requests: the merge base with the base branch. Branch pushes: this
-    # workflow never runs on main, so the action finds no earlier run and falls
-    # back to origin/main (Nx diffs against the merge base).
+    # Pull requests: the merge base with the base branch. Any other event
+    # falls back to origin/main (Nx diffs against the merge base).
     - name: Set Nx base and head
       if: inputs.set_shas == 'true'
       uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
