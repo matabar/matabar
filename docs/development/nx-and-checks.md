@@ -53,7 +53,8 @@ Nx before authentication, run one `nx run infra:<mode>` after it, no
 `affected`/`show`/`graph`, no Nx Cloud, daemon, cache or dotenv loading, and an
 `nx-config` job that rejects `plugins` in `nx.json`. Outside Nx stay only
 published actions, toolchain install/bootstrap, the glue scripts
-`nx-affected-projects.sh`, `find-open-issue.sh` and `render-drift-issue.sh`, the
+`nx-affected-projects.sh`, `find-open-issue.sh`, `render-drift-issue.sh` and
+`delete-leftover-branches.sh` ([Branch cleanup](branch-cleanup.md)), the
 `nx.json` check, the convention scripts `check-branch-name.sh` (the `branch`
 job) and `check-commit-message.sh` (the `title` job), and the Lefthook hooks
 (the `main` guard, `format-staged.sh`, and the commit message and branch name

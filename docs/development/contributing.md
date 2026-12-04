@@ -7,7 +7,8 @@ one, in the order a change goes.
   **Change request (intent)** form. The pull request closes it with
   `Closes #<n>`. See "Intent lives in GitHub issues" under Planning & Strategy.
 - **Branch**: a short lowercase kebab-case name, one concern per pull request,
-  never `main`. See "Branching" under Workflow & Git.
+  never `main`. See "Branching" under Workflow & Git. Leftover branches are
+  deleted automatically; see [Branch cleanup](branch-cleanup.md).
 - **Commits and title**: Conventional Commits with one stable scope per project;
   the pull request title becomes the commit subject, because pull requests are
   squash-merged only. See "Commits" and "Commit scopes".
