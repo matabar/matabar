@@ -402,12 +402,12 @@ mistake made twice is added here in the same pull request that fixes it):
   Dockerfile differs from the dev shell's Bun, if it does not serve the page, if
   the page lacks a security header, if the `/__/auth/` helper gets them, if
   `security.txt` lacks its `Contact` or `Expires`, if a `/docs` page is not
-  served, or if it holds a real Node (a `node` that is not the symlink to Bun).
-  `ci` is the only required status check of the `protect-main` ruleset
-  (`required_checks`); never add individual job names there. Only `plan-comment`
-  may write to the PR; fork PRs get no cloud credentials (the `plan` job
-  condition stays). The `nx-config` job runs `check-nx-config.sh` and is part of
-  `ci`.
+  served, if `/api/search` finds nothing, or if it holds a real Node (a `node`
+  that is not the symlink to Bun). `ci` is the only required status check of the
+  `protect-main` ruleset (`required_checks`); never add individual job names
+  there. Only `plan-comment` may write to the PR; fork PRs get no cloud
+  credentials (the `plan` job condition stays). The `nx-config` job runs
+  `check-nx-config.sh` and is part of `ci`.
 - **Nx in credentialed jobs**: `terragrunt-run.yml` (plan and apply) runs Nx
   with cloud credentials. These rules are mandatory:
   1. No Nx in jobs that run untrusted code: fork PRs get no credentials.

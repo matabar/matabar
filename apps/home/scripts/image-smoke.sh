@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Build the apps/home image and prove it: it serves the landing page with its
 # security headers (and the /__/auth/ Firebase helper without them),
-# /.well-known/security.txt, a /docs page and its search, and the image holds no Node (the
-# only `node` is the symlink to bun that the official Bun image ships for
-# scripts with a node shebang). Run from the repo root.
+# /.well-known/security.txt, a /docs page and its search, and the image holds
+# no Node (the only `node` is the symlink to bun that the official Bun image
+# ships for scripts with a node shebang). Run from the repo root.
 set -euo pipefail
 
 readonly tag="home-smoke:$$"
