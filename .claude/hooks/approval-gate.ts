@@ -715,6 +715,13 @@ class Analyser {
       }
       case 'xargs': {
         const {prog, repl} = parseXargs(rest);
+        // With a replace string in the program word (`xargs -Ised sed apply`),
+        // the input chooses the program.
+        if (repl !== null && repl !== '' && prog[0]?.text.includes(repl))
+          return this.gate(
+            words,
+            'xargs supplies the program name from its input',
+          );
         const before = this.findings.length;
         this.program(prog, seg, strict, assigns);
         if (this.findings.length > before) return;
@@ -880,68 +887,7 @@ class Analyser {
   // from a file (`-f`), and the line (heredocs and the input of a pipe
   // included) mentions a gated tool. Other sed scripts are data.
   sed(words: Word[], rest: Word[], seg: Seg): void {
-    // Script-position words: -e/--expression values (GNU accepts long-option
-    // prefixes such as --expr), the rest of a short-flag cluster after `e`
-    // (`-ne` takes the next word), or the first operand when there is none.
-    const scripts: Word[] = [];
-    let fromFile = false;
-    let explicit = false;
-    const positional: Word[] = [];
-    for (let k = 0; k < rest.length; k++) {
-      const w = rest[k];
-      const t = w.text;
-      if (t === '--') {
-        // `--` ends the options: the rest are operands.
-        positional.push(...rest.slice(k + 1));
-        break;
-      }
-      const long = t.match(/^--([a-z-]+)(?:=(.*))?$/s);
-      if (long) {
-        const name = long[1];
-        const value = long[2];
-        if ('expression'.startsWith(name)) {
-          explicit = true;
-          if (value !== undefined) scripts.push({...w, text: value});
-          else if (rest[k + 1]) scripts.push(rest[++k]);
-        } else if (name.length >= 2 && 'file'.startsWith(name)) {
-          fromFile = true;
-          if (value === undefined) k++;
-        } else if (
-          name.length >= 2 &&
-          'line-length'.startsWith(name) &&
-          value === undefined
-        ) {
-          k++;
-        }
-        continue;
-      }
-      if (/^-[a-zA-Z]/.test(t)) {
-        for (let c = 1; c < t.length; c++) {
-          const ch = t[c];
-          if (ch === 'e') {
-            explicit = true;
-            const tail = t.slice(c + 1);
-            if (tail !== '') scripts.push({...w, text: tail});
-            else if (rest[k + 1]) scripts.push(rest[++k]);
-            break;
-          }
-          if (ch === 'f') {
-            fromFile = true;
-            if (t.slice(c + 1) === '') k++;
-            break;
-          }
-          if (ch === 'l') {
-            if (t.slice(c + 1) === '') k++;
-            break;
-          }
-          if (ch === 'i') break; // the rest is the backup suffix
-        }
-        continue;
-      }
-      positional.push(w);
-    }
-    if (!explicit && !fromFile && positional.length > 0)
-      scripts.push(positional[0]);
+    const {scripts, fromFile} = parseSed(rest);
     const runs =
       fromFile || scripts.some(x => x.dynamic || sedRunsCommand(x.text));
     const all = [this.raw, ...seg.bodies].join('\n');
@@ -1796,69 +1742,106 @@ function parseXargs(args: Word[]): {prog: Word[]; repl: string | null} {
 // words at the end: the script when the line gives none, and options unless
 // the line ends sed's options with `--`.
 function xargsSedRisk(args: Word[], repl: string | null): string | null {
-  // Whether a text holds the replace string, so the input lands in it.
-  const fed = (text: string | undefined): boolean =>
-    repl !== null && repl !== '' && text !== undefined && text.includes(repl);
-  let explicit = false; // a script given with -e/--expression or -f/--file
-  let dashDash = false;
-  let risky = false;
-  const operands: Word[] = [];
-  for (let k = 0; k < args.length; k++) {
-    const t = args[k].text;
-    if (t === '--') {
-      dashDash = true;
-      operands.push(...args.slice(k + 1));
-      break;
-    }
-    // Before `--`, the input may become an option: in a word that starts
-    // with it, or anywhere in an option word (`-n{}` with `e...` is
-    // `-n -e ...`), except inside an `-i`/`--in-place=` backup suffix, that
-    // is when the `i` or the `=` comes before the replace string.
-    if (repl !== null && repl !== '' && t.startsWith(repl)) risky = true;
-    if (t.startsWith('-') && fed(t)) {
-      const head = t.slice(0, t.indexOf(repl as string));
+  const sed = parseSed(args);
+  if (repl !== null && repl !== '') {
+    // Before `--`, a word that starts with the input may become an option.
+    const end = sed.dashDash ? args.findIndex(w => w.text === '--') : -1;
+    const pre = end >= 0 ? args.slice(0, end) : args;
+    if (pre.some(w => w.text.startsWith(repl)))
+      return 'the sed script or an option';
+    for (const w of sed.options) {
+      const t = w.text;
+      const at = t.indexOf(repl);
+      if (at < 0) continue;
+      // The input anywhere in an option word may become an option too
+      // (`-n{}` with `e...` is `-n -e ...`), except inside an
+      // `-i`/`--in-place=` backup suffix, that is when the `i` or the `=`
+      // comes before the replace string.
+      const head = t.slice(0, at);
       const inPlace = head.match(/^--([a-z-]+)=/);
       const suffix =
         /^-[^efli]*i/.test(head) ||
         (inPlace !== null && 'in-place'.startsWith(inPlace[1]));
-      if (!suffix) risky = true;
+      if (t.startsWith('-') && !suffix) return 'the sed script or an option';
     }
-    let script = false; // the option's value is a script or a script file
-    let valued = false; // the option takes a value
-    let value: string | undefined;
+    if (sed.scripts.some(w => w.text.includes(repl)))
+      return 'the sed script or an option';
+    if (sed.scriptFiles.some(f => f.includes(repl)))
+      return 'the sed script file';
+    return null;
+  }
+  // Without a replace string xargs appends its input at the end.
+  if (sed.scripts.length === 0 && !sed.fromFile) return 'the sed script';
+  if (!sed.dashDash) return 'sed options (such as -e)';
+  return null;
+}
+
+// GNU sed's arguments, read as its getopt does: the script words (the
+// `-e`/`--expression` values, or else the first operand), whether a script
+// comes from a file (`-f`/`--file`) and the files named, the operands,
+// whether `--` ended the options, and the words before `--` that are not
+// operands (options and their values). Long options may be shortened to any
+// unambiguous prefix (`--expr`, `--fil`, `--l`); in a short-option group the
+// first of e, f, l takes the rest of the word or the next word, and i takes
+// the rest as its backup suffix. A word that holds an option's value keeps
+// its `dynamic` mark.
+function parseSed(rest: Word[]): {
+  scripts: Word[];
+  fromFile: boolean;
+  scriptFiles: string[];
+  operands: Word[];
+  dashDash: boolean;
+  options: Word[];
+} {
+  const scripts: Word[] = [];
+  const operands: Word[] = [];
+  const options: Word[] = [];
+  let fromFile = false;
+  const scriptFiles: string[] = [];
+  let dashDash = false;
+  for (let k = 0; k < rest.length; k++) {
+    const w = rest[k];
+    const t = w.text;
+    if (t === '--') {
+      dashDash = true;
+      operands.push(...rest.slice(k + 1));
+      break;
+    }
+    let kind: 'e' | 'f' | 'l' | null = null;
+    let value: Word | undefined;
     const long = t.match(/^--([a-z-]+)(?:=(.*))?$/s);
     if (long) {
       const name = long[1];
-      script =
-        'expression'.startsWith(name) ||
-        (name.length >= 2 && 'file'.startsWith(name));
-      valued = script || (name.length >= 2 && 'line-length'.startsWith(name));
-      value = long[2];
+      // `--f` is ambiguous (`--file`, `--follow-symlinks`); `--l` is not.
+      if ('expression'.startsWith(name)) kind = 'e';
+      else if (name.length >= 2 && 'file'.startsWith(name)) kind = 'f';
+      else if ('line-length'.startsWith(name)) kind = 'l';
+      if (long[2] !== undefined) value = {...w, text: long[2]};
     } else if (/^-[a-zA-Z]/.test(t)) {
-      // A short-flag cluster: the first of e, f, l takes the rest of the
-      // word or the next word; i takes the rest as its backup suffix.
       const m = t.slice(1).match(/^[^efli]*([efli])(.*)$/s);
       if (m && m[1] !== 'i') {
-        script = m[1] !== 'l';
-        valued = true;
-        value = m[2] === '' ? undefined : m[2];
+        kind = m[1] as 'e' | 'f' | 'l';
+        if (m[2] !== '') value = {...w, text: m[2]};
       }
     } else {
-      operands.push(args[k]);
+      operands.push(w);
       continue;
     }
-    if (script) explicit = true;
-    if (valued && value === undefined) value = args[++k]?.text;
-    if (script && fed(value)) risky = true;
+    options.push(w);
+    if (kind === null) continue;
+    if (value === undefined && k + 1 < rest.length) {
+      value = rest[++k];
+      options.push(value);
+    }
+    if (kind === 'e' && value !== undefined) scripts.push(value);
+    if (kind === 'f') {
+      fromFile = true;
+      if (value !== undefined) scriptFiles.push(value.text);
+    }
   }
-  // Without -e or -f, the first operand is the script.
-  if (!explicit && fed(operands[0]?.text)) risky = true;
-  if (risky) return 'the sed script or an option';
-  if (repl === null) {
-    if (!explicit && operands.length === 0) return 'the sed script';
-    if (!dashDash) return 'sed options (such as -e)';
-  }
-  return null;
+  if (scripts.length === 0 && !fromFile && operands.length > 0)
+    scripts.push(operands[0]);
+  return {scripts, fromFile, scriptFiles, operands, dashDash, options};
 }
 
 const TF_READ = new Set(
