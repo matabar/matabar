@@ -8,7 +8,7 @@ Claude's managed Code Review on GitHub reads this file from the root of the base
 
 - Read the linked intent issue (`Closes #<n>` in the body), the pull request body (the plan and Verification), and the **whole diff**. Never approve a diff you have not read.
 - You must not review your own work. The session or agent that wrote the change cannot approve it.
-- Skip generated files (`.agents/skills/`, `.codex/`, `.gemini/`, `.opencode/`, `opencode.json`, the `nx configuration` block in `AGENTS.md` and `CLAUDE.md`) except to flag that they were hand-edited. A `bun.lock` change must match a `package.json` or dependency change.
+- Skip generated files (`.agents/skills/`, the `nx configuration` block in `AGENTS.md` and `CLAUDE.md`) except to flag that they were hand-edited. Flag any config for an AI tool other than Claude Code (`.codex/`, `.cursor/`, `.gemini/`, `.opencode/`, `opencode.json`, `GEMINI.md`, Copilot files under `.github/`): only `.claude/` and `.agents/` are kept (`AGENTS.md`, Nx Agent Support). A `bun.lock` change must match a `package.json` or dependency change.
 - Skip what the `ci` jobs already enforce: formatting, lint, typecheck, tests, `validate`, `tflint`, `trivy`, the title form and scope, the branch name, the `nx.json` check. Do not repeat a failing job as a finding; say `ci` is red. While `ci` is still running (`gh pr checks <n>`), wait for it before approving.
 
 ## What to check
