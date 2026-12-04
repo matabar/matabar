@@ -7,8 +7,9 @@ export const siteName = 'matabar.online';
 // A neutral placeholder; the wording of the description belongs to #186.
 export const siteDescription = 'matabar.online';
 
-// Public pages, as paths from the root. The sitemap lists exactly these. To add
-// a section (for example the planned /docs pages), append its paths here.
+// Public pages, as paths from the root. The sitemap lists these and then every
+// /docs page, which lib/docs-markdown.ts reads from the docs/ folder. To add a
+// public page, append its path here.
 export const sitePages: readonly string[] = ['/', '/privacy', '/terms'];
 
 // Paths crawlers are asked to skip: signed-in or state-changing routes, which

@@ -1,3 +1,4 @@
+import {readdirSync} from 'node:fs';
 import path from 'node:path';
 
 import type {Nodes, Root} from 'mdast';
@@ -32,6 +33,27 @@ export function docsUrl(file: string): string | undefined {
   const parts = relative.slice(0, -'.md'.length).split(path.sep);
   if (parts.at(-1) === 'index') parts.pop();
   return [DOCS_BASE, ...parts].join('/');
+}
+
+/**
+ * The /docs URL of every Markdown file under docs/, sorted. The sitemap lists
+ * them, so a new docs page is in the sitemap as soon as its file exists.
+ */
+export function docsPages(): string[] {
+  const pages: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, {withFileTypes: true})) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(file);
+        continue;
+      }
+      const url = docsUrl(file);
+      if (url) pages.push(url);
+    }
+  };
+  walk(docsRoot);
+  return pages.sort();
 }
 
 /**

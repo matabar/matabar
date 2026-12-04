@@ -21,11 +21,22 @@ test('robots.txt allows the site, skips signed-in routes and names the sitemap',
 
 test('the sitemap lists every public page with an absolute address', () => {
   const urls = sitemap().map(entry => entry.url);
-  expect(urls).toEqual([
+  expect(urls.slice(0, 3)).toEqual([
     'https://matabar.online/',
     'https://matabar.online/privacy',
     'https://matabar.online/terms',
   ]);
+});
+
+test('the sitemap lists the docs pages, each once and as an absolute address', () => {
+  const urls = sitemap().map(entry => entry.url);
+  const docs = urls.slice(3);
+  expect(docs).toContain('https://matabar.online/docs');
+  expect(docs).toContain('https://matabar.online/docs/apps/home');
+  expect(docs.every(url => url.startsWith('https://matabar.online/docs'))).toBe(
+    true,
+  );
+  expect(new Set(urls).size).toBe(urls.length);
 });
 
 test('every sitemap path is an existing route', () => {
