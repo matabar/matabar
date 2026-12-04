@@ -64,8 +64,9 @@ merge flow"). Keep it to review instructions; project context stays in
      change is more than one line ("Commits"); the checks cover only the first
      line.
    - Documentation updated in the same pull request: `AGENTS.md`, the root
-     `README.md` and the `docs/` page (and README) of each project touched
-     ("Documentation"); a new root file is added to "Repository Layout".
+     `README.md` and the `docs/` page of each project touched (its README only
+     links there) ("Documentation"); a new root file is added to "Repository
+     Layout".
 
 ## Severity
 
