@@ -22,6 +22,9 @@
               trivy
               lychee
             ];
+            # Marks this dev shell, so .github/scripts/dev-shell.sh (used by the
+            # git and Claude Code hooks) knows it need not enter it again.
+            MATABAR_DEV_SHELL = "1";
           };
         });
     };

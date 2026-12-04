@@ -118,7 +118,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-files.ts\"",
+            "command": "\"$CLAUDE_PROJECT_DIR/.github/scripts/dev-shell.sh\" bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-files.ts\"",
             "timeout": 10
           }
         ]
@@ -128,7 +128,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/approval-gate.ts\"",
+            "command": "\"$CLAUDE_PROJECT_DIR/.github/scripts/dev-shell.sh\" bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/approval-gate.ts\"",
             "timeout": 10,
             "onFailure": "block"
           }
@@ -141,7 +141,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-hcl.ts\"",
+            "command": "\"$CLAUDE_PROJECT_DIR/.github/scripts/dev-shell.sh\" bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-hcl.ts\"",
             "timeout": 120
           }
         ]
