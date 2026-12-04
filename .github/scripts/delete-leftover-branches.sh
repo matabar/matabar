@@ -8,8 +8,8 @@
 #   - has had no push and no commit for MIN_IDLE_HOURS (the newer of its last
 #     push, from the repository activity API, and its head commit date).
 # Each deletion is a `git push` with a lease on the commit the run saw, so a
-# push that moves the branch during the run is not lost, and it is logged with that
-# commit, so a branch can be restored with
+# push that moves the branch during the run is not lost. It is logged with
+# that commit, so a branch can be restored with
 # `git push origin <sha>:refs/heads/<name>`. Any failed API call stops the
 # run before it deletes anything it could not check. Run from a checkout of
 # the repository (the push needs a Git directory). Run by the `cleanup` job in
@@ -120,7 +120,8 @@ delete_branch() {
   fi
   open="$(BRANCH="${name}" gh api "repos/${REPO}/pulls?state=open&per_page=100" \
     --paginate \
-    --jq '.[] | select(.head.ref == env.BRANCH or .base.ref == env.BRANCH) | .number')"
+    --jq '.[] | select((.head.repo.full_name == env.REPO and .head.ref == env.BRANCH)
+      or .base.ref == env.BRANCH) | .number')"
   if [[ "${current}" != "${sha}" || -n "${open}" ]]; then
     echo "Kept ${name}: it moved or an open pull request uses it now."
     return 0
