@@ -49,7 +49,12 @@ function srgbFromLinear(c: number): number {
   return Math.min(1, Math.max(0, v));
 }
 
-/** CSS Color 4 OKLCH to gamma-encoded sRGB, clipped to the gamut. */
+/**
+ * CSS Color 4 OKLCH to gamma-encoded sRGB, clipped to the gamut. Browsers
+ * instead reduce the chroma of an out-of-gamut colour, so this agrees with
+ * them only for in-gamut colours: every token and the primary hover mix are
+ * today (see the gamut test below).
+ */
 function oklchToRgb(l: number, c: number, h: number): [number, number, number] {
   const rad = (h * Math.PI) / 180;
   const a = c * Math.cos(rad);
@@ -260,6 +265,16 @@ const destructive = (rest: number, hover: number): Pair[] => [
   },
 ];
 
+// In dark mode the Button's `outline` variant draws the foreground on an
+// input tint (`dark:bg-input/30`, `dark:hover:bg-input/50`); in light mode it
+// sits on the background, which the body text pair covers.
+const outlineDark: Pair[] = [0.3, 0.5].map(alpha => ({
+  name: `outline button on bg-input/${alpha * 100}`,
+  fg: {token: 'foreground'},
+  bg: on({token: 'input', alpha}),
+  min: TEXT,
+}));
+
 const schemes = [
   {
     scheme: 'light',
@@ -269,7 +284,7 @@ const schemes = [
   {
     scheme: 'dark',
     vars: new Map([...tokens(':root'), ...tokens('.dark')]),
-    pairs: [...shared, ...destructive(0.2, 0.3)],
+    pairs: [...shared, ...destructive(0.2, 0.3), ...outlineDark],
   },
 ];
 
@@ -299,6 +314,17 @@ describe.each(schemes)('$scheme scheme', ({vars, pairs}) => {
 // (`color-mix(in oklch, ...)`), which darkens it in light mode and lightens it
 // in dark mode; its text must still reach 4.5:1 on that fill.
 describe.each(schemes)('$scheme scheme', ({vars}) => {
+  test('the primary hover mix lies inside sRGB, where clipping is exact', () => {
+    const [l1, c1] = rgbToOklch(colour(vars, 'primary'));
+    const [l2, c2] = rgbToOklch(colour(vars, 'foreground'));
+    const mixed = rgbToOklch(
+      mixOklch(colour(vars, 'primary'), colour(vars, 'foreground'), 0.15),
+    );
+    // A clipped colour would come back with a lower chroma than asked for.
+    expect(mixed[1]).toBeCloseTo(c1 + (c2 - c1) * 0.15, 3);
+    expect(mixed[0]).toBeCloseTo(l1 + (l2 - l1) * 0.15, 3);
+  });
+
   test('primary button, hover reaches its minimum contrast', () => {
     const fill = mixOklch(
       colour(vars, 'primary'),
@@ -320,6 +346,7 @@ test('the Button draws the fills these pairs assume', () => {
     'bg-primary text-primary-foreground hover:bg-[color-mix(in_oklch,var(--primary),var(--foreground)_15%)]',
     'bg-destructive/10 text-destructive hover:bg-destructive/20',
     'dark:bg-destructive/20 dark:hover:bg-destructive/30',
+    'dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
   ]) {
     expect(button).toContain(cls);
   }
