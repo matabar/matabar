@@ -22,7 +22,10 @@ const REPORT_GROUP = 'csp';
  * from apis.google.com, calls the Identity Toolkit and Secure Token APIs, and
  * frames its helper at /__/auth/iframe on our own domain (frame-src 'self').
  * 'unsafe-inline' for scripts is needed by Next.js's inline bootstrap scripts
- * on prerendered pages, which cannot carry a per-request nonce.
+ * on prerendered pages, which cannot carry a per-request nonce. Framing rules
+ * live only in `enforcedDirectives`: browsers ignore frame-ancestors in a
+ * report-only policy and log a console error for it on every page. Enforcing
+ * (#200) sends these together with `enforcedDirectives`.
  */
 export const siteDirectives: CspDirectives = {
   'default-src': ["'self'"],
@@ -40,7 +43,6 @@ export const siteDirectives: CspDirectives = {
   'base-uri': ["'self'"],
   // /api/logout redirects to the `return` address, which may be a subdomain.
   'form-action': ["'self'", 'https://*.matabar.online'],
-  'frame-ancestors': ["'none'"],
 };
 
 /**

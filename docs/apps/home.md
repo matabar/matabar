@@ -128,8 +128,9 @@ headers ([#194](https://github.com/matabar/matabar/issues/194)), set in
   it is [#200](https://github.com/matabar/matabar/issues/200).
 - `Content-Security-Policy` with only `frame-ancestors 'none'`,
   `object-src 'none'` and `base-uri 'self'`, and `X-Frame-Options: DENY`:
-  enforced, because report-only mode ignores `frame-ancestors`; no page may be
-  framed (clickjacking).
+  enforced, because report-only mode ignores `frame-ancestors` (so the
+  report-only policy leaves it out, which also avoids a console error); no page
+  may be framed (clickjacking).
 - `Referrer-Policy: strict-origin-when-cross-origin`,
   `X-Content-Type-Options: nosniff` and a `Permissions-Policy` that turns off
   camera, microphone, geolocation, payment, USB and Topics.

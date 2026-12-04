@@ -37,6 +37,8 @@ describe('security headers', () => {
     const reportOnly = header('Content-Security-Policy-Report-Only');
     expect(sources(reportOnly, 'default-src')).toEqual(["'self'"]);
     expect(sources(reportOnly, 'report-uri')).toEqual([CSP_REPORT_PATH]);
+    // Ignored in report-only mode, with a console error on every page.
+    expect(reportOnly).not.toContain('frame-ancestors');
     expect(header('Reporting-Endpoints')).toBe(`csp="${CSP_REPORT_PATH}"`);
   });
 
