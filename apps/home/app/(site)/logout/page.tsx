@@ -1,15 +1,14 @@
 import {matabar, safeReturnUrl} from '@workspace/auth';
 import {Button} from '@workspace/ui/components/button';
-import Link from 'next/link';
 import {redirect} from 'next/navigation';
 
-import {documentMetadata} from '../_components/document';
-import {currentUser} from '../../lib/server';
+import {documentMetadata} from '@/app/_components/document';
+import {currentUser} from '@/lib/server';
 
 export const metadata = documentMetadata(
   '/logout',
-  'Log out',
-  'Log out of matabar.online.',
+  'Sign out',
+  'Sign out of matabar.online.',
 );
 
 /**
@@ -30,16 +29,8 @@ export default async function LogoutPage({
   if (!user) redirect(returnTo);
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-10 leading-relaxed">
-      <p className="mb-8">
-        <Link
-          href="/"
-          className="text-primary underline-offset-4 hover:underline"
-        >
-          <span aria-hidden="true">← </span>matabar.online
-        </Link>
-      </p>
-      <h1 className="mb-4 text-2xl font-bold">Log out</h1>
+    <main id="main" className="mx-auto max-w-2xl px-4 py-10 leading-relaxed">
+      <h1 className="mb-4 text-2xl font-bold">Sign out</h1>
       <p className="mb-8">
         Signed in as {user.name ?? user.email ?? 'you'}. Logging out removes the
         session cookie from this browser and revokes your sessions in other
@@ -49,7 +40,7 @@ export default async function LogoutPage({
       <form method="post" action="/api/logout">
         <input type="hidden" name="return" value={returnTo} />
         <Button type="submit" size="lg">
-          Log out
+          Sign out
         </Button>
       </form>
     </main>

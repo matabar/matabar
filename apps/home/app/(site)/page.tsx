@@ -1,8 +1,8 @@
 import type {Metadata} from 'next';
 
-import {Landing} from './_components/landing';
-import {currentUser} from '../lib/server';
-import {openGraph} from '../lib/site';
+import {Landing} from '@/app/_components/landing';
+import {currentUser} from '@/lib/server';
+import {openGraph} from '@/lib/site';
 
 // The home page is the canonical address of the site; other pages set their own.
 export const metadata: Metadata = {

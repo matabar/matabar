@@ -2,10 +2,10 @@ import {matabar} from '@workspace/auth';
 
 /** Pages that send a signed-out visitor to the login page, and the line for each. */
 const REASONS: Record<string, string> = {
-  '/account': 'Log in to see your account.',
+  '/account': 'Sign in to see your account.',
 };
 
-const GENERIC_REASON = 'Log in to continue.';
+const GENERIC_REASON = 'Sign in to continue.';
 
 /**
  * The line that says why a visitor was sent to the login page, chosen from a

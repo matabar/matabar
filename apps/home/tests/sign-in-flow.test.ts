@@ -10,7 +10,7 @@ import {
   SessionExchangeError,
   signInWithPopupFlow,
   type SignInDeps,
-} from '../app/login/sign-in-flow';
+} from '../app/(site)/login/sign-in-flow';
 
 const RETURN = 'https://matabar.online/account';
 

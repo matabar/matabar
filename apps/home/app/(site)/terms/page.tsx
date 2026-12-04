@@ -1,7 +1,7 @@
 import type {Metadata} from 'next';
 import Link from 'next/link';
 
-import {Document, documentMetadata} from '../_components/document';
+import {Document, documentMetadata} from '@/app/_components/document';
 
 export const metadata: Metadata = documentMetadata(
   '/terms',

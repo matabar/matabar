@@ -3,8 +3,8 @@ import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 
-import Privacy from '../app/privacy/page';
-import Terms from '../app/terms/page';
+import Privacy from '../app/(site)/privacy/page';
+import Terms from '../app/(site)/terms/page';
 
 const pages = {
   '/privacy': renderToStaticMarkup(<Privacy />),
@@ -29,7 +29,7 @@ test('every internal link on the text pages points to an existing route', () => 
   for (const html of Object.values(pages)) {
     const hrefs = [...html.matchAll(/href="(\/[^"]*)"/g)].map(m => m[1] ?? '/');
     for (const href of hrefs) {
-      const dir = join(import.meta.dir, '../app', href);
+      const dir = join(import.meta.dir, '../app/(site)', href);
       expect(existsSync(join(dir, 'page.tsx'))).toBe(true);
     }
   }

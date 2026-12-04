@@ -16,7 +16,7 @@ import {
 } from 'firebase/auth';
 import {useEffect, useState} from 'react';
 
-import {firebaseConfig} from '../../lib/firebase-config';
+import {firebaseConfig} from '@/lib/firebase-config';
 import {
   continueInThisTab,
   finishRedirectFlow,
