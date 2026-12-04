@@ -192,8 +192,9 @@ policy, and the later entry's headers replace the general ones on those paths.
 
 **security.txt.** `/.well-known/security.txt` (`lib/security-txt.ts`, RFC 9116)
 names GitHub's private vulnerability reporting for this repository as the
-contact, since the site names no mailbox (see `/privacy`); turning that
-reporting on is [#202](https://github.com/matabar/matabar/issues/202). It is
+contact, since the site names no mailbox (see `/privacy`); the setting itself is
+managed in code (see
+[GitHub repositories](../infrastructure/github-repositories.md)). It is
 prerendered at build time with `Expires` 180 days ahead, so every deploy moves
 the date forward.
 

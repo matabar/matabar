@@ -46,13 +46,25 @@ generate "imports" {
 
 # Token comes from GITHUB_TOKEN in the environment (in CI a GitHub App
 # installation token; locally the owner's `gh auth token`). It is not a
-# Terraform variable, so it is not stored in state.
+# Terraform variable, so it is not stored in state or in a plan. The restapi
+# provider (private vulnerability reporting only, #202) reads the same token
+# from REST_API_BEARER, set below for OpenTofu only, and talks to the GitHub
+# REST API alone.
 generate "github_provider" {
   path      = "provider.tf"
   if_exists = "overwrite_terragrunt"
   contents  = <<-EOF
     provider "github" {
       owner = "${local.env.github_owner}"
+    }
+
+    provider "restapi" {
+      uri                  = "https://api.github.com"
+      write_returns_object = false
+      headers = {
+        "Accept"               = "application/vnd.github+json"
+        "X-GitHub-Api-Version" = "2022-11-28"
+      }
     }
   EOF
 }
@@ -70,6 +82,13 @@ exclude {
 
 terraform {
   source = "${get_repo_root()}/infra/modules/github/repos"
+
+  extra_arguments "restapi_token" {
+    commands = get_terraform_commands_that_need_vars()
+    env_vars = {
+      REST_API_BEARER = get_env("GITHUB_TOKEN", "")
+    }
+  }
 }
 
 # Ordering only. Bootstrap units keep local state, so their outputs are not
