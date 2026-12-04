@@ -68,7 +68,7 @@ jobs:
       - name: Require a plugin-free nx.json
         run: .github/scripts/check-nx-config.sh
 
-  # The branch naming convention (AGENTS.md, Workflow & Git, "Branching").
+  # The Conventional Branch naming rule (AGENTS.md, Workflow & Git, "Branching").
   # Runs on every pull request without Nx or the dev shell: the script needs
   # only bash. The pull request author is passed so that only Dependabot may
   # use dependabot/ branches.
