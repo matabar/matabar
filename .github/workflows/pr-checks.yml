@@ -18,13 +18,14 @@ env:
   # Commands also pass `bun --bun`, which this variable does not replace.
   BUN_OPTIONS: "--bun"
 
-# A new commit or a title change cancels the run in progress, so the newest
-# run decides `ci` (a fixed title replaces the run that failed on it). An
-# edit that leaves the title alone (a body edit) runs in its own group: it
-# checks the same commit and title, so it never cancels the commit's run, and
-# a later body edit cancels an earlier one's run.
+# A new commit, a title change or a new base branch cancels the run in
+# progress, so the newest run decides `ci` (a fixed title replaces the run
+# that failed on it). An edit that changes neither title nor base (a body
+# edit) runs in its own group: it checks the same commit, title and base, so
+# it never cancels the commit's run, and a later body edit cancels an earlier
+# one's run.
 concurrency:
-  group: pr-checks-${{ github.ref }}-${{ github.event.action == 'edited' && !github.event.changes.title && 'body' || 'code' }}
+  group: pr-checks-${{ github.ref }}-${{ github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base && 'body' || 'code' }}
   cancel-in-progress: true
 
 jobs:
