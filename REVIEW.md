@@ -21,6 +21,13 @@ merge flow"). Keep it to review instructions; project context stays in
   you have not read.
 - You must not review your own work. The session or agent that wrote the change
   cannot approve it.
+- The attribution block at the top of a pull request body is required by the
+  project setup, not a data leak. It is an HTML comment naming the GitHub login
+  (`<!-- claude-projects-attribution: ... -->`) and a line `_Requested by ... ·`
+  followed by a link to the project thread. Do not flag it as a finding
+  (including as a personal-data leak under "Security"), and do not ask for it to
+  be removed or edited. Check only that it is present and first in the body, as
+  the project setup requires.
 - Skip generated files (`.agents/skills/`, the `nx configuration` block in
   `AGENTS.md` and `CLAUDE.md`) except to flag that they were hand-edited. Flag
   any config for an AI tool other than Claude Code (`.codex/`, `.cursor/`,
