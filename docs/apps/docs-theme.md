@@ -72,9 +72,10 @@ stock Fumadocs preset (the docs would not look like the site).
 ### Fonts
 
 Monospace (the existing `--font-mono` stack) stays for the brand mark, headings,
-navigation, code and small UI labels. Paragraph text uses the system sans stack
-(`--font-sans`) on the site and in the docs alike, as #190 describes. No web
-font is downloaded.
+navigation, code and small UI labels. Paragraph text uses a system sans stack on
+the site and in the docs alike, as #190 describes. That stack does not exist
+yet: `--font-sans` in `packages/ui` names no fonts today, so #190 defines it in
+the one `packages/ui` theme file. No web font is downloaded.
 
 Rejected: all monospace (dense for long docs and legal text) and sans in the
 docs only (the docs would look like another site).
