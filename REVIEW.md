@@ -66,7 +66,7 @@ merge flow"). Keep it to review instructions; project context stays in
    - Documentation updated in the same pull request: `AGENTS.md`, the root
      `README.md` and the `docs/` page of each project touched (its README only
      links there) ("Documentation"); a new root file is added to "Repository
-     Layout".
+     Layout"; each fact has one home, linked rather than copied.
 
 ## Severity
 
