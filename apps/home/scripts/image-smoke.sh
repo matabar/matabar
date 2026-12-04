@@ -20,7 +20,7 @@ cleanup() {
 # Globals: name, tag
 # Outputs: progress on stdout, the reason for a failure on stderr
 main() {
-  local port body www user headers txt h auth
+  local port body www user headers txt h auth docs
   trap cleanup EXIT
 
   docker build -f apps/home/Dockerfile -t "${tag}" .
@@ -66,8 +66,10 @@ main() {
     exit 1
   fi
   # The docs are prerendered into the image from docs/.
-  if ! curl -fsS "http://127.0.0.1:${port}/docs/infrastructure/approval-gate" \
-    | grep -q "Approval gate"; then
+  # The page is captured first: grep -q would stop reading at the first match
+  # and fail curl, and with it the pipeline, on a page larger than a pipe.
+  docs="$(curl -fsS "http://127.0.0.1:${port}/docs/infrastructure/approval-gate")"
+  if ! grep -q "Approval gate" <<< "${docs}"; then
     echo "the docs page /docs/infrastructure/approval-gate is not served" >&2
     exit 1
   fi
@@ -91,7 +93,7 @@ main() {
     done
     [ -z "$(find / -xdev -name "libnode*" 2>/dev/null)" ] || { echo "libnode found" >&2; exit 1; }
   '
-  echo "image ok: security headers on the page (not on /__/auth/), security.txt, no Node"
+  echo "image ok: security headers on the page (not on /__/auth/), security.txt, /docs, no Node"
 }
 
 main "$@"

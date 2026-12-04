@@ -13,7 +13,7 @@ caching is local only (`.nx/`, gitignored).
 | `home`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network)                                       | `type:app`, `scope:home`       |
 | `ui`                         | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`                                                                                                                                                                | `type:package`, `scope:ui`     |
 | `auth`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`                                                                                                                                                        | `type:package`, `scope:auth`   |
-| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs` and every `*.md`), `lint` (ShellCheck, markdownlint-cli2); `fmt-fix` (all in place)                                    | `type:repo`, `scope:repo`      |
+| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2); `fmt-fix` (all in place)                  | `type:repo`, `scope:repo`      |
 
 **Affected detection.** A project is affected when a changed file is in its
 root, or is a shared input: `flake.nix`, `flake.lock`, `.github/workflows`,
