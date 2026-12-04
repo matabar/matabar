@@ -18,7 +18,7 @@ cleanup() {
 # Globals: name, tag
 # Outputs: progress on stdout, the reason for a failure on stderr
 main() {
-  local port body www user
+  local port body www user headers txt
   trap cleanup EXIT
 
   docker build -f apps/home/Dockerfile -t "${tag}" .
@@ -43,6 +43,23 @@ main() {
     exit 1
   }
 
+  # The security headers are on the page, and security.txt is served.
+  headers="$(curl -fsS -o /dev/null -D - "http://127.0.0.1:${port}/")"
+  for h in strict-transport-security content-security-policy \
+    content-security-policy-report-only x-frame-options referrer-policy \
+    permissions-policy; do
+    grep -qi "^${h}:" <<< "${headers}" || {
+      echo "the landing page has no ${h} header" >&2
+      exit 1
+    }
+  done
+  txt="$(curl -fsS "http://127.0.0.1:${port}/.well-known/security.txt")"
+  if ! grep -q "^Contact: https://" <<< "${txt}" \
+    || ! grep -q "^Expires: " <<< "${txt}"; then
+    echo "security.txt has no Contact or Expires" >&2
+    exit 1
+  fi
+
   if ! user="$(docker exec "${name}" id -un)" || [[ "${user}" != "bun" ]]; then
     echo "container does not run as the bun user" >&2
     exit 1
@@ -56,7 +73,7 @@ main() {
     done
     [ -z "$(find / -xdev -name "libnode*" 2>/dev/null)" ] || { echo "libnode found" >&2; exit 1; }
   '
-  echo "image ok: served the landing page, no Node in the image"
+  echo "image ok: served the landing page with its security headers, no Node in the image"
 }
 
 main "$@"

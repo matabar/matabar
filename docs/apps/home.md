@@ -22,18 +22,21 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   pages share `app/_components/document.tsx`; they are the privacy and terms
   links of the Google OAuth consent screen
   ([#67](https://github.com/matabar/matabar/issues/67)).
+  `/.well-known/security.txt` and `/api/csp-report` are described under
+  [Security headers](#security-headers).
 - `lib/`: server code for sign-in (`session.ts`: the session, logout, account
   deletion, revocation check and "who am I" logic, independent of Next.js;
   `identity-toolkit.ts`: the Identity Platform admin calls; `server.ts`: the
   per-process instances and the development user; `firebase-config.ts`: the
-  public client configuration).
+  public client configuration), and for the security headers
+  (`security-headers.ts`, `csp-report.ts`, `security-txt.ts`).
 - `tests/`: `bun test` tests.
 - `next.config.ts`: `output: "standalone"`, a permanent redirect from
   `www.matabar.online` to the apex (host match, path and query kept;
   `image-smoke.sh` checks it), `@workspace/ui` and `@workspace/auth` transpiled,
-  the `/__/auth/*` proxy to Firebase (see [Sign-in](#sign-in)), image
-  optimisation off (it needs `sharp`, a native module, and the page has no
-  images).
+  the `/__/auth/*` proxy to Firebase (see [Sign-in](#sign-in)), the security
+  headers (see [Security headers](#security-headers)), image optimisation off
+  (it needs `sharp`, a native module, and the page has no images).
 - `Dockerfile`: two Bun stages (`oven/bun:1.4.4-slim`, the same Bun as the dev
   shell, which `flake.lock` pins); the build context is the repository root. The
   image listens on `PORT` (8080) and runs as the non-root `bun` user.
@@ -102,6 +105,59 @@ logging out and deleting the account can be clicked through locally.
 development. Without `HOME_DEV_USER` you are signed out; "Continue with Google"
 fails locally by design.
 
+## Security headers
+
+Every response except the Firebase helper under `/__/auth/` carries these
+headers ([#194](https://github.com/matabar/matabar/issues/194)), set in
+`next.config.ts` from `lib/security-headers.ts`:
+
+- `Strict-Transport-Security: max-age=86400`: one day to start, without
+  `includeSubDomains` or `preload`; raised once it has run without trouble
+  ([#201](https://github.com/matabar/matabar/issues/201)).
+- `Content-Security-Policy-Report-Only`: the policy the site is meant to
+  enforce. Besides `'self'` it allows only what the Firebase sign-in on `/login`
+  needs: scripts from `https://apis.google.com`, calls to the Identity Toolkit
+  and Secure Token APIs, and frames from `'self'` (the helper iframe at
+  `/__/auth/iframe`). `script-src` keeps `'unsafe-inline'` because Next.js puts
+  inline bootstrap scripts in prerendered pages, which cannot carry a
+  per-request nonce. Browsers block nothing in report-only mode and post what
+  the policy would block to `/api/csp-report`; enforcing it is
+  [#200](https://github.com/matabar/matabar/issues/200).
+- `Content-Security-Policy` with only `frame-ancestors 'none'`,
+  `object-src 'none'` and `base-uri 'self'`, and `X-Frame-Options: DENY`:
+  enforced, because report-only mode ignores `frame-ancestors`; no page may be
+  framed (clickjacking).
+- `Referrer-Policy: strict-origin-when-cross-origin`,
+  `X-Content-Type-Options: nosniff` and a `Permissions-Policy` that turns off
+  camera, microphone, geolocation, payment, USB and Topics.
+
+`/__/auth/*` is Firebase's own page, proxied from `firebaseapp.com`: `/login`
+frames it and it loads Google scripts the site policy does not list, so it keeps
+Firebase's headers. HSTS still covers the whole host through every other
+response.
+
+**Reports.** `POST /api/csp-report` (`lib/csp-report.ts`) accepts both the
+`report-uri` and the Reporting API formats, reads at most 16 KB and ten reports
+per request, and logs one JSON line per violation with the directive, the
+blocked origin (or a keyword such as `inline`) and the page path, never a query
+string, a full URL or a script sample. It always answers 204. Find them in Cloud
+Logging with `jsonPayload.message="csp-violation"` or a text search for
+`csp-violation`.
+
+**Adding a section.** A future section such as a Fumadocs `/docs`
+([#189](https://github.com/matabar/matabar/issues/189)) fits the policy as it is
+(inline theme script, styles and search under `'self'`). If it needs more, add a
+second `headers` entry for its paths after the general one, with
+`securityHeaders({extra: {...}})`: the extra sources are appended to the site
+policy, and the later entry's headers replace the general ones on those paths.
+
+**security.txt.** `/.well-known/security.txt` (`lib/security-txt.ts`, RFC 9116)
+names GitHub's private vulnerability reporting for this repository as the
+contact, since the site names no mailbox (see `/privacy`); turning that
+reporting on is [#202](https://github.com/matabar/matabar/issues/202). It is
+prerendered at build time with `Expires` 180 days ahead, so every deploy moves
+the date forward.
+
 ## Develop
 
 From the repository root, after
@@ -122,15 +178,15 @@ and no cloud credentials. See the
 [Nx and checks guide](../development/nx-and-checks.md) for affected detection
 and the aggregate `ci` check.
 
-| Target           | Job                | What it does                                                                                                                                                                                                                                                                                                                                                                            |
-| ---------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fmt`            | `fmt`              | Prettier `--check` (Google TypeScript and CSS style, settings in the root `.prettierrc.json`); `fmt-fix` formats in place                                                                                                                                                                                                                                                               |
-| `lint`           | `lint`             | ESLint with the shared root config and the Next.js rules                                                                                                                                                                                                                                                                                                                                |
-| `typecheck`      | `typecheck`        | `next typegen`, then `tsc --noEmit`                                                                                                                                                                                                                                                                                                                                                     |
-| `test`           | `test`             | `bun test`: the pages render, every internal link points to an existing route, the privacy page names no contact address; the landing page signed in and out; the session, logout, account deletion and "who am I" logic (origin checks, sign-in age, cookie attributes, revocation and the revocation check, no open redirect, nothing secret logged) and the Identity Platform client |
-| `build`          | `build`            | `next build` (standalone output)                                                                                                                                                                                                                                                                                                                                                        |
-| `image`          | `image`            | fails if the `oven/bun` tag in `Dockerfile` differs from the dev shell's Bun; then builds the container, starts it, requests `/`, and fails if the image holds a `node` that is not the symlink to Bun (needs Docker)                                                                                                                                                                   |
-| `links-external` | `links` (advisory) | lychee over the prerendered HTML; never fails the job                                                                                                                                                                                                                                                                                                                                   |
+| Target           | Job                | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fmt`            | `fmt`              | Prettier `--check` (Google TypeScript and CSS style, settings in the root `.prettierrc.json`); `fmt-fix` formats in place                                                                                                                                                                                                                                                                                                                                 |
+| `lint`           | `lint`             | ESLint with the shared root config and the Next.js rules                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `typecheck`      | `typecheck`        | `next typegen`, then `tsc --noEmit`                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `test`           | `test`             | `bun test`: the pages render, every internal link points to an existing route, the privacy page names no contact address; the security headers, the CSP report endpoint and `security.txt`; the landing page signed in and out; the session, logout, account deletion and "who am I" logic (origin checks, sign-in age, cookie attributes, revocation and the revocation check, no open redirect, nothing secret logged) and the Identity Platform client |
+| `build`          | `build`            | `next build` (standalone output)                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `image`          | `image`            | fails if the `oven/bun` tag in `Dockerfile` differs from the dev shell's Bun; then builds the container, starts it, requests `/` (and checks its security headers and `security.txt`), and fails if the image holds a `node` that is not the symlink to Bun (needs Docker)                                                                                                                                                                                |
+| `links-external` | `links` (advisory) | lychee over the prerendered HTML; never fails the job                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 These replace the old `html` and `links` targets: the HTML is now generated, so
 html-validate has nothing hand-written to check, and internal links are covered
