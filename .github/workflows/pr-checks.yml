@@ -68,6 +68,28 @@ jobs:
       - name: Require a plugin-free nx.json
         run: .github/scripts/check-nx-config.sh
 
+  # The branch naming convention (AGENTS.md, Workflow & Git, "Branching").
+  # Runs on every pull request without Nx or the dev shell: the script needs
+  # only bash. The pull request author is passed so that only Dependabot may
+  # use dependabot/ branches.
+  branch:
+    name: branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Check the branch name
+        run: .github/scripts/check-branch-name.sh "$BRANCH" "$AUTHOR"
+        env:
+          BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+
   fmt:
     name: fmt
     needs: changes
@@ -334,12 +356,17 @@ jobs:
   # allowed method) use it as the commit subject on main. Runs on
   # `pull_request`, so fork pull requests get a read-only token and no secrets;
   # the action only reads the title and needs no write permission.
+  # A second step adds the rules the action has no inputs for (length,
+  # imperative lowercase description, no final period; AGENTS.md, Workflow &
+  # Git, "Commits") with the script the commit-msg hook runs. Dependabot
+  # writes its own titles, so only the action checks them.
   title:
     name: title
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       pull-requests: read
     steps:
       - name: Check the pull request title
@@ -369,19 +396,30 @@ jobs:
             deps
             repo
           requireScope: false
+      - name: Checkout
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - name: Check the title's length and wording
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        run: .github/scripts/check-commit-message.sh --title "$TITLE"
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
 
   # The single check to require. It always runs and fails when any job that
   # ran failed or was cancelled. Skipped jobs are fine. Add new jobs to needs.
   ci:
     name: ci
-    needs: [changes, title, nx-config, fmt, validate, tflint, trivy, test, build, image, links, lint, typecheck, plan, plan-comment]
+    needs: [changes, title, branch, nx-config, fmt, validate, tflint, trivy, test, build, image, links, lint, typecheck, plan, plan-comment]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
       # Fails when a job failed or was cancelled. Only the listed jobs may be
-      # skipped; `changes` must run.
+      # skipped; `changes`, `branch` and `nx-config` must run.
       - name: Require every job that ran to pass
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:

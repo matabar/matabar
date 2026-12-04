@@ -1,5 +1,5 @@
 <!--
-Title: Conventional Commits with an allowed scope (see AGENTS.md, "Commit scopes"); it becomes the squash commit subject on main.
+Title: Conventional Commits with an allowed scope, at most 72 characters, an imperative lowercase description with no final period (see AGENTS.md, "Commits"); it becomes the squash commit subject on main. Branch: a short lowercase kebab-case name, no prefix (claude/<name> for Claude Code cloud sessions).
 This body is where the plan lives. Keep it in sync with the diff: when the work departs from the plan, update the plan here in the same pull request.
 Write it so someone who never saw the conversation could carry it out. No literal code; name files and decisions.
 This repository is public: no personal data (email addresses, IP addresses) and no secrets.
