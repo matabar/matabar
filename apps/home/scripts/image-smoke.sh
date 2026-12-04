@@ -19,7 +19,7 @@ cleanup() {
 # Globals: name, tag
 # Outputs: progress on stdout, the reason for a failure on stderr
 main() {
-  local port body www user headers txt h
+  local port body www user headers txt h auth
   trap cleanup EXIT
 
   docker build -f apps/home/Dockerfile -t "${tag}" .
@@ -54,6 +54,14 @@ main() {
       exit 1
     }
   done
+  # The Firebase helper under /__/auth/ must not get them: /login frames it.
+  # Its response comes from firebaseapp.com (or is a 500 without network), so
+  # only a header unique to this app's rule is checked.
+  auth="$(curl -sS -o /dev/null -D - "http://127.0.0.1:${port}/__/auth/iframe")"
+  if grep -qi '^reporting-endpoints: csp="/api/csp-report"' <<< "${auth}"; then
+    echo "the Firebase helper got the site's security headers" >&2
+    exit 1
+  fi
   txt="$(curl -fsS "http://127.0.0.1:${port}/.well-known/security.txt")"
   if ! grep -q "^Contact: https://" <<< "${txt}" \
     || ! grep -q "^Expires: " <<< "${txt}"; then
