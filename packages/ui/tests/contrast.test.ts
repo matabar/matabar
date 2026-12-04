@@ -64,6 +64,51 @@ function oklchToRgb(l: number, c: number, h: number): [number, number, number] {
   ];
 }
 
+function linearFromSrgb(c: number): number {
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+/** Gamma-encoded sRGB to CSS Color 4 OKLCH, the inverse of oklchToRgb. */
+function rgbToOklch({r, g, b}: Rgba): [number, number, number] {
+  const [lr, lg, lb] = [r, g, b].map(linearFromSrgb) as [
+    number,
+    number,
+    number,
+  ];
+  const l1 = Math.cbrt(
+    0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb,
+  );
+  const m1 = Math.cbrt(
+    0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb,
+  );
+  const s1 = Math.cbrt(
+    0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb,
+  );
+  const l = 0.2104542553 * l1 + 0.793617785 * m1 - 0.0040720468 * s1;
+  const a = 1.9779984951 * l1 - 2.428592205 * m1 + 0.4505937099 * s1;
+  const bb = 0.0259040371 * l1 + 0.7827717662 * m1 - 0.808675766 * s1;
+  const h = ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360;
+  return [l, Math.hypot(a, bb), h];
+}
+
+/**
+ * CSS `color-mix(in oklch, a, b <share>)` for opaque colours: each OKLCH
+ * channel interpolated, hue along the shorter arc.
+ */
+function mixOklch(a: Rgba, b: Rgba, share: number): Rgba {
+  const [l1, c1, h1] = rgbToOklch(a);
+  const [l2, c2, h2] = rgbToOklch(b);
+  let dh = h2 - h1;
+  if (dh > 180) dh -= 360;
+  if (dh < -180) dh += 360;
+  const [r, g, bl] = oklchToRgb(
+    l1 + (l2 - l1) * share,
+    c1 + (c2 - c1) * share,
+    (h1 + dh * share + 360) % 360,
+  );
+  return {r, g, b: bl, a: 1};
+}
+
 function parseColor(value: string): Rgba {
   const hex = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(value);
   if (hex) {
@@ -250,15 +295,19 @@ describe.each(schemes)('$scheme scheme', ({vars, pairs}) => {
   });
 });
 
-// The primary Button darkens or lightens on hover by mixing in some of the
-// foreground. That keeps its contrast as long as the foreground lies farther
-// from the button text than the primary does.
+// The primary Button's hover mixes 15% of the foreground into the primary
+// (`color-mix(in oklch, ...)`), which darkens it in light mode and lightens it
+// in dark mode; its text must still reach 4.5:1 on that fill.
 describe.each(schemes)('$scheme scheme', ({vars}) => {
-  test('primary button, hover keeps at least the resting contrast', () => {
-    const text = colour(vars, 'primary-foreground');
-    expect(ratio(text, colour(vars, 'foreground'))).toBeGreaterThan(
-      ratio(text, colour(vars, 'primary')),
+  test('primary button, hover reaches its minimum contrast', () => {
+    const fill = mixOklch(
+      colour(vars, 'primary'),
+      colour(vars, 'foreground'),
+      0.15,
     );
+    expect(
+      ratio(colour(vars, 'primary-foreground'), fill),
+    ).toBeGreaterThanOrEqual(TEXT);
   });
 });
 
@@ -289,6 +338,11 @@ test('the colour maths matches known WCAG ratios', () => {
     21,
     5,
   );
+  const green = parseColor('#40d97a');
+  const back = parseColor(`oklch(${rgbToOklch(green).join(' ')})`);
+  expect(back.r).toBeCloseTo(green.r, 4);
+  expect(back.g).toBeCloseTo(green.g, 4);
+  expect(back.b).toBeCloseTo(green.b, 4);
   // The failure reported in #183: near-white text on the dark-mode green.
   expect(
     ratio(parseColor('oklch(0.985 0 0)'), parseColor('#40d97a')),
