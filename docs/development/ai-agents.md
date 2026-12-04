@@ -15,8 +15,9 @@ links to.
   and why `CLAUDE.md` is a thin import, are in the "Nx Agent Support" section of
   [AGENTS.md](../../AGENTS.md).
 - **Permissions**: the hand-written `permissions` block of
-  `.claude/settings.json` pre-approves the check commands and denies secret
-  files; the exact rules and their limits are in "Secrets" and "Nx Agent
+  `.claude/settings.json` pre-approves the check commands and the reviewer's
+  `gh api` reads, prompts again for risky forms of those reads, and denies
+  secret files; the exact rules and their limits are in "Secrets" and "Nx Agent
   Support" of [AGENTS.md](../../AGENTS.md).
 - **Hooks**: Bun scripts in [`.claude/hooks/`](../../.claude/hooks/) that guard
   secret files, format edited HCL, and ask the owner before a command that
