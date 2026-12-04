@@ -237,7 +237,10 @@ the same on GitHub and on the site; how the docs share the site's theme is
   Fumadocs' theme provider is off, since the root layout provides the theme, and
   so is its theme switch: a choice there would be saved for the whole site,
   which has no switch until the header of
-  [#188](https://github.com/matabar/matabar/issues/188). Search is off for now.
+  [#188](https://github.com/matabar/matabar/issues/188). Search is on: the
+  default dialog asks `app/api/search/route.ts`, which builds a full-text index
+  from the page source (`createFromSource`) and answers
+  `GET /api/search?query=`.
 - `app/globals.css` imports Fumadocs' `shadcn.css` and `preset.css`, so the docs
   take the site's shadcn tokens.
 - `fumadocs-mdx` writes its generated index to `.source/` (ignored by Git,
