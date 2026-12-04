@@ -21,9 +21,10 @@ links to.
   Support" of [AGENTS.md](../../AGENTS.md).
 - **Hooks**: Bun scripts in [`.claude/hooks/`](../../.claude/hooks/) that guard
   secret files, format edited HCL, and ask the owner before a command that
-  applies, destroys or changes cloud or GitHub state. The set and its limits are
-  in [Approval gate](../infrastructure/approval-gate.md) and in "Nx Agent
-  Support" of [AGENTS.md](../../AGENTS.md).
+  applies, destroys or changes cloud or GitHub state (the reviewer's issue
+  filing alone passes without a prompt). The set and its limits are in
+  [Approval gate](../infrastructure/approval-gate.md) and in "Nx Agent Support"
+  of [AGENTS.md](../../AGENTS.md).
 - **Skills** in [`.claude/skills/`](../../.claude/skills/):
   [`terragrunt-unit`](../../.claude/skills/terragrunt-unit/SKILL.md) for
   Terragrunt units and OpenTofu modules (see the

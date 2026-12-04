@@ -4,8 +4,10 @@
 // docs/infrastructure/approval-gate.md, "Approval gate"). For such a command it answers "ask", so
 // Claude Code shows its normal permission prompt with the reason; in the
 // modes where no prompt can be shown (bypassPermissions, dontAsk) it answers
-// "deny" with the same reason. Every other command gets no answer, so the
-// normal permission flow applies unchanged.
+// "deny" with the same reason. One exact command, the reviewer's issue filing
+// (isIssueFiling), gets "allow" in every mode when the reviewer subagent runs
+// it (`agent_type` in the hook input). Every other command gets no
+// answer, so the normal permission flow applies unchanged.
 //
 // The command is parsed as shell: chains (`;`, `&&`, `||`, `|`, newlines),
 // subshells, `$(...)` and backticks (also inside double quotes and unquoted
@@ -2028,6 +2030,124 @@ function skipFlags(words: Word[], valued: string[]): Word[] {
   return words.slice(k);
 }
 
+// ------------------------------------------------- the reviewer's issue
+
+// The one GitHub write the hook allows without a prompt (#232): the reviewer
+// subagent files an out-of-scope finding as an issue in this repository
+// (REVIEW.md, "Severity"; .claude/agents/reviewer.md). It is checked on the
+// raw line, apart from the parser above, and only a plain line passes, so a
+// gap here can only make the hook ask, never let another command through.
+const ISSUE_ENDPOINT = 'repos/matabar/matabar/issues';
+const ISSUE_FIELDS = new Set(['title', 'body']);
+
+// The words of a line that is one plain command, or null. Unquoted text may
+// hold only letters, digits and `_ . / : = , + % @ -` (a word may not start
+// with `=`, which zsh expands) and backslash escapes; single-quoted text
+// anything; double-quoted text anything but `$`, backticks and `!`. Any other
+// character outside quotes (operators, redirects, expansions, globs, `~`, `#`,
+// a newline) returns null.
+export function plainWords(line: string): string[] | null {
+  const words: string[] = [];
+  let i = 0;
+  const n = line.length;
+  while (i < n) {
+    if (line[i] === ' ' || line[i] === '\t') {
+      i++;
+      continue;
+    }
+    let word = '';
+    const start = i;
+    while (i < n && line[i] !== ' ' && line[i] !== '\t') {
+      const c = line[i];
+      if (c === "'") {
+        const end = line.indexOf("'", i + 1);
+        if (end < 0) return null;
+        word += line.slice(i + 1, end);
+        i = end + 1;
+      } else if (c === '"') {
+        i++;
+        for (;;) {
+          if (i >= n) return null;
+          const d = line[i];
+          if (d === '"') break;
+          if (d === '$' || d === '`' || d === '!') return null;
+          if (d === '\\') {
+            const e = line[i + 1];
+            if (e === undefined) return null;
+            if (e === '\n') {
+              i += 2;
+              continue;
+            }
+            word += '"\\$`'.includes(e) ? e : `\\${e}`;
+            i += 2;
+            continue;
+          }
+          word += d;
+          i++;
+        }
+        i++;
+      } else if (c === '\\') {
+        const e = line[i + 1];
+        if (e === undefined || e === '\n') return null;
+        word += e;
+        i += 2;
+      } else if (/[A-Za-z0-9_./:=,+%@-]/.test(c)) {
+        if (c === '=' && i === start) return null;
+        word += c;
+        i++;
+      } else {
+        return null;
+      }
+    }
+    words.push(word);
+  }
+  return words;
+}
+
+// Whether the line is exactly the reviewer's issue filing: `gh api` with the
+// POST method (or none, when fields make gh send POST), the endpoint
+// repos/matabar/matabar/issues and nothing else, a title field, and only
+// title and body fields (-f/--raw-field, or -F/--field with a value that does
+// not start with `@`, which reads a file or stdin), plus --silent. No --jq:
+// gh gives its jq the environment (`$ENV`), so it could print tokens. Any
+// other word, flag form or value fails.
+export function isIssueFiling(line: string): boolean {
+  const w = plainWords(line);
+  if (w === null || w[0] !== 'gh' || w[1] !== 'api') return false;
+  let endpoint: string | null = null;
+  let title = false;
+  for (let k = 2; k < w.length; k++) {
+    const t = w[k];
+    if (t === '-X' || t === '--method') {
+      if (w[++k] !== 'POST') return false;
+    } else if (t === '-XPOST' || t === '--method=POST') {
+      // The same method, attached.
+    } else if (
+      ['-f', '--raw-field', '-F', '--field'].includes(t) ||
+      t.startsWith('--raw-field=') ||
+      t.startsWith('--field=')
+    ) {
+      const attached = t.startsWith('--') && t.includes('=');
+      const v = attached ? t.slice(t.indexOf('=') + 1) : w[++k];
+      if (v === undefined) return false;
+      const eq = v.indexOf('=');
+      if (eq < 0) return false;
+      const key = v.slice(0, eq);
+      if (!ISSUE_FIELDS.has(key)) return false;
+      const typed = t === '-F' || t.startsWith('--field');
+      if (typed && v.slice(eq + 1).startsWith('@')) return false;
+      if (key === 'title') title = true;
+    } else if (t === '--silent') {
+      // Output only.
+    } else if (t.startsWith('-') || endpoint !== null) {
+      return false;
+    } else {
+      endpoint = t;
+    }
+  }
+  return endpoint === ISSUE_ENDPOINT && title;
+}
+
 // ---------------------------------------------------------------- main
 
 export function analyse(command: string): {
@@ -2044,7 +2164,7 @@ const ROUTE =
   'the list and the runbook are in docs/infrastructure/approval-gate.md, Approval gate). ' +
   'Only the owner approves this prompt; an agent never approves it for them.';
 
-function decide(decision: 'ask' | 'deny', reason: string): void {
+function decide(decision: 'allow' | 'ask' | 'deny', reason: string): void {
   process.stdout.write(
     JSON.stringify({
       hookSpecificOutput: {
@@ -2076,7 +2196,14 @@ if (import.meta.main) {
     const inRepo =
       (project !== '' && repoRoot(join(project, 'x')) !== null) ||
       repoRoot(join(cwd, 'x')) !== null;
-    if (inRepo && command !== '') {
+    // Only the checked-in reviewer subagent files issues; the main session
+    // and every other agent still get the prompt for the same line.
+    if (inRepo && input.agent_type === 'reviewer' && isIssueFiling(command)) {
+      decide(
+        'allow',
+        "Approval gate: the reviewer's issue filing in this repository (a plain gh api POST to repos/matabar/matabar/issues with title and body fields) needs no approval; see docs/infrastructure/approval-gate.md.",
+      );
+    } else if (inRepo && command !== '') {
       const {findings, unsure} = analyse(command);
       let reason: string | null = null;
       if (findings.length > 0) {

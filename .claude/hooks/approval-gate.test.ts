@@ -1,7 +1,8 @@
 // Cases for approval-gate.ts (AGENTS.md, "Claude Code hooks"; docs/infrastructure/approval-gate.md,
 // "Approval gate"). Each command is piped into the hook as Claude Code's
 // PreToolUse input, as the real hook runs. "G": the hook must ask; "A": it
-// must give no decision. Run from the repository root:
+// must give no decision; "P": it must allow (only the reviewer subagent's
+// issue filing, #232). Run from the repository root:
 //   bun test .claude/hooks/
 // Nothing here runs the commands themselves.
 import {describe, expect, test} from 'bun:test';
@@ -10,12 +11,17 @@ import {join} from 'node:path';
 const HOOK = join(import.meta.dir, 'approval-gate.ts');
 const ROOT = join(import.meta.dir, '..', '..');
 
-function decide(command: string, mode = 'default'): string {
+function decide(
+  command: string,
+  mode = 'default',
+  agent: string | null = null,
+): string {
   const input = JSON.stringify({
     cwd: ROOT,
     hook_event_name: 'PreToolUse',
     tool_name: 'Bash',
     permission_mode: mode,
+    ...(agent === null ? {} : {agent_id: 'a1', agent_type: agent}),
     tool_input: {command},
   });
   const p = Bun.spawnSync(['bun', HOOK], {
@@ -468,12 +474,221 @@ const cases: Array<[string, string]> = [
   ['A', 'echo matabar-online-prod | xargs -I{} gcloud projects describe {}'],
 ];
 
+// The one gh api write that passes without a prompt (#232): the reviewer
+// subagent files an out-of-scope finding as an issue in this repository. Only
+// one plain `gh api` command with title and body fields passes; every
+// other shape falls through to the normal analysis, which asks for a write.
+const issueCases: Array<[string, string]> = [
+  [
+    'P',
+    "gh api -X POST repos/matabar/matabar/issues -f title='Fix the x' -f body='The y breaks z.'",
+  ],
+  [
+    'P',
+    'gh api --method POST repos/matabar/matabar/issues -f title=x -f body=y',
+  ],
+  [
+    'P',
+    'gh api --method=POST repos/matabar/matabar/issues --raw-field title=x --raw-field=body=y',
+  ],
+  ['P', 'gh api -XPOST repos/matabar/matabar/issues -F title=x --field=body=y'],
+  ['P', 'gh api repos/matabar/matabar/issues -f title=x'],
+  [
+    'P',
+    "gh api -X POST 'repos/matabar/matabar/issues' -f title='Two lines' -f body='First line.\n\nSecond line.'",
+  ],
+  [
+    'P',
+    "gh api -X POST repos/matabar/matabar/issues -f title='It'\\''s broken' -f body=\"A finding in AGENTS.md\"",
+  ],
+  [
+    'P',
+    "gh api -X POST repos/matabar/matabar/issues -f title=x -f body='run $(whoami); a | b && c > d `id` *'",
+  ],
+  [
+    'P',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x -f body=@not-a-file',
+  ],
+  ['P', 'gh api -X POST repos/matabar/matabar/issues --silent -f title=x'],
+  // Quoting the program name still runs gh itself.
+  ['P', '"gh" api -X POST repos/matabar/matabar/issues -f title=x'],
+  // File and stdin input, headers, other hosts.
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x -F body=@.env'],
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x --field body=@-',
+  ],
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x --field=body=@x',
+  ],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x -Fbody=@x'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x -F=body=@x'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues --input issue.json'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues --input=- -f title=x'],
+  [
+    'G',
+    "gh api -X POST repos/matabar/matabar/issues -f title=x -H 'X-HTTP-Method-Override: DELETE'",
+  ],
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x --hostname evil.example.com',
+  ],
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x --hostname=github.com',
+  ],
+  // Methods, including override order.
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x -X DELETE'],
+  ['G', 'gh api -X DELETE repos/matabar/matabar/issues -f title=x -X POST'],
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x --method PATCH',
+  ],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x -X"DELETE"'],
+  ['G', "gh api -X POST repos/matabar/matabar/issues -f title=x '-X' PUT"],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x -iXDELETE'],
+  ['G', 'gh api -X=POST repos/matabar/matabar/issues -f title=x'],
+  ['G', 'gh api -X post repos/matabar/matabar/issues -f title=x'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x -- -X DELETE'],
+  // Other endpoints, repositories and fields.
+  ['G', 'gh api -X PATCH repos/matabar/matabar/issues/5 -f state=closed'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues/5/comments -f body=x'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues/5/labels -f title=x'],
+  ['G', 'gh api -X POST repos/matabar/other/issues -f title=x'],
+  ['G', 'gh api -X POST repos/evil/matabar/issues -f title=x'],
+  ['G', 'gh api -X POST /repos/matabar/matabar/issues -f title=x'],
+  [
+    'G',
+    'gh api -X POST https://api.github.com/repos/matabar/matabar/issues -f title=x',
+  ],
+  ['G', "gh api -X POST 'repos/matabar/matabar/issues?x=1' -f title=x"],
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues repos/x/y/pulls -f title=x',
+  ],
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x -f state=closed',
+  ],
+  [
+    'G',
+    "gh api -X POST repos/matabar/matabar/issues -f title=x -f 'assignees[]=x'",
+  ],
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x -f milestone=1',
+  ],
+  [
+    'G',
+    "gh api -X POST repos/matabar/matabar/issues -f title=x -F 'labels[]=bug'",
+  ],
+  // --jq gets the environment (`$ENV`), so it is not part of the shape.
+  ['G', "gh api -X POST repos/matabar/matabar/issues -f title=x --jq '$ENV'"],
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x --jq .html_url',
+  ],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x -q .number'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x --paginate'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x --preview x'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x --cache 1h'],
+  // Computed values, globs, comments and ANSI-C quoting.
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x -f body="$(cat .env)"',
+  ],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x -f body=$BODY'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x -f body=`id`'],
+  [
+    'G',
+    "gh api -X POST repos/matabar/matabar/issues -f title=x -f body=$'a\\x27b'",
+  ],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x*'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x # note'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=~'],
+  // Chains, pipes, redirects and a second line.
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x && gh api -X DELETE repos/matabar/matabar/git/refs/heads/main',
+  ],
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x; terragrunt apply',
+  ],
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x\nterragrunt apply',
+  ],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x &'],
+  ['G', 'echo x | gh api -X POST repos/matabar/matabar/issues -F body=@-'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x < /etc/passwd'],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x > out.json'],
+  ['G', '(gh api -X POST repos/matabar/matabar/issues -f title=x)'],
+  // Environment, wrappers, other binaries and xargs.
+  [
+    'G',
+    'GH_HOST=evil.example.com gh api -X POST repos/matabar/matabar/issues -f title=x',
+  ],
+  [
+    'G',
+    'env GH_HOST=evil.example.com gh api -X POST repos/matabar/matabar/issues -f title=x',
+  ],
+  ['G', 'sudo gh api -X POST repos/matabar/matabar/issues -f title=x'],
+  ['G', 'timeout 5 gh api -X POST repos/matabar/matabar/issues -f title=x'],
+  ['G', 'command gh api -X POST repos/matabar/matabar/issues -f title=x'],
+  ['G', '/tmp/gh api -X POST repos/matabar/matabar/issues -f title=x'],
+  ['G', './gh api -X POST repos/matabar/matabar/issues -f title=x'],
+  ['G', "bash -c 'gh api -X POST repos/matabar/matabar/issues -f title=x'"],
+  ['G', "eval 'gh api -X POST repos/matabar/matabar/issues -f title=x'"],
+  [
+    'G',
+    'nix develop -c gh api -X POST repos/matabar/matabar/issues -f title=x',
+  ],
+  ['G', 'bun x gh api -X POST repos/matabar/matabar/issues -f title=x'],
+  [
+    'G',
+    'echo body=@.env | xargs gh api -X POST repos/matabar/matabar/issues -f title=x -F',
+  ],
+  [
+    'G',
+    "echo '-X DELETE' | xargs -I{} gh api -X POST repos/matabar/matabar/issues -f title=x {}",
+  ],
+  ['G', 'gh -R evil/repo api -X POST repos/matabar/matabar/issues -f title=x'],
+];
+
 describe('approval gate', () => {
   for (const [expected, command] of cases) {
     test(`${expected} ${JSON.stringify(command)}`, () => {
       expect(decide(command)).toBe(expected === 'G' ? 'ask' : 'none');
     });
   }
+  // The issue-filing cases run as the reviewer subagent, the one agent the
+  // allow is for.
+  for (const [expected, command] of issueCases) {
+    test(`reviewer ${expected} ${JSON.stringify(command)}`, () => {
+      expect(decide(command, 'default', 'reviewer')).toBe(
+        expected === 'G' ? 'ask' : 'allow',
+      );
+    });
+  }
+  test('asks for the issue filing outside the reviewer subagent', () => {
+    const issue =
+      "gh api -X POST repos/matabar/matabar/issues -f title=x -f body='y'";
+    expect(decide(issue)).toBe('ask');
+    expect(decide(issue, 'bypassPermissions')).toBe('deny');
+    for (const agent of [
+      '',
+      'general-purpose',
+      'verifier',
+      'Reviewer',
+      'reviewer ',
+      'plugin:reviewer',
+    ])
+      expect(decide(issue, 'default', agent)).toBe('ask');
+  });
   test('refuses where no prompt is shown', () => {
     expect(
       decide('bun --bun nx run infra:bootstrap-apply', 'bypassPermissions'),
@@ -484,6 +699,18 @@ describe('approval gate', () => {
     expect(decide('bun --bun nx run infra:bootstrap-apply', 'auto')).toBe(
       'ask',
     );
+  });
+  test('allows the issue filing in every mode', () => {
+    const issue =
+      "gh api -X POST repos/matabar/matabar/issues -f title=x -f body='y'";
+    for (const mode of [
+      'default',
+      'acceptEdits',
+      'auto',
+      'bypassPermissions',
+      'dontAsk',
+    ])
+      expect(decide(issue, mode, 'reviewer')).toBe('allow');
   });
   test('blocks on unreadable input', () => {
     const p = Bun.spawnSync(['bun', HOOK], {stdin: Buffer.from('not json')});
