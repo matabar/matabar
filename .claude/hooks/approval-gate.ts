@@ -1706,9 +1706,9 @@ const XARGS_LONG_VALUED = [
 // long prefixes such as --repl=@@ included), or null when there is none, and
 // whether xargs may still append its input at the end although a replace
 // string is set. GNU xargs keeps the last of a replace option and -L, -l,
-// --max-lines or -n/--max-args other than 1 (with a warning), so one of
-// those written after it may turn the replace string off; BSD xargs keeps
-// both. Such a line is judged both ways, and no count is parsed.
+// --max-lines, or -n/--max-args with a count other than 1 (with a warning),
+// so one of those written after it may turn the replace string off; BSD
+// xargs keeps both. Such a line is judged both ways, and no count is parsed.
 function parseXargs(args: Word[]): {
   prog: Word[];
   repl: string | null;
