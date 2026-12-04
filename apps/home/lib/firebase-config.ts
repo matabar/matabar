@@ -5,7 +5,7 @@
 // SDK's sign-in helper (/__/auth/*) is proxied to Firebase by next.config.ts,
 // so Google shows matabar.online and no third-party storage is needed.
 export const firebaseConfig = {
-  apiKey: "AIzaSyA8hDpTbKLU4Y287b7EsMqh9IpRQcq31T0",
-  authDomain: "matabar.online",
-  projectId: "matabar-online-prod",
-} as const
+  apiKey: 'AIzaSyA8hDpTbKLU4Y287b7EsMqh9IpRQcq31T0',
+  authDomain: 'matabar.online',
+  projectId: 'matabar-online-prod',
+} as const;

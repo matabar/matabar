@@ -46,8 +46,9 @@ A `User` has `uid`, `email`, `emailVerified`, `name`, `picture`, `authTime`, `is
 
 ## Checks
 
-Targets (`packages/auth/project.json`), run as `bun --bun nx run auth:<target>` and by the `lint`, `typecheck` and `test` jobs of the PR checks:
+Targets (`packages/auth/project.json`), run as `bun --bun nx run auth:<target>` and by the `fmt`, `lint`, `typecheck` and `test` jobs of the PR checks:
 
+- `fmt`: `prettier --check` (settings in the root `.prettierrc.json`); `fmt-fix` formats in place.
 - `lint`: ESLint with the shared root config.
 - `typecheck`: `tsc --noEmit` against the shared root `tsconfig.common.json`.
 - `test`: `bun test`. Tokens are signed with a key pair generated per run, standing in for Google's. The tests cover valid, missing, malformed, expired, tampered, wrongly signed, unsigned, foreign-project and ID-token (not session) cookies; requests to the apex and subdomains; the login redirect; the return-address checks; the cookie attributes; and key caching and rotation.

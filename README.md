@@ -8,7 +8,7 @@ commit personal data.
 
 ## Layout
 
-The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `REVIEW.md`, `CODEOWNERS`, `flake.nix`, `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`, `bun.lock`, `nx.json`, `CLAUDE.md`, `tsconfig.common.json`, `eslint.config.mjs`, `.gitignore`, `.env.example`). Each project lives in its own directory and keeps its own README; this file stays a map.
+The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`, `REVIEW.md`, `CODEOWNERS`, `flake.nix`, `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`, `bun.lock`, `nx.json`, `CLAUDE.md`, `tsconfig.common.json`, `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`, `.gitignore`, `.env.example`). Each project lives in its own directory and keeps its own README; this file stays a map.
 
 | Path | Project | Docs |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Future deployables go under `apps/<name>` and shared code under `packages/<name>
 - **Review**: every pull request is reviewed against [REVIEW.md](REVIEW.md) (intent and plan, one concern, bugs, security, the `AGENTS.md` rules), by a person or an agent that did not write the change. The review returns a verdict and findings with file and line. The flow is: implement, run the [`verifier`](.claude/agents/verifier.md) subagent (re-runs the Verification checks and compares), run the [`reviewer`](.claude/agents/reviewer.md) subagent, then squash-merge on `approve` and a green `ci`.
 - **Branches**: work on a short lowercase kebab-case branch with no prefix (for example `branch-name-check`; Claude Code cloud sessions use `claude/<name>`); never commit directly to `main`. Commit messages and pull request titles follow Conventional Commits with Google's description practice (see [AGENTS.md](AGENTS.md#workflow--git), "Commits"). One concern per pull request. Stack dependent work on the previous branch.
 - **Commits**: Conventional Commits. The scope is optional; if present it is one of `infra`, `home`, `ui`, `auth`, `ci`, `deps`, `repo`, or a new `apps/<name>` or `packages/<name>` directory name. The full list is in [AGENTS.md](AGENTS.md) and is enforced on the pull request title by the `title` job of the PR checks workflow, which feeds `ci`. Pull requests are squash-merged only, so the title becomes the commit subject on `main`.
-- **Style**: code and docs follow the [Google style guides](https://google.github.io/styleguide/) that apply here, enforced by the check targets (for shell scripts, ShellCheck and shfmt in the `repo` project). Which guide covers which files, and the rules no tool checks, are in [AGENTS.md](AGENTS.md) (Style guides).
+- **Style**: code and docs follow the [Google style guides](https://google.github.io/styleguide/) that apply here, enforced by the check targets (for shell scripts, ShellCheck and shfmt in the `repo` project; for TypeScript and CSS, Prettier and ESLint). Which guide covers which files, and the rules no tool checks, are in [AGENTS.md](AGENTS.md) (Style guides).
 - **Documentation**: each project documents itself in its own README. Update the README of the project you change, and keep this file and `AGENTS.md` in sync.
 
 ## New machine
@@ -62,10 +62,10 @@ Bun, OpenTofu, Terragrunt, TFLint, Trivy and lychee need not be installed global
 | Project | Targets | Tags |
 | --- | --- | --- |
 | `infra` | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only); `bootstrap-plan`, `bootstrap-apply` (the three bootstrap units in order, local only) | `type:infra`, `scope:platform` |
-| `home` | `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network) | `type:app`, `scope:home` |
-| `ui` | `lint`, `typecheck` | `type:package`, `scope:ui` |
-| `auth` | `lint`, `typecheck`, `test` | `type:package`, `scope:auth` |
-| `repo` (root `project.json`) | `fmt` (shfmt), `lint` (ShellCheck) on every tracked `*.sh`; `fmt-fix` (shfmt in place) | `type:repo`, `scope:repo` |
+| `home` | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network) | `type:app`, `scope:home` |
+| `ui` | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck` | `type:package`, `scope:ui` |
+| `auth` | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test` | `type:package`, `scope:auth` |
+| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts` and the root `*.mjs`), `lint` (ShellCheck); `fmt-fix` (both in place) | `type:repo`, `scope:repo` |
 
 **Affected detection.** A project is affected when a changed file is in its root, or is a shared input: `flake.nix`, `flake.lock`, `.github/workflows`, `.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and (for `home`) `package.json`. A change to `bun.lock` affects every project (Nx treats any lockfile change that way). JavaScript projects also take the root `tsconfig.common.json` and `eslint.config.mjs`. The root `repo` project owns every file outside the other projects (`.github/`, `.claude/`, the root docs and config) and takes every `*.sh` as input, so a change to a shell script anywhere, or to a root file, affects it. All tools come from one dev shell, so a change to `flake.nix` or `flake.lock` affects every project.
 

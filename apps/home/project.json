@@ -5,6 +5,28 @@
   "tags": ["type:app", "scope:home"],
   "implicitDependencies": ["ui", "auth"],
   "targets": {
+    "fmt": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "default",
+        "jsTooling",
+        "jsConfig",
+        "{workspaceRoot}/.prettierrc.json",
+        "{workspaceRoot}/.prettierignore"
+      ],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "bun --bun run prettier --check \"apps/home/**/*.{ts,tsx,mjs,css}\""
+      }
+    },
+    "fmt-fix": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "bun --bun run prettier --write \"apps/home/**/*.{ts,tsx,mjs,css}\""
+      }
+    },
     "lint": {
       "executor": "nx:run-commands",
       "cache": true,
@@ -54,7 +76,12 @@
     "links-external": {
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
-      "inputs": ["default", { "runtime": "lychee --version" }],
+      "inputs": [
+        "default",
+        {
+          "runtime": "lychee --version"
+        }
+      ],
       "options": {
         "cwd": "{projectRoot}",
         "command": "lychee --max-retries 3 --retry-wait-time 5 --timeout 20 --accept '200..=299,403,429' --no-progress --root-dir \"$PWD/.next/server/app\" --exclude /_next/ --scheme http --scheme https '.next/server/app/**/*.html'"

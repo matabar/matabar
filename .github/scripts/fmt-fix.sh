@@ -11,6 +11,7 @@ readonly repo_root
 cd "${repo_root}/infra"
 
 files="${1:-}"
+readonly files
 if [[ -z "${files}" ]]; then
   tofu fmt -recursive .
   terragrunt hcl format
