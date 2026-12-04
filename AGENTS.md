@@ -513,20 +513,23 @@ mistake made twice is added here in the same pull request that fixes it):
 - **Branching**:
   - **Branch names**: [Conventional Branch](https://conventionalbranch.org/)
     1.1.0, exactly: `<type>/<description>`. The type is one of `feature` (or
-    `feat`), `bugfix` (or `fix`), `hotfix`, `release` or `chore`, or an AI agent
-    source: `ai`, `claude`, `codex`, `copilot` or `cursor`. The description uses
-    only lowercase letters, digits, hyphens and dots; hyphens and dots never
-    appear consecutively, and it neither starts nor ends with one. Include the
-    ticket or issue number when there is one, in lowercase
-    (`feature/issue-123-new-login`); `release/` branches carry the version
-    (`release/v1.2.0`). Keep names short. The spec's trunk names (`master`,
-    `develop`) are not used, and `main` is never a work branch. Agents name
-    their branches by the spec like everyone else: a Claude Code cloud session
-    can push `feature/<name>` and the rest, so it needs no exception, and its
-    default `claude/<name>` is itself a valid AI source prefix. Only Dependabot
-    uses `dependabot/...`. An open pull request on a name that breaks the rule
-    is moved to a valid name before its next push (`git branch -m <name>`, push,
-    open a new pull request, close the old one).
+    `feat`), `bugfix` (or `fix`), `hotfix`, `release` or `chore`. The spec's
+    optional AI agent source prefixes (`ai/`, `claude/`, `codex/`, `copilot/`,
+    `cursor/`) are never used here, by the owner's decision, and the check
+    rejects them. The description uses only lowercase letters, digits, hyphens
+    and dots; hyphens and dots never appear consecutively, and it neither starts
+    nor ends with one. Include the ticket or issue number when there is one, in
+    lowercase (`feature/issue-123-new-login`); `release/` branches carry the
+    version (`release/v1.2.0`). Keep names short. The spec's trunk names
+    (`master`, `develop`) are not used, and `main` is never a work branch.
+    Agents name their branches by purpose like everyone else (`feature/<name>`,
+    `fix/<name>` and so on): a Claude Code cloud session can push them, so there
+    is no `claude/` exception. Only Dependabot uses `dependabot/...`, because it
+    names its own branches that way and cannot be configured otherwise; the
+    check lets them pass only when Dependabot is the author. An open pull
+    request on a name that breaks the rule is moved to a valid name before its
+    next push (`git branch -m <name>`, push, open a new pull request, close the
+    old one).
   - **One concern per pull request**. Do not mix unrelated changes. A PR must be
     reviewable on its own.
   - **Pull request body**: Fill in the pull request template (plan, issue link,

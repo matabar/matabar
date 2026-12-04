@@ -4,11 +4,13 @@
 # (https://conventionalbranch.org/), the convention in AGENTS.md (Workflow &
 # Git, "Branching"): `<type>/<description>`, where the type is one of the
 # purpose types (`feature`, `feat`, `bugfix`, `fix`, `hotfix`, `release`,
-# `chore`) or an AI agent source (`ai`, `claude`, `codex`, `copilot`,
-# `cursor`), and the description is lowercase letters, digits, hyphens and dots,
+# `chore`), and the description is lowercase letters, digits, hyphens and dots,
 # with no leading, trailing or consecutive hyphens or dots, for example
 # `feature/issue-123-new-login` or `release/v1.2.0`. The spec's trunk names
-# (`master`, `develop`) are not used here and `main` is not a working branch.
+# (`master`, `develop`) are not used here and `main` is not a working branch. The spec's optional AI agent
+# source prefixes (`ai/`, `claude/`, `codex/`, `copilot/`, `cursor/`) are
+# rejected on purpose, by the owner's decision: agents name branches like
+# everyone else, by purpose.
 # Dependabot's own branches (`dependabot/...`) pass only when Dependabot is the
 # author, so the prefix is not a way around the rule.
 #
@@ -19,7 +21,8 @@
 
 set -euo pipefail
 
-readonly TYPES='feature|feat|bugfix|fix|hotfix|release|chore|ai|claude|codex|copilot|cursor'
+readonly TYPES='feature|feat|bugfix|fix|hotfix|release|chore'
+readonly AI_PREFIXES='ai|claude|codex|copilot|cursor'
 # Each hyphen-separated segment is lowercase letters or digits, optionally
 # followed by dot-separated runs of them (the spec's grammar).
 readonly SEGMENT='[a-z0-9]+(\.[a-z0-9]+)*'
@@ -28,6 +31,7 @@ readonly BRANCH_PATTERN="^(${TYPES})/${SEGMENT}(-${SEGMENT})*\$"
 #######################################
 # Checks one branch name and reports the result.
 # Globals:
+#   AI_PREFIXES
 #   BRANCH_PATTERN
 # Arguments:
 #   Branch name, empty for a detached HEAD.
@@ -51,12 +55,18 @@ check_branch() {
     return 0
   fi
 
+  if [[ "${branch}" =~ ^(${AI_PREFIXES})/ ]]; then
+    echo "Branch name '${branch}' uses an AI agent source prefix, which this repository rejects: name it by purpose (feature/, bugfix/, fix/, hotfix/, release/ or chore/), for example feature/add-login-page. See AGENTS.md, Workflow & Git, \"Branching\"." >&2
+    echo "To rename: git branch -m '<type>/<description>', then push the new branch and open the pull request from it." >&2
+    return 1
+  fi
+
   if [[ "${branch}" =~ ${BRANCH_PATTERN} ]]; then
     echo "Branch name '${branch}' follows the convention."
     return 0
   fi
 
-  echo "Branch name '${branch}' breaks Conventional Branch 1.1.0: use <type>/<description> with a type of feature, feat, bugfix, fix, hotfix, release, chore, ai, claude, codex, copilot or cursor, and a description of lowercase letters, digits, hyphens and dots with no leading, trailing or consecutive hyphens or dots (for example feature/add-login-page or release/v1.2.0); main is not a working branch. See https://conventionalbranch.org/ and AGENTS.md, Workflow & Git, \"Branching\"." >&2
+  echo "Branch name '${branch}' breaks Conventional Branch 1.1.0: use <type>/<description> with a type of feature, feat, bugfix, fix, hotfix, release, or chore, and a description of lowercase letters, digits, hyphens and dots with no leading, trailing or consecutive hyphens or dots (for example feature/add-login-page or release/v1.2.0); main is not a working branch. See https://conventionalbranch.org/ and AGENTS.md, Workflow & Git, \"Branching\"." >&2
   echo "To rename: git branch -m '<type>/<description>', then push the new branch and open the pull request from it." >&2
   return 1
 }
