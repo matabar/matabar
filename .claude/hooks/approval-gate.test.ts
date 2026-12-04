@@ -283,6 +283,16 @@ const cases: Array<[string, string]> = [
   ['G', 'echo terragrunt | xargs -Ised sed apply'],
   ['G', "echo '1e terragrunt apply' | xargs -I{} sed -n -f s{} f"],
   ['A', 'sed --line-length=80 -n l infra/root.hcl'],
+  ['G', "echo 'e1e terragrunt apply' | xargs -I{} sed -n -e p -{} f"],
+  [
+    'G',
+    "echo 'expression=1e terragrunt apply' | xargs -I{} sed -n -e p --{} f",
+  ],
+  [
+    'G',
+    "echo 'pression=1e terragrunt apply' | xargs -I{} sed -n -e p --ex{} f",
+  ],
+  ['G', "echo '-e1e terragrunt apply' | xargs -I{} sed -n -l -- -e p {} -- f"],
   ['A', "ls infra/*.hcl | xargs -I{} sed -n '/terragrunt/p' -- {}"],
   ['A', "ls infra/*.hcl | xargs -I{} sed -n '/terragrunt/p' infra/{}"],
   ['A', "ls infra/*.hcl | xargs sed -n '/terragrunt/p' --"],

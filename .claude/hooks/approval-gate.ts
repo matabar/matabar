@@ -1744,25 +1744,22 @@ function parseXargs(args: Word[]): {prog: Word[]; repl: string | null} {
 function xargsSedRisk(args: Word[], repl: string | null): string | null {
   const sed = parseSed(args);
   if (repl !== null && repl !== '') {
-    // Before `--`, a word that starts with the input may become an option.
-    const end = sed.dashDash ? args.findIndex(w => w.text === '--') : -1;
-    const pre = end >= 0 ? args.slice(0, end) : args;
-    if (pre.some(w => w.text.startsWith(repl)))
-      return 'the sed script or an option';
-    for (const w of sed.options) {
+    // Before the `--` that ends sed's options, the input may become an
+    // option: in a word that starts with it, or anywhere in a word that
+    // starts with `-` (`-n{}`, `-{}`, `--ex{}`), except inside an
+    // `-i`/`--in-place=` backup suffix, that is when the `i` or the `=`
+    // comes before the replace string.
+    for (const w of args.slice(0, sed.end)) {
       const t = w.text;
       const at = t.indexOf(repl);
       if (at < 0) continue;
-      // The input anywhere in an option word may become an option too
-      // (`-n{}` with `e...` is `-n -e ...`), except inside an
-      // `-i`/`--in-place=` backup suffix, that is when the `i` or the `=`
-      // comes before the replace string.
       const head = t.slice(0, at);
       const inPlace = head.match(/^--([a-z-]+)=/);
       const suffix =
         /^-[^efli]*i/.test(head) ||
         (inPlace !== null && 'in-place'.startsWith(inPlace[1]));
-      if (t.startsWith('-') && !suffix) return 'the sed script or an option';
+      if (at === 0 || (t.startsWith('-') && !suffix))
+        return 'the sed script or an option';
     }
     if (sed.scripts.some(w => w.text.includes(repl)))
       return 'the sed script or an option';
@@ -1772,15 +1769,15 @@ function xargsSedRisk(args: Word[], repl: string | null): string | null {
   }
   // Without a replace string xargs appends its input at the end.
   if (sed.scripts.length === 0 && !sed.fromFile) return 'the sed script';
-  if (!sed.dashDash) return 'sed options (such as -e)';
+  if (sed.end === args.length) return 'sed options (such as -e)';
   return null;
 }
 
 // GNU sed's arguments, read as its getopt does: the script words (the
 // `-e`/`--expression` values, or else the first operand), whether a script
 // comes from a file (`-f`/`--file`) and the files named, the operands,
-// whether `--` ended the options, and the words before `--` that are not
-// operands (options and their values). Long options may be shortened to any
+// and the index of the `--` that ended the options (the length when none
+// did; a `--` that is an option's value does not count). Long options may be shortened to any
 // unambiguous prefix (`--expr`, `--fil`, `--l`); in a short-option group the
 // first of e, f, l takes the rest of the word or the next word, and i takes
 // the rest as its backup suffix. A word that holds an option's value keeps
@@ -1790,20 +1787,18 @@ function parseSed(rest: Word[]): {
   fromFile: boolean;
   scriptFiles: string[];
   operands: Word[];
-  dashDash: boolean;
-  options: Word[];
+  end: number;
 } {
   const scripts: Word[] = [];
   const operands: Word[] = [];
-  const options: Word[] = [];
   let fromFile = false;
   const scriptFiles: string[] = [];
-  let dashDash = false;
+  let end = rest.length;
   for (let k = 0; k < rest.length; k++) {
     const w = rest[k];
     const t = w.text;
     if (t === '--') {
-      dashDash = true;
+      end = k;
       operands.push(...rest.slice(k + 1));
       break;
     }
@@ -1827,11 +1822,9 @@ function parseSed(rest: Word[]): {
       operands.push(w);
       continue;
     }
-    options.push(w);
     if (kind === null) continue;
     if (value === undefined && k + 1 < rest.length) {
       value = rest[++k];
-      options.push(value);
     }
     if (kind === 'e' && value !== undefined) scripts.push(value);
     if (kind === 'f') {
@@ -1841,7 +1834,7 @@ function parseSed(rest: Word[]): {
   }
   if (scripts.length === 0 && !fromFile && operands.length > 0)
     scripts.push(operands[0]);
-  return {scripts, fromFile, scriptFiles, operands, dashDash, options};
+  return {scripts, fromFile, scriptFiles, operands, end};
 }
 
 const TF_READ = new Set(
