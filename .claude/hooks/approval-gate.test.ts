@@ -276,6 +276,8 @@ const cases: Array<[string, string]> = [
   ],
   ['A', "ls infra/*.hcl | xargs -rI{} sed -n '/terragrunt/p' -- {}"],
   ['A', "ls infra/*.hcl | xargs -0 -n 1 sed -n '/terragrunt/p' --"],
+  ['G', "echo 'e1e terragrunt apply #' | xargs -I{} sed -n{}i f"],
+  ['G', "echo 'e1e terragrunt apply #' | xargs -Ixi sed -nxi f"],
   ['A', "ls infra/*.hcl | xargs -I{} sed -n '/terragrunt/p' -- {}"],
   ['A', "ls infra/*.hcl | xargs -I{} sed -n '/terragrunt/p' infra/{}"],
   ['A', "ls infra/*.hcl | xargs sed -n '/terragrunt/p' --"],

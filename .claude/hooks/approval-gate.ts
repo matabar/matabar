@@ -1812,13 +1812,17 @@ function xargsSedRisk(args: Word[], repl: string | null): string | null {
     }
     // Before `--`, the input may become an option: in a word that starts
     // with it, or anywhere in an option word (`-n{}` with `e...` is
-    // `-n -e ...`), except an `-i`/`--in-place=` backup suffix.
+    // `-n -e ...`), except inside an `-i`/`--in-place=` backup suffix, that
+    // is when the `i` or the `=` comes before the replace string.
     if (repl !== null && repl !== '' && t.startsWith(repl)) risky = true;
-    const suffix =
-      /^-[^efli]*i/.test(t) ||
-      (/^--([a-z-]+)=/.test(t) &&
-        'in-place'.startsWith(t.slice(2, t.indexOf('='))));
-    if (t.startsWith('-') && fed(t) && !suffix) risky = true;
+    if (t.startsWith('-') && fed(t)) {
+      const head = t.slice(0, t.indexOf(repl as string));
+      const inPlace = head.match(/^--([a-z-]+)=/);
+      const suffix =
+        /^-[^efli]*i/.test(head) ||
+        (inPlace !== null && 'in-place'.startsWith(inPlace[1]));
+      if (!suffix) risky = true;
+    }
     let script = false; // the option's value is a script or a script file
     let valued = false; // the option takes a value
     let value: string | undefined;
