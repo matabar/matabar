@@ -21,6 +21,9 @@ readonly NAME_PATTERN='^[a-z0-9]+(-[a-z0-9]+)*$'
 
 #######################################
 # Checks one branch name and reports the result.
+# Globals:
+#   MAX_LENGTH
+#   NAME_PATTERN
 # Arguments:
 #   Branch name, empty for a detached HEAD.
 #   Author login, may be empty.
@@ -55,6 +58,16 @@ check_branch() {
   return 1
 }
 
+#######################################
+# Checks the given branch, or the current one.
+# Arguments:
+#   Optional branch name (default: the current branch).
+#   Optional author login.
+# Outputs:
+#   The result of check_branch.
+# Returns:
+#   The status of check_branch.
+#######################################
 main() {
   local branch
   if [[ $# -ge 1 ]]; then

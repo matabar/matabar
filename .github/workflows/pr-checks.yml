@@ -87,7 +87,7 @@ jobs:
       - name: Check the branch name
         run: .github/scripts/check-branch-name.sh "$BRANCH" "$AUTHOR"
         env:
-          BRANCH: ${{ github.head_ref || github.ref_name }}
+          BRANCH: ${{ github.head_ref }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
 
   fmt:

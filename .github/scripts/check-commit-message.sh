@@ -77,6 +77,7 @@ message_lines() {
 # Checks a first line (subject or title).
 # Globals:
 #   MAX_LENGTH
+#   WORKFLOW
 # Arguments:
 #   The first line.
 # Outputs:
@@ -117,6 +118,15 @@ check_subject() {
   esac
 }
 
+#######################################
+# Checks a pull request title, or the commit message in a file.
+# Arguments:
+#   Either --title and the title, or the message file.
+# Outputs:
+#   The result to stdout, or the reason to stderr (through fail).
+# Returns:
+#   0 when the message follows the convention; fail exits 1 otherwise.
+#######################################
 main() {
   local lines subject second
 
