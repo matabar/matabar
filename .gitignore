@@ -54,6 +54,7 @@ node_modules/
 opencode.json
 GEMINI.md
 .github/copilot-instructions.md
+
 # Next.js
 .next/
 next-env.d.ts
