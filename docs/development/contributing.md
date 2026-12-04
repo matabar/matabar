@@ -18,8 +18,12 @@ one, in the order a change goes.
   [local checks](nx-and-checks.md#run-the-checks-locally). See "The plan lives
   in the pull request body" under Planning & Strategy.
 - **Review and merge**: reviewed against [REVIEW.md](../../REVIEW.md) by a
-  person or an agent that did not write the change, then squash-merged on
-  `approve` and a green `ci`. See "Review and merge flow" under Workflow & Git.
+  person or an agent that did not write the change; on `approve` of the exact
+  head, auto-merge is turned on and GitHub squash-merges once `ci` is green on
+  an up-to-date branch (where GitHub's GraphQL API is unavailable, it is merged
+  by hand with the same head pin instead; the merge queue needs an
+  organization-owned repository, so it is not used). See "Review and merge flow"
+  under Workflow & Git.
 - **Style**: the Google style guides, enforced by the check targets. See "Style
   guides" under Code Style & Conventions.
 - **Documentation**: the guides live under `docs/` (see the
