@@ -739,16 +739,15 @@ class Analyser {
         // A program the hook does not know (a tool manager's `exec`, a task
         // runner) may run whatever xargs feeds it: ask when the line names a
         // gated tool.
-        const pb = prog.length > 0 ? basename(prog[0].text) : '';
         if (
-          pb !== '' &&
-          !KNOWN_PROGRAMS.has(pb) &&
-          !DATA_PROGRAMS.has(pb) &&
+          pb0 !== '' &&
+          !KNOWN_PROGRAMS.has(pb0) &&
+          !DATA_PROGRAMS.has(pb0) &&
           GATED_NAME.test(this.raw)
         ) {
           this.gate(
             words,
-            `xargs runs ${pb}, which the hook does not know, in a line that mentions a gated tool`,
+            `xargs runs ${pb0}, which the hook does not know, in a line that mentions a gated tool`,
           );
         }
         return;
@@ -1751,7 +1750,6 @@ const XARGS_VALUED = [
   '--max-procs',
   '--delimiter',
   '--arg-file',
-  '--replace',
 ];
 
 // The replace string of an xargs command line (-I, -J, -i, --replace), or null.
@@ -1795,8 +1793,15 @@ function xargsSedRisk(args: Word[], repl: string | null): string | null {
       operands.push(...args.slice(k + 1));
       break;
     }
-    // Before `--`, a word that starts with the input may become an option.
+    // Before `--`, the input may become an option: in a word that starts
+    // with it, or anywhere in an option word (`-n{}` with `e...` is
+    // `-n -e ...`), except an `-i`/`--in-place=` backup suffix.
     if (repl !== null && repl !== '' && t.startsWith(repl)) risky = true;
+    const suffix =
+      /^-[^efli]*i/.test(t) ||
+      (/^--([a-z-]+)=/.test(t) &&
+        'in-place'.startsWith(t.slice(2, t.indexOf('='))));
+    if (t.startsWith('-') && fed(t) && !suffix) risky = true;
     let script = false; // the option's value is a script or a script file
     let valued = false; // the option takes a value
     let value: string | undefined;
