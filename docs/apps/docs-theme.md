@@ -55,11 +55,8 @@ shadcn dark tokens apply, which gave the "Continue with Google" button dark text
 on green (the contrast failure of #183).
 
 Costs: `next-themes` adds one small inline script to `<head>` and `<html>` needs
-`suppressHydrationWarning`. The site's report-only CSP
-([#194](https://github.com/matabar/matabar/issues/194)) covers the script with
-`'unsafe-inline'`, like Next.js's own inline scripts; enforcing it
-([#200](https://github.com/matabar/matabar/issues/200)) must include this script
-in its choice between hashes and a nonce (`next-themes` takes a `nonce` prop).
+`suppressHydrationWarning`. The site's CSP covers the script; see
+[Security headers](home.md#security-headers).
 
 Rejected: keeping the media query and turning Fumadocs' theme off. Every
 Fumadocs and shadcn dark style would need a second definition, and no toggle is

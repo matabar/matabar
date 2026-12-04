@@ -124,8 +124,7 @@ headers ([#194](https://github.com/matabar/matabar/issues/194)), set in
   and Secure Token APIs, and frames from `'self'` (the helper iframe at
   `/__/auth/iframe`). `script-src` keeps `'unsafe-inline'` because Next.js puts
   inline bootstrap scripts in prerendered pages, which cannot carry a
-  per-request nonce, and because the root layout's `next-themes` script sets the
-  `dark` class inline before the first paint. Browsers block nothing in
+  per-request nonce (and the theme script below). Browsers block nothing in
   report-only mode and post what the policy would block to `/api/csp-report`,
   named by `report-uri` and by `report-to csp` with
   `Reporting-Endpoints: csp="/api/csp-report"`; enforcing it is
@@ -161,10 +160,12 @@ Logging with `jsonPayload.message="csp-violation"` or a text search for
 policy, and the later entry's headers replace the general ones on those paths.
 
 **The theme script.** The root layout's `next-themes` script is one more inline
-script that `'unsafe-inline'` covers today. Enforcing the policy (#200) must
-include it in the choice between hashes and a nonce: `next-themes` takes a
-`nonce` prop, and a hash alone would make browsers ignore `'unsafe-inline'` and
-block Next.js's own inline scripts.
+script that `'unsafe-inline'` covers today: it sets the `dark` class before the
+first paint. Enforcing the policy
+([#200](https://github.com/matabar/matabar/issues/200)) must include it in the
+choice between hashes and a nonce: `next-themes` takes a `nonce` prop, and a
+hash alone would make browsers ignore `'unsafe-inline'` and block Next.js's own
+inline scripts.
 
 **security.txt.** `/.well-known/security.txt` (`lib/security-txt.ts`, RFC 9116)
 names GitHub's private vulnerability reporting for this repository as the
