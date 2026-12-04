@@ -18,6 +18,10 @@ test('any other return address gets the generic line, never its text', () => {
   expect(loginReason('https://matabar.online/')).toBe('Log in to continue.');
 });
 
+test('an address that does not parse gets the generic line', () => {
+  expect(loginReason('not a url')).toBe('Log in to continue.');
+});
+
 test('the line is a status region, and absent without a return address', () => {
   expect(
     renderToStaticMarkup(

@@ -10,10 +10,16 @@ const GENERIC_REASON = 'Log in to continue.';
 /**
  * The line that says why a visitor was sent to the login page, chosen from a
  * fixed list by the path of the checked return address. No part of the query
- * text is ever shown.
+ * text is ever shown. `returnTo` must come from `safeReturnUrl`; anything that
+ * does not parse gets the generic line.
  */
 export function loginReason(returnTo: string): string {
-  const url = new URL(returnTo);
+  let url: URL;
+  try {
+    url = new URL(returnTo);
+  } catch {
+    return GENERIC_REASON;
+  }
   const path = url.hostname === matabar.domain ? url.pathname : '';
   return REASONS[path.replace(/(?<=.)\/$/, '')] ?? GENERIC_REASON;
 }
