@@ -15,10 +15,10 @@ when_to_use:
 # Adding or changing a Terragrunt unit
 
 This skill is a checklist, not a rulebook. The rules live in `AGENTS.md` and the
-pages under `docs/infrastructure/`; read the named sections there and follow
-them as written. If this list and those files disagree, the files win. Change a
-rule there, not here; update this list only when a section it names moves or is
-renamed, in the same pull request.
+pages under `docs/infrastructure/`; read the sections and pages it names and
+follow them as written. If this list and those files disagree, the files win.
+Change a rule there, not here; update this list only when a page or section it
+names moves or is renamed, in the same pull request.
 
 ## 1. Read the rules first
 
@@ -87,8 +87,8 @@ applies the rest after merge (`AGENTS.md`, "Apply Order").
 
 ## 5. Document
 
-Update `docs/infrastructure/index.md` (the directory list) and the page of the
-stack in the same pull request, and `AGENTS.md` if a convention changed
+Update `docs/infrastructure/index.md` (the directory list) and the `docs/` page
+of the stack in the same pull request, and `AGENTS.md` if a convention changed
 (`AGENTS.md`, "Documentation").
 
 ## 6. Run the checks
