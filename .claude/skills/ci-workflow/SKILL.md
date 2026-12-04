@@ -16,10 +16,10 @@ when_to_use:
 # Adding or changing a CI workflow
 
 This skill is a checklist, not a rulebook. The rules live in `AGENTS.md` and the
-READMEs it links; read the named sections there and follow them as written. If
-this list and those files disagree, the files win. Change a rule there, not
-here; update this list only when a section it names moves or is renamed, in the
-same pull request.
+`docs/` pages named below; read the sections and pages it names and follow them
+as written. If this list and those files disagree, the files win. Change a rule
+there, not here; update this list only when a page or section it names moves or
+is renamed, in the same pull request.
 
 ## 1. Read the rules first
 
@@ -83,7 +83,7 @@ Check each item against the rule it names; do not restate the rule in comments.
 
 ## 4. Document
 
-Update the README that describes the workflow
+Update the `docs/` page that describes the workflow
 (`docs/development/nx-and-checks.md` for the PR checks,
 `docs/infrastructure/plan-deploy-drift.md` for plan, apply and drift,
 `docs/apps/home.md` for deploy) in the same pull request, and `AGENTS.md` if a

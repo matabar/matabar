@@ -152,12 +152,12 @@ mode on Bun 1.4 in this image. The only `node` in the image is the symlink to
 
 `.github/workflows/deploy-home.yml` deploys on every push to `main` that changes
 the app, `packages/ui`, `packages/auth`, the root `package.json`, `bun.lock` or
-`tsconfig.common.json` (not this README), and on manual dispatch from the
-Actions tab (use it for the first deploy and to redeploy; run it from `main`, a
-dispatch from another branch is skipped). It builds the image from the
-Dockerfile, pushes it to Artifact Registry tagged with the commit SHA, and
-deploys it as a new Cloud Run revision of the service `home` in `europe-west4`.
-All of it uses published, SHA-pinned actions (`google-github-actions/auth`,
+`tsconfig.common.json` (not its README), and on manual dispatch from the Actions
+tab (use it for the first deploy and to redeploy; run it from `main`, a dispatch
+from another branch is skipped). It builds the image from the Dockerfile, pushes
+it to Artifact Registry tagged with the commit SHA, and deploys it as a new
+Cloud Run revision of the service `home` in `europe-west4`. All of it uses
+published, SHA-pinned actions (`google-github-actions/auth`,
 `docker/login-action`, `docker/setup-buildx-action`, `docker/build-push-action`,
 `google-github-actions/deploy-cloudrun`) with no custom code and no Nx, so the
 job holds credentials but runs no repository code beyond the Docker build.
