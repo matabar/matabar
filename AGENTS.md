@@ -531,11 +531,13 @@ mistake made twice is added here in the same pull request that fixes it):
     that did not write the change. The author never approves its own work.
     Change what reviews check there, not in a reviewer's brief. Findings follow
     the rule in `REVIEW.md`, "Severity": a correct in-scope finding, nits
-    included, is fixed in the pull request; a correct out-of-scope finding gets
-    a GitHub issue, and is never dropped. The reviewer decides scope and files
-    those issues itself, listing them in its verdict; the agent that implements
-    the change only fixes in-scope findings and never files out-of-scope issues
-    or reclassifies a finding.
+    included, is fixed in the pull request; a correct out-of-scope finding is
+    never dropped: the reviewer files a GitHub issue for it when it moves the
+    repository in the right direction, and lists it in its verdict either way
+    (`REVIEW.md`, "Severity"). The reviewer decides scope and files those issues
+    itself, listing them in its verdict; the agent that implements the change
+    only fixes in-scope findings and never files out-of-scope issues or
+    reclassifies a finding.
   - **Review and merge flow**: implement, then run the checked-in `verifier`
     subagent (it re-runs the checks named in the Verification section and
     reports whether the real output matches; it never fixes), then the

@@ -31,8 +31,9 @@ merge flow"). Keep it to review instructions; project context stays in
 - Skip what the `ci` jobs already enforce: formatting, lint, typecheck, tests,
   `validate`, `tflint`, `trivy`, the title form and scope, the branch name, the
   `nx.json` check. Do not repeat a failing job as a finding; say `ci` is red.
-  While `ci` is still running (`gh pr checks <n>`), wait for it before
-  approving.
+  While `ci` is still running (its check runs:
+  `gh api 'repos/matabar/matabar/commits/<sha>/check-runs?per_page=100'`), wait
+  for it before approving.
 
 ## What to check
 
@@ -88,7 +89,10 @@ author does not choose it, and no finding is dropped.
   finding, list that issue's number and link instead of filing. If a closed
   issue covered it and the finding is still open, file a new issue that links
   the closed one. Links only: the reviewer does not comment on issues. A filed
-  out-of-scope finding does not block approval. It is never silently dropped.
+  out-of-scope finding does not block approval. An out-of-scope finding that
+  does not move the repository in the right direction is not filed; the reviewer
+  lists it in its verdict with the reason. Either way it is never silently
+  dropped.
 
 Scope is decided by the reviewer, not by the author. The implementing agent
 fixes in-scope findings and cannot reclassify a finding as out of scope. If the
