@@ -5,10 +5,10 @@
 | Project | Targets | Tags |
 | --- | --- | --- |
 | `infra` | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only); `bootstrap-plan`, `bootstrap-apply` (the three bootstrap units in order, local only) | `type:infra`, `scope:platform` |
-| `home` | `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network) | `type:app`, `scope:home` |
-| `ui` | `lint`, `typecheck` | `type:package`, `scope:ui` |
-| `auth` | `lint`, `typecheck`, `test` | `type:package`, `scope:auth` |
-| `repo` (root `project.json`) | `fmt` (shfmt), `lint` (ShellCheck) on every tracked `*.sh`; `fmt-fix` (shfmt in place) | `type:repo`, `scope:repo` |
+| `home` | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network) | `type:app`, `scope:home` |
+| `ui` | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck` | `type:package`, `scope:ui` |
+| `auth` | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test` | `type:package`, `scope:auth` |
+| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts` and the root `*.mjs`), `lint` (ShellCheck); `fmt-fix` (both in place) | `type:repo`, `scope:repo` |
 
 **Affected detection.** A project is affected when a changed file is in its root, or is a shared input: `flake.nix`, `flake.lock`, `.github/workflows`, `.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and (for `home`) `package.json`. A change to `bun.lock` affects every project (Nx treats any lockfile change that way). JavaScript projects also take the root `tsconfig.common.json` and `eslint.config.mjs`. The root `repo` project owns every file outside the other projects (`.github/`, `.claude/`, the root docs and config) and takes every `*.sh` as input, so a change to a shell script anywhere, or to a root file, affects it. All tools come from one dev shell, so a change to `flake.nix` or `flake.lock` affects every project.
 

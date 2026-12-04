@@ -27,13 +27,18 @@
 // otherwise, so a parser bug never stops plain commands; a crash or timeout of
 // the hook process itself (Bun missing, for example) blocks the call through
 // `"onFailure": "block"` in the settings entry.
-import { join } from "node:path";
-import { readInput, repoRoot } from "./lib";
+import {join} from 'node:path';
+import {readInput, repoRoot} from './lib';
 
-type Word = { text: string; dynamic: boolean; quoted: boolean };
+type Word = {text: string; dynamic: boolean; quoted: boolean};
 // pipedIn: stdin comes from a pipe; procIn: an argument is a process
 // substitution `<(...)` (a file holding generated text).
-type Seg = { words: Word[]; bodies: string[]; pipedIn: boolean; procIn?: boolean };
+type Seg = {
+  words: Word[];
+  bodies: string[];
+  pipedIn: boolean;
+  procIn?: boolean;
+};
 
 // Any of these in a command that cannot be fully parsed makes the hook ask.
 const GATED_NAME =
@@ -42,23 +47,23 @@ const GATED_NAME =
 const GATED_NIX = new RegExp(`${GATED_NAME.source}|opentofu|google-cloud-sdk`);
 // Verbs that, after a computed program name, make the hook ask.
 const DANGEROUS_VERBS = new Set([
-  "apply",
-  "destroy",
-  "import",
-  "taint",
-  "untaint",
-  "force-unlock",
-  "state",
-  "deploy",
-  "delete",
-  "create",
-  "update",
-  "set",
-  "push",
-  "bootstrap-apply",
-  "infra:apply",
-  "infra:bootstrap-apply",
-  "infra:tg",
+  'apply',
+  'destroy',
+  'import',
+  'taint',
+  'untaint',
+  'force-unlock',
+  'state',
+  'deploy',
+  'delete',
+  'create',
+  'update',
+  'set',
+  'push',
+  'bootstrap-apply',
+  'infra:apply',
+  'infra:bootstrap-apply',
+  'infra:tg',
 ]);
 // Whether a sed script can run a shell command: the `e` command, or the `e`
 // flag of `s`. It walks the script command by command (addresses, `/regex/`
@@ -70,7 +75,7 @@ function sedRunsCommand(script: string): boolean {
   const delimited = (d: string): boolean => {
     // From just after an opening delimiter to just after the closing one.
     while (i < n && script[i] !== d) {
-      if (script[i] === "\\") i++;
+      if (script[i] === '\\') i++;
       i++;
     }
     if (i >= n) return false;
@@ -78,11 +83,11 @@ function sedRunsCommand(script: string): boolean {
     return true;
   };
   const address = (): boolean => {
-    if (script[i] === "/" || script[i] === "\\") {
-      const d = script[i] === "/" ? "/" : script[i + 1];
-      i += script[i] === "/" ? 1 : 2;
+    if (script[i] === '/' || script[i] === '\\') {
+      const d = script[i] === '/' ? '/' : script[i + 1];
+      i += script[i] === '/' ? 1 : 2;
       if (d === undefined || !delimited(d)) return false;
-      while (script[i] === "I" || script[i] === "M") i++;
+      while (script[i] === 'I' || script[i] === 'M') i++;
     } else {
       while (i < n && /[0-9$~+]/.test(script[i])) i++;
     }
@@ -92,45 +97,45 @@ function sedRunsCommand(script: string): boolean {
     while (i < n && /[\s;{}]/.test(script[i])) i++;
     if (i >= n) break;
     if (!address()) return true;
-    while (script[i] === " ") i++;
-    if (script[i] === ",") {
+    while (script[i] === ' ') i++;
+    if (script[i] === ',') {
       i++;
-      while (script[i] === " ") i++;
+      while (script[i] === ' ') i++;
       if (!address()) return true;
     }
     while (i < n && /[\s!]/.test(script[i])) i++;
     const c = script[i++];
     if (c === undefined) break;
-    if (c === "e") return true;
-    if (c === "s" || c === "y") {
+    if (c === 'e') return true;
+    if (c === 's' || c === 'y') {
       const d = script[i++];
-      if (d === undefined || d === "\n" || d === "\\") return true;
+      if (d === undefined || d === '\n' || d === '\\') return true;
       if (!delimited(d) || !delimited(d)) return true;
-      if (c === "s") {
-        const flags = script.slice(i).match(/^[a-zA-Z0-9]*/)?.[0] ?? "";
-        if (flags.includes("e")) return true;
+      if (c === 's') {
+        const flags = script.slice(i).match(/^[a-zA-Z0-9]*/)?.[0] ?? '';
+        if (flags.includes('e')) return true;
         i += flags.length;
         // A `w` flag takes a file name to the end of the line.
-        if (flags.includes("w")) while (i < n && script[i] !== "\n") i++;
+        if (flags.includes('w')) while (i < n && script[i] !== '\n') i++;
       }
       continue;
     }
-    if ("aicrRwW".includes(c)) {
+    if ('aicrRwW'.includes(c)) {
       // Text or a file name to the end of the line.
-      while (i < n && script[i] !== "\n") i++;
+      while (i < n && script[i] !== '\n') i++;
       continue;
     }
-    if (":btT".includes(c)) {
+    if (':btT'.includes(c)) {
       // A label to `;` or the end of the line.
-      while (i < n && script[i] !== "\n" && script[i] !== ";") i++;
+      while (i < n && script[i] !== '\n' && script[i] !== ';') i++;
       continue;
     }
-    if ("qQlL".includes(c)) {
+    if ('qQlL'.includes(c)) {
       while (i < n && /[ 0-9]/.test(script[i])) i++;
       continue;
     }
     // One-letter commands (p, d, n, N, g, G, h, H, x, D, P, z, F, =, #...).
-    if (c === "#") while (i < n && script[i] !== "\n") i++;
+    if (c === '#') while (i < n && script[i] !== '\n') i++;
   }
   return false;
 }
@@ -138,18 +143,27 @@ function sedRunsCommand(script: string): boolean {
 // Programs whose arguments are data, never a command to run.
 const DATA_PROGRAMS = new Set(
   (
-    "echo printf grep egrep fgrep rg ag ack cat less more head tail wc sort uniq cut tr sed jq yq ls cd " +
-    "pwd test [ [[ man which whereis type help tldr file stat diff cmp mkdir rmdir touch rm cp mv ln " +
-    "chmod tee true false read export local declare unset set shift return exit wait kill sleep " +
-    "basename dirname realpath readlink date open code vim nano column fold fmt nl rev"
-  ).split(" "),
+    'echo printf grep egrep fgrep rg ag ack cat less more head tail wc sort uniq cut tr sed jq yq ls cd ' +
+    'pwd test [ [[ man which whereis type help tldr file stat diff cmp mkdir rmdir touch rm cp mv ln ' +
+    'chmod tee true false read export local declare unset set shift return exit wait kill sleep ' +
+    'basename dirname realpath readlink date open code vim nano column fold fmt nl rev'
+  ).split(' '),
 );
-const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh", "fish", "mksh", "yash"]);
+const SHELLS = new Set([
+  'sh',
+  'bash',
+  'zsh',
+  'dash',
+  'ksh',
+  'fish',
+  'mksh',
+  'yash',
+]);
 const CODE_RUNNERS = new Set(
   (
-    "python python3 node nodejs perl ruby php deno osascript awk gawk mawk nawk expect lua tclsh " +
-    "pwsh powershell Rscript swift make gmake just task"
-  ).split(" "),
+    'python python3 node nodejs perl ruby php deno osascript awk gawk mawk nawk expect lua tclsh ' +
+    'pwsh powershell Rscript swift make gmake just task'
+  ).split(' '),
 );
 
 // ---------------------------------------------------------------- parsing
@@ -163,17 +177,22 @@ class Parser {
   // The words of every command in the input, for `--args="..."`.
   words(): Word[] {
     this.list(null);
-    return this.segs.flatMap((s) => s.words);
+    return this.segs.flatMap(s => s.words);
   }
 
   // Parse commands until `term` (")" or "`") or the end of the input.
   list(term: string | null): void {
     const s = this.s;
-    let seg: Seg = { words: [], bodies: [], pipedIn: false };
-    let pending: { delim: string; strip: boolean; expand: boolean; seg: Seg }[] = [];
+    let seg: Seg = {words: [], bodies: [], pipedIn: false};
+    let pending: Array<{
+      delim: string;
+      strip: boolean;
+      expand: boolean;
+      seg: Seg;
+    }> = [];
     const finish = (piped: boolean) => {
       if (seg.words.length > 0 || seg.bodies.length > 0) this.segs.push(seg);
-      seg = { words: [], bodies: [], pipedIn: piped };
+      seg = {words: [], bodies: [], pipedIn: piped};
     };
     while (this.i < s.length) {
       const c = s[this.i];
@@ -182,41 +201,48 @@ class Parser {
         finish(false);
         return;
       }
-      if (c === "\\" && s[this.i + 1] === "\n") {
+      if (c === '\\' && s[this.i + 1] === '\n') {
         this.i += 2;
-      } else if (c === " " || c === "\t" || c === "\r") {
+      } else if (c === ' ' || c === '\t' || c === '\r') {
         this.i++;
-      } else if (c === "\n") {
+      } else if (c === '\n') {
         this.i++;
         finish(false);
-        for (const h of pending) this.heredoc(h.delim, h.strip, h.expand, h.seg);
+        for (const h of pending)
+          this.heredoc(h.delim, h.strip, h.expand, h.seg);
         pending = [];
-      } else if (c === "#") {
-        while (this.i < s.length && s[this.i] !== "\n") this.i++;
-      } else if (c === "&" && s[this.i + 1] === ">") {
-        this.i += s[this.i + 2] === ">" ? 3 : 2;
+      } else if (c === '#') {
+        while (this.i < s.length && s[this.i] !== '\n') this.i++;
+      } else if (c === '&' && s[this.i + 1] === '>') {
+        this.i += s[this.i + 2] === '>' ? 3 : 2;
         this.redirectTarget(seg);
-      } else if (c === ";" || c === "&" || c === "|") {
+      } else if (c === ';' || c === '&' || c === '|') {
         let op = c;
         this.i++;
-        while (this.i < s.length && ";&|".includes(s[this.i])) op += s[this.i++];
-        finish(op === "|" || op === "|&");
-      } else if (c === "(") {
+        while (this.i < s.length && ';&|'.includes(s[this.i]))
+          op += s[this.i++];
+        finish(op === '|' || op === '|&');
+      } else if (c === '(') {
         // Subshell, function parentheses or arithmetic: parse its contents.
         this.i++;
         finish(false);
-        this.list(")");
-      } else if (c === ")") {
+        this.list(')');
+      } else if (c === ')') {
         // A `)` with nothing open: a case pattern or a syntax error.
         this.i++;
         this.unparseable = true;
         finish(false);
-      } else if (c === "<" || c === ">") {
-        this.redirect(seg, (h) => pending.push(h));
+      } else if (c === '<' || c === '>') {
+        this.redirect(seg, h => pending.push(h));
       } else {
         const w = this.word(term);
         if (w === null) continue;
-        if (!w.quoted && /^\d+$/.test(w.text) && (s[this.i] === "<" || s[this.i] === ">")) continue; // fd number
+        if (
+          !w.quoted &&
+          /^\d+$/.test(w.text) &&
+          (s[this.i] === '<' || s[this.i] === '>')
+        )
+          continue; // fd number
         seg.words.push(w);
       }
     }
@@ -225,44 +251,52 @@ class Parser {
     if (pending.length > 0) this.unparseable = true;
   }
 
-  redirect(seg: Seg, addHeredoc: (h: { delim: string; strip: boolean; expand: boolean; seg: Seg }) => void): void {
+  redirect(
+    seg: Seg,
+    addHeredoc: (h: {
+      delim: string;
+      strip: boolean;
+      expand: boolean;
+      seg: Seg;
+    }) => void,
+  ): void {
     const s = this.s;
     const c = s[this.i];
-    if (s[this.i + 1] === "(") {
+    if (s[this.i + 1] === '(') {
       // Process substitution: a command list that runs. Commands inside
       // `>(...)` read the outer command's output, like a pipe.
       this.i += 2;
       const start = this.segs.length;
-      this.list(")");
+      this.list(')');
       seg.procIn = true;
-      if (c === ">" && this.segs[start]) this.segs[start].pipedIn = true;
+      if (c === '>' && this.segs[start]) this.segs[start].pipedIn = true;
       return;
     }
-    if (c === "<" && s.startsWith("<<<", this.i)) {
+    if (c === '<' && s.startsWith('<<<', this.i)) {
       this.i += 3;
       const w = this.redirectTarget(seg);
       if (w !== null) seg.bodies.push(w.text);
       return;
     }
-    if (c === "<" && s[this.i + 1] === "<") {
-      const strip = s[this.i + 2] === "-";
+    if (c === '<' && s[this.i + 1] === '<') {
+      const strip = s[this.i + 2] === '-';
       this.i += strip ? 3 : 2;
-      while (s[this.i] === " " || s[this.i] === "\t") this.i++;
+      while (s[this.i] === ' ' || s[this.i] === '\t') this.i++;
       const w = this.word(null);
       if (w === null) {
         this.unparseable = true;
         return;
       }
-      addHeredoc({ delim: w.text, strip, expand: !w.quoted, seg });
+      addHeredoc({delim: w.text, strip, expand: !w.quoted, seg});
       return;
     }
     this.i++;
-    while (this.i < s.length && "<>&|".includes(s[this.i])) this.i++;
+    while (this.i < s.length && '<>&|'.includes(s[this.i])) this.i++;
     this.redirectTarget(seg);
   }
 
   redirectTarget(_seg: Seg): Word | null {
-    while (this.s[this.i] === " " || this.s[this.i] === "\t") this.i++;
+    while (this.s[this.i] === ' ' || this.s[this.i] === '\t') this.i++;
     return this.word(null);
   }
 
@@ -270,13 +304,13 @@ class Parser {
     const s = this.s;
     const lines: string[] = [];
     while (this.i < s.length) {
-      let end = s.indexOf("\n", this.i);
+      let end = s.indexOf('\n', this.i);
       if (end < 0) end = s.length;
       let line = s.slice(this.i, end);
       this.i = end + 1;
-      if (strip) line = line.replace(/^\t+/, "");
+      if (strip) line = line.replace(/^\t+/, '');
       if (line === delim) {
-        const body = lines.join("\n");
+        const body = lines.join('\n');
         seg.bodies.push(body);
         if (expand) this.expansionsIn(body);
         return;
@@ -285,7 +319,7 @@ class Parser {
     }
     this.i = s.length;
     this.unparseable = true;
-    seg.bodies.push(lines.join("\n"));
+    seg.bodies.push(lines.join('\n'));
   }
 
   // Parse the `$(...)` and backticks of text that is expanded like the
@@ -300,16 +334,16 @@ class Parser {
   // One word, with quotes removed and escapes decoded; null at an operator.
   word(term: string | null): Word | null {
     const s = this.s;
-    const w: Word = { text: "", dynamic: false, quoted: false };
+    const w: Word = {text: '', dynamic: false, quoted: false};
     let started = false;
     let brace = false;
     while (this.i < s.length) {
       const c = s[this.i];
-      if (" \t\r\n;&|()<>".includes(c)) break;
-      if (c === "`" && term === "`") break;
+      if (' \t\r\n;&|()<>'.includes(c)) break;
+      if (c === '`' && term === '`') break;
       started = true;
-      if (c === "\\") {
-        if (s[this.i + 1] !== "\n") w.text += s[this.i + 1] ?? "";
+      if (c === '\\') {
+        if (s[this.i + 1] !== '\n') w.text += s[this.i + 1] ?? '';
         this.i += 2;
       } else if (c === "'") {
         const end = s.indexOf("'", this.i + 1);
@@ -328,20 +362,20 @@ class Parser {
         w.text += r.text;
         w.dynamic ||= r.dynamic;
         w.quoted = true;
-      } else if (c === "`") {
+      } else if (c === '`') {
         this.i++;
-        this.list("`");
-        w.text += "\0";
+        this.list('`');
+        w.text += '\0';
         w.dynamic = true;
-      } else if (c === "$") {
+      } else if (c === '$') {
         const r = this.dollar();
         w.text += r.text;
         w.dynamic ||= r.dynamic;
         if (r.quoted) w.quoted = true;
       } else {
-        if ("*?[".includes(c)) w.dynamic = true;
-        if (c === "{") brace = true;
-        if (c === "," && brace) w.dynamic = true;
+        if ('*?['.includes(c)) w.dynamic = true;
+        if (c === '{') brace = true;
+        if (c === ',' && brace) w.dynamic = true;
         w.text += c;
         this.i++;
       }
@@ -351,27 +385,27 @@ class Parser {
 
   // The inside of double quotes, after the opening quote. With `closing`
   // false, reads to the end of the input (heredoc bodies).
-  double(closing: boolean): { text: string; dynamic: boolean } {
+  double(closing: boolean): {text: string; dynamic: boolean} {
     const s = this.s;
-    let text = "";
+    let text = '';
     let dynamic = false;
     while (this.i < s.length) {
       const c = s[this.i];
       if (closing && c === '"') {
         this.i++;
-        return { text, dynamic };
+        return {text, dynamic};
       }
-      if (c === "\\") {
-        const n = s[this.i + 1] ?? "";
-        if ('$`"\\'.includes(n) && n !== "") text += n;
-        else if (n !== "\n") text += c + n;
+      if (c === '\\') {
+        const n = s[this.i + 1] ?? '';
+        if ('$`"\\'.includes(n) && n !== '') text += n;
+        else if (n !== '\n') text += c + n;
         this.i += 2;
-      } else if (c === "`") {
+      } else if (c === '`') {
         this.i++;
-        this.list("`");
-        text += "\0";
+        this.list('`');
+        text += '\0';
         dynamic = true;
-      } else if (c === "$") {
+      } else if (c === '$') {
         const r = this.dollar(true);
         text += r.text;
         dynamic ||= r.dynamic;
@@ -381,84 +415,98 @@ class Parser {
       }
     }
     if (closing) this.unparseable = true;
-    return { text, dynamic };
+    return {text, dynamic};
   }
 
   // A `$` expansion at this.i.
-  dollar(inDouble = false): { text: string; dynamic: boolean; quoted?: boolean } {
+  dollar(inDouble = false): {text: string; dynamic: boolean; quoted?: boolean} {
     const s = this.s;
     const n = s[this.i + 1];
-    if (n === "(" && s[this.i + 2] === "(") {
+    if (n === '(' && s[this.i + 2] === '(') {
       this.i += 3;
-      this.list(")");
-      if (s[this.i] === ")") this.i++;
-      return { text: "\0", dynamic: true };
+      this.list(')');
+      if (s[this.i] === ')') this.i++;
+      return {text: '\0', dynamic: true};
     }
-    if (n === "(") {
+    if (n === '(') {
       this.i += 2;
-      this.list(")");
-      return { text: "\0", dynamic: true };
+      this.list(')');
+      return {text: '\0', dynamic: true};
     }
-    if (n === "{") {
+    if (n === '{') {
       this.i += 2;
       let depth = 1;
       while (this.i < s.length && depth > 0) {
         const c = s[this.i];
-        if (c === "$" && s[this.i + 1] === "(") {
+        if (c === '$' && s[this.i + 1] === '(') {
           this.dollar();
           continue;
         }
-        if (c === "`") {
+        if (c === '`') {
           this.i++;
-          this.list("`");
+          this.list('`');
           continue;
         }
-        if (c === "{") depth++;
-        if (c === "}") depth--;
+        if (c === '{') depth++;
+        if (c === '}') depth--;
         this.i++;
       }
       if (depth > 0) this.unparseable = true;
-      return { text: "\0", dynamic: true };
+      return {text: '\0', dynamic: true};
     }
     if (n === "'" && !inDouble) {
       this.i += 2;
-      return { text: this.ansiC(), dynamic: false, quoted: true };
+      return {text: this.ansiC(), dynamic: false, quoted: true};
     }
     if (n === '"' && !inDouble) {
       this.i += 2;
       const r = this.double(true);
-      return { ...r, quoted: true };
+      return {...r, quoted: true};
     }
     if (n !== undefined && /[A-Za-z_]/.test(n)) {
       this.i += 2;
       while (this.i < s.length && /[A-Za-z0-9_]/.test(s[this.i])) this.i++;
-      return { text: "\0", dynamic: true };
+      return {text: '\0', dynamic: true};
     }
     if (n !== undefined && /[0-9@*#?$!-]/.test(n)) {
       this.i += 2;
-      return { text: "\0", dynamic: true };
+      return {text: '\0', dynamic: true};
     }
     this.i++;
-    return { text: "$", dynamic: false };
+    return {text: '$', dynamic: false};
   }
 
   // $'...' with its escapes decoded, so `$'\x74ofu'` reads as tofu.
   ansiC(): string {
     const s = this.s;
-    let text = "";
-    const simple: Record<string, string> = { n: "\n", t: "\t", r: "\r", a: "\x07", b: "\b", e: "\x1b", E: "\x1b", f: "\f", v: "\v", "\\": "\\", "'": "'", '"': '"', "?": "?" };
+    let text = '';
+    const simple: Record<string, string> = {
+      n: '\n',
+      t: '\t',
+      r: '\r',
+      a: '\x07',
+      b: '\b',
+      e: '\x1b',
+      E: '\x1b',
+      f: '\f',
+      v: '\v',
+      '\\': '\\',
+      "'": "'",
+      '"': '"',
+      '?': '?',
+    };
     while (this.i < s.length) {
       const c = s[this.i];
       if (c === "'") {
         this.i++;
         return text;
       }
-      if (c !== "\\") {
+      if (c !== '\\') {
         text += c;
         this.i++;
         continue;
       }
-      const n = s[this.i + 1] ?? "";
+      const n = s[this.i + 1] ?? '';
       let m: RegExpMatchArray | null;
       const rest = s.slice(this.i + 1);
       if (n in simple) {
@@ -470,7 +518,9 @@ class Parser {
       } else if ((m = rest.match(/^([0-7]{1,3})/))) {
         text += String.fromCharCode(parseInt(m[1], 8));
         this.i += 1 + m[0].length;
-      } else if ((m = rest.match(/^(?:u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,8}))/))) {
+      } else if (
+        (m = rest.match(/^(?:u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,8}))/))
+      ) {
         text += String.fromCodePoint(parseInt(m[1] ?? m[2], 16));
         this.i += 1 + m[0].length;
       } else if ((m = rest.match(/^c(.)/))) {
@@ -494,7 +544,7 @@ class Analyser {
   findings: Finding[] = [];
   unsure = false; // something could not be parsed or resolved
   depth = 0;
-  raw = ""; // the whole command line
+  raw = ''; // the whole command line
 
   // Analyse a shell command string. `strict` is false for strings that are
   // only probably commands (arguments of unknown programs).
@@ -514,8 +564,8 @@ class Analyser {
 
   gate(words: Word[], why: string): void {
     const cmd = words
-      .map((w) => w.text.replace(/\0/g, "$…"))
-      .join(" ")
+      .map(w => w.text.replace(/\0/g, '$…'))
+      .join(' ')
       .slice(0, 160);
     this.findings.push(`\`${cmd}\` (${why})`);
   }
@@ -532,8 +582,27 @@ class Analyser {
         assigns.set(m[1], m[2]);
         continue;
       }
-      if (["!", "{", "}", "then", "do", "else", "elif", "if", "while", "until", "time", "coproc", "fi", "done", "esac"].includes(t)) continue;
-      if (t === "-p" && k > 0 && w[k - 1].text === "time") continue;
+      if (
+        [
+          '!',
+          '{',
+          '}',
+          'then',
+          'do',
+          'else',
+          'elif',
+          'if',
+          'while',
+          'until',
+          'time',
+          'coproc',
+          'fi',
+          'done',
+          'esac',
+        ].includes(t)
+      )
+        continue;
+      if (t === '-p' && k > 0 && w[k - 1].text === 'time') continue;
       break;
     }
     if (k >= w.length) {
@@ -541,14 +610,14 @@ class Analyser {
       return;
     }
     const first = w[k].text;
-    if (first === "function") {
+    if (first === 'function') {
       // `function f { ...; }` or `function f() ...`: analyse the body.
       const body = w.slice(k + 2);
-      if (body.length > 0) this.segment({ ...seg, words: body }, strict);
+      if (body.length > 0) this.segment({...seg, words: body}, strict);
       return;
     }
-    if (["for", "select"].includes(first)) return;
-    if (first === "case") {
+    if (['for', 'select'].includes(first)) return;
+    if (first === 'case') {
       this.unsure = true;
       return;
     }
@@ -556,128 +625,255 @@ class Analyser {
   }
 
   // words[0] is the program.
-  program(words: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
+  program(
+    words: Word[],
+    seg: Seg,
+    strict: boolean,
+    assigns: Map<string, string>,
+  ): void {
     if (words.length === 0) return;
     const p = words[0];
-    const name = basename(p.text).replace(/^!/, "");
+    const name = basename(p.text).replace(/^!/, '');
     const rest = words.slice(1);
     if (p.dynamic) {
       // `$TG apply`, `terra*grunt apply`: the program is not known here.
-      const all = words.map((x) => x.text).join(" ");
-      if (GATED_NAME.test(all) || rest.some((x) => DANGEROUS_VERBS.has(x.text))) {
-        this.gate(words, "the program name is computed, so the hook cannot tell what runs");
+      const all = words.map(x => x.text).join(' ');
+      if (GATED_NAME.test(all) || rest.some(x => DANGEROUS_VERBS.has(x.text))) {
+        this.gate(
+          words,
+          'the program name is computed, so the hook cannot tell what runs',
+        );
       }
       return;
     }
     switch (name) {
-      case "env":
+      case 'env':
         return this.env(rest, seg, strict);
-      case "command":
-        if (rest[0] && ["-v", "-V"].includes(rest[0].text)) return;
+      case 'command':
+        if (rest[0] && ['-v', '-V'].includes(rest[0].text)) return;
         return this.program(skipFlags(rest, []), seg, strict, assigns);
-      case "exec":
-        return this.program(skipFlags(rest, ["-a"]), seg, strict, assigns);
-      case "builtin":
-      case "nohup":
-      case "noglob":
-      case "chronic":
-      case "unbuffer":
-      case "doas":
-      case "sudo":
-        return this.program(skipFlags(rest, ["-u", "-g", "-C", "-h", "-p", "-U", "-r", "-t", "-T", "-D", "-R"]), seg, strict, assigns);
-      case "nice":
-        return this.program(skipFlags(rest, ["-n"]), seg, strict, assigns);
-      case "caffeinate":
-        return this.program(skipFlags(rest, ["-t", "-w"]), seg, strict, assigns);
-      case "ionice":
-        return this.program(skipFlags(rest, ["-c", "-n", "-p"]), seg, strict, assigns);
-      case "stdbuf":
-        return this.program(skipFlags(rest, ["-i", "-o", "-e"]), seg, strict, assigns);
-      case "time":
-        return this.program(skipFlags(rest, ["-f", "-o"]), seg, strict, assigns);
-      case "timeout": {
-        const r = skipFlags(rest, ["-s", "-k", "--signal", "--kill-after"]);
+      case 'exec':
+        return this.program(skipFlags(rest, ['-a']), seg, strict, assigns);
+      case 'builtin':
+      case 'nohup':
+      case 'noglob':
+      case 'chronic':
+      case 'unbuffer':
+      case 'doas':
+      case 'sudo':
+        return this.program(
+          skipFlags(rest, [
+            '-u',
+            '-g',
+            '-C',
+            '-h',
+            '-p',
+            '-U',
+            '-r',
+            '-t',
+            '-T',
+            '-D',
+            '-R',
+          ]),
+          seg,
+          strict,
+          assigns,
+        );
+      case 'nice':
+        return this.program(skipFlags(rest, ['-n']), seg, strict, assigns);
+      case 'caffeinate':
+        return this.program(
+          skipFlags(rest, ['-t', '-w']),
+          seg,
+          strict,
+          assigns,
+        );
+      case 'ionice':
+        return this.program(
+          skipFlags(rest, ['-c', '-n', '-p']),
+          seg,
+          strict,
+          assigns,
+        );
+      case 'stdbuf':
+        return this.program(
+          skipFlags(rest, ['-i', '-o', '-e']),
+          seg,
+          strict,
+          assigns,
+        );
+      case 'time':
+        return this.program(
+          skipFlags(rest, ['-f', '-o']),
+          seg,
+          strict,
+          assigns,
+        );
+      case 'timeout': {
+        const r = skipFlags(rest, ['-s', '-k', '--signal', '--kill-after']);
         return this.program(r.slice(1), seg, strict, assigns); // r[0] is the duration
       }
-      case "xargs": {
-        const prog = skipFlags(rest, ["-I", "-L", "-n", "-P", "-s", "-d", "-E", "-a", "-J", "-R", "-S", "--max-args", "--max-procs", "--delimiter", "--arg-file", "--replace"]);
+      case 'xargs': {
+        const prog = skipFlags(rest, [
+          '-I',
+          '-L',
+          '-n',
+          '-P',
+          '-s',
+          '-d',
+          '-E',
+          '-a',
+          '-J',
+          '-R',
+          '-S',
+          '--max-args',
+          '--max-procs',
+          '--delimiter',
+          '--arg-file',
+          '--replace',
+        ]);
         const before = this.findings.length;
         this.program(prog, seg, strict, assigns);
         if (this.findings.length > before) return;
         // xargs always adds words from its input (stdin, a redirect, -a): a
         // gated tool run this way passes only when its verb is in the line.
         const why = xargsRisk(prog, xargsReplace(rest));
-        if (why !== null) return this.gate(words, `xargs supplies ${why} from its input`);
+        if (why !== null)
+          return this.gate(words, `xargs supplies ${why} from its input`);
         // A program the hook does not know (a tool manager's `exec`, a task
         // runner) may run whatever xargs feeds it: ask when the line names a
         // gated tool.
-        const pb = prog.length > 0 ? basename(prog[0].text) : "";
-        if (pb !== "" && !KNOWN_PROGRAMS.has(pb) && !DATA_PROGRAMS.has(pb) && GATED_NAME.test(this.raw)) {
-          this.gate(words, `xargs runs ${pb}, which the hook does not know, in a line that mentions a gated tool`);
+        const pb = prog.length > 0 ? basename(prog[0].text) : '';
+        if (
+          pb !== '' &&
+          !KNOWN_PROGRAMS.has(pb) &&
+          !DATA_PROGRAMS.has(pb) &&
+          GATED_NAME.test(this.raw)
+        ) {
+          this.gate(
+            words,
+            `xargs runs ${pb}, which the hook does not know, in a line that mentions a gated tool`,
+          );
         }
         return;
       }
-      case "watch":
-        return this.command(skipFlags(rest, ["-n", "-d", "--interval", "--differences"]).map((x) => x.text).join(" "), strict);
-      case "eval":
-        return this.command(rest.map((x) => x.text).join(" "), strict);
-      case "nix":
-      case "nix-shell":
-      case "direnv":
+      case 'watch':
+        return this.command(
+          skipFlags(rest, ['-n', '-d', '--interval', '--differences'])
+            .map(x => x.text)
+            .join(' '),
+          strict,
+        );
+      case 'eval':
+        return this.command(rest.map(x => x.text).join(' '), strict);
+      case 'nix':
+      case 'nix-shell':
+      case 'direnv':
         return this.nixLike(words, rest, seg, strict, assigns);
-      case "bun":
+      case 'bun':
         return this.bun(rest, seg, strict, assigns);
-      case "bunx":
-      case "npx":
-      case "pnpx":
+      case 'bunx':
+      case 'npx':
+      case 'pnpx':
         return this.runner(rest, seg, strict, assigns);
-      case "pnpm":
-      case "yarn":
-      case "npm":
-        if (rest[0] && ["exec", "dlx", "x"].includes(rest[0].text)) return this.runner(rest.slice(1), seg, strict, assigns);
-        if (rest[0] && KNOWN_PROGRAMS.has(basename(rest[0].text))) return this.program(rest, seg, strict, assigns); // `pnpm nx ...`
-        if (rest[0]?.text === "run" && rest[1] && KNOWN_PROGRAMS.has(basename(rest[1].text))) return this.program(rest.slice(1), seg, strict, assigns); // `yarn run nx ...`
+      case 'pnpm':
+      case 'yarn':
+      case 'npm':
+        if (rest[0] && ['exec', 'dlx', 'x'].includes(rest[0].text))
+          return this.runner(rest.slice(1), seg, strict, assigns);
+        if (rest[0] && KNOWN_PROGRAMS.has(basename(rest[0].text)))
+          return this.program(rest, seg, strict, assigns); // `pnpm nx ...`
+        if (
+          rest[0]?.text === 'run' &&
+          rest[1] &&
+          KNOWN_PROGRAMS.has(basename(rest[1].text))
+        )
+          return this.program(rest.slice(1), seg, strict, assigns); // `yarn run nx ...`
         return;
-      case "terragrunt":
-      case "terragrunt-local.sh":
+      case 'terragrunt':
+      case 'terragrunt-local.sh':
         return this.terraform(words, rest, true);
-      case "tofu":
-      case "terraform":
+      case 'tofu':
+      case 'terraform':
         return this.terraform(words, rest, false);
-      case "terragrunt-bootstrap.sh":
-        if (rest.some((x) => x.text === "apply" || x.dynamic)) this.gate(words, "applies the bootstrap units");
+      case 'terragrunt-bootstrap.sh':
+        if (rest.some(x => x.text === 'apply' || x.dynamic))
+          this.gate(words, 'applies the bootstrap units');
         return;
-      case "terragrunt-ci.sh":
-        if ((assigns.get("MODE") ?? "") !== "plan") this.gate(words, "the CI plan/apply script, apply unless MODE=plan");
+      case 'terragrunt-ci.sh':
+        if ((assigns.get('MODE') ?? '') !== 'plan')
+          this.gate(words, 'the CI plan/apply script, apply unless MODE=plan');
         return;
-      case "nx":
+      case 'nx':
         return this.nx(words, rest);
-      case "gcloud":
+      case 'gcloud':
         return this.gcloud(words, rest, strict);
-      case "gsutil":
-        return this.verbTool(words, rest, strict, ["ls", "cat", "du", "stat", "hash", "version", "help"], ["cp", "mv", "rm", "rsync", "mb", "rb", "setmeta", "compose", "rewrite", "set", "ch"]);
-      case "bq":
-        return this.verbTool(words, rest, strict, ["ls", "show", "head", "version", "help"], ["mk", "rm", "load", "insert", "cp", "update", "query", "extract", "truncate", "cancel", "undelete", "set-iam-policy", "add-iam-policy-binding", "remove-iam-policy-binding"]);
-      case "gh":
+      case 'gsutil':
+        return this.verbTool(
+          words,
+          rest,
+          strict,
+          ['ls', 'cat', 'du', 'stat', 'hash', 'version', 'help'],
+          [
+            'cp',
+            'mv',
+            'rm',
+            'rsync',
+            'mb',
+            'rb',
+            'setmeta',
+            'compose',
+            'rewrite',
+            'set',
+            'ch',
+          ],
+        );
+      case 'bq':
+        return this.verbTool(
+          words,
+          rest,
+          strict,
+          ['ls', 'show', 'head', 'version', 'help'],
+          [
+            'mk',
+            'rm',
+            'load',
+            'insert',
+            'cp',
+            'update',
+            'query',
+            'extract',
+            'truncate',
+            'cancel',
+            'undelete',
+            'set-iam-policy',
+            'add-iam-policy-binding',
+            'remove-iam-policy-binding',
+          ],
+        );
+      case 'gh':
         return this.gh(words, rest);
-      case "git":
+      case 'git':
         return this.git(words, rest);
     }
     if (SHELLS.has(name)) return this.shell(words, rest, seg, assigns);
-    if (name === "source" || name === ".") return this.source(words, rest, seg, assigns);
-    if (name === "alias") {
+    if (name === 'source' || name === '.')
+      return this.source(words, rest, seg, assigns);
+    if (name === 'alias') {
       for (const a of rest) {
         const m = a.text.match(/^[^=]+=(.*)$/s);
-        if (m && GATED_NAME.test(m[1])) this.gate(words, "an alias for a gated tool");
+        if (m && GATED_NAME.test(m[1]))
+          this.gate(words, 'an alias for a gated tool');
       }
       return;
     }
     if (CODE_RUNNERS.has(name)) {
-      const all = [...words.map((x) => x.text), ...seg.bodies].join("\n");
-      if (GATED_NAME.test(all)) this.gate(words, `${name} code that mentions a gated tool`);
+      const all = [...words.map(x => x.text), ...seg.bodies].join('\n');
+      if (GATED_NAME.test(all))
+        this.gate(words, `${name} code that mentions a gated tool`);
       return;
     }
-    if (name === "sed" || name === "gsed") return this.sed(words, rest, seg);
+    if (name === 'sed' || name === 'gsed') return this.sed(words, rest, seg);
     if (DATA_PROGRAMS.has(name)) return;
     // Unknown program (find -exec, ssh, direnv exec, tmux, ...): look for a
     // gated program or a command string among its arguments, leniently.
@@ -700,7 +896,7 @@ class Analyser {
     for (let k = 0; k < rest.length; k++) {
       const w = rest[k];
       const t = w.text;
-      if (t === "--") {
+      if (t === '--') {
         // `--` ends the options: the rest are operands.
         positional.push(...rest.slice(k + 1));
         break;
@@ -709,14 +905,18 @@ class Analyser {
       if (long) {
         const name = long[1];
         const value = long[2];
-        if ("expression".startsWith(name)) {
+        if ('expression'.startsWith(name)) {
           explicit = true;
-          if (value !== undefined) scripts.push({ ...w, text: value });
+          if (value !== undefined) scripts.push({...w, text: value});
           else if (rest[k + 1]) scripts.push(rest[++k]);
-        } else if (name.length >= 2 && "file".startsWith(name)) {
+        } else if (name.length >= 2 && 'file'.startsWith(name)) {
           fromFile = true;
           if (value === undefined) k++;
-        } else if (name.length >= 2 && "line-length".startsWith(name) && value === undefined) {
+        } else if (
+          name.length >= 2 &&
+          'line-length'.startsWith(name) &&
+          value === undefined
+        ) {
           k++;
         }
         continue;
@@ -724,43 +924,60 @@ class Analyser {
       if (/^-[a-zA-Z]/.test(t)) {
         for (let c = 1; c < t.length; c++) {
           const ch = t[c];
-          if (ch === "e") {
+          if (ch === 'e') {
             explicit = true;
             const tail = t.slice(c + 1);
-            if (tail !== "") scripts.push({ ...w, text: tail });
+            if (tail !== '') scripts.push({...w, text: tail});
             else if (rest[k + 1]) scripts.push(rest[++k]);
             break;
           }
-          if (ch === "f") {
+          if (ch === 'f') {
             fromFile = true;
-            if (t.slice(c + 1) === "") k++;
+            if (t.slice(c + 1) === '') k++;
             break;
           }
-          if (ch === "l") {
-            if (t.slice(c + 1) === "") k++;
+          if (ch === 'l') {
+            if (t.slice(c + 1) === '') k++;
             break;
           }
-          if (ch === "i") break; // the rest is the backup suffix
+          if (ch === 'i') break; // the rest is the backup suffix
         }
         continue;
       }
       positional.push(w);
     }
-    if (!explicit && !fromFile && positional.length > 0) scripts.push(positional[0]);
-    const runs = fromFile || scripts.some((x) => x.dynamic || sedRunsCommand(x.text));
-    const all = [this.raw, ...seg.bodies].join("\n");
-    if (runs && GATED_NAME.test(all)) this.gate(words, "a sed script that can run a command (the e command or flag) in a line that mentions a gated tool");
+    if (!explicit && !fromFile && positional.length > 0)
+      scripts.push(positional[0]);
+    const runs =
+      fromFile || scripts.some(x => x.dynamic || sedRunsCommand(x.text));
+    const all = [this.raw, ...seg.bodies].join('\n');
+    if (runs && GATED_NAME.test(all))
+      this.gate(
+        words,
+        'a sed script that can run a command (the e command or flag) in a line that mentions a gated tool',
+      );
   }
 
   // Generic lenient scan of an unknown program's arguments.
   scan(rest: Word[]): void {
     for (let j = 0; j < rest.length; j++) {
       const b = basename(rest[j].text);
-      if (KNOWN_PROGRAMS.has(b) || SHELLS.has(b) || b === "sed" || b === "gsed") {
-        this.program(rest.slice(j), { words: rest.slice(j), bodies: [], pipedIn: false }, false, new Map());
+      if (
+        KNOWN_PROGRAMS.has(b) ||
+        SHELLS.has(b) ||
+        b === 'sed' ||
+        b === 'gsed'
+      ) {
+        this.program(
+          rest.slice(j),
+          {words: rest.slice(j), bodies: [], pipedIn: false},
+          false,
+          new Map(),
+        );
         return;
       }
-      if (/\s/.test(rest[j].text) && GATED_NAME.test(rest[j].text)) this.command(rest[j].text, false);
+      if (/\s/.test(rest[j].text) && GATED_NAME.test(rest[j].text))
+        this.command(rest[j].text, false);
     }
   }
 
@@ -769,21 +986,24 @@ class Analyser {
     let k = 0;
     for (; k < rest.length; k++) {
       const t = rest[k].text;
-      if (t === "--") {
+      if (t === '--') {
         k++;
         break;
       }
-      if (["-u", "--unset", "-C", "--chdir", "-P"].includes(t)) {
+      if (['-u', '--unset', '-C', '--chdir', '-P'].includes(t)) {
         k++;
         continue;
       }
       const split = t.match(/^(?:-S|--split-string=?)(.*)$/s);
       if (split) {
-        const str = split[1] !== "" ? split[1] : (rest[++k]?.text ?? "");
-        const after = rest.slice(k + 1).map((x) => x.text).join(" ");
+        const str = split[1] !== '' ? split[1] : (rest[++k]?.text ?? '');
+        const after = rest
+          .slice(k + 1)
+          .map(x => x.text)
+          .join(' ');
         return this.command(`${str} ${after}`, strict);
       }
-      if (t.startsWith("-")) continue;
+      if (t.startsWith('-')) continue;
       const m = t.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s);
       if (m) {
         assigns.set(m[1], m[2]);
@@ -817,11 +1037,17 @@ class Analyser {
   //       process substitution;
   //   (f) a gated tool (NIX_TOOL) and a changing verb (NIX_CHANGING) both
   //       named anywhere in the line, heredoc bodies included.
-  nixLike(words: Word[], rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
+  nixLike(
+    words: Word[],
+    rest: Word[],
+    seg: Seg,
+    strict: boolean,
+    assigns: Map<string, string>,
+  ): void {
     let candidates = 0;
     const run = (cmd: Word[]): void => {
       candidates++;
-      this.program(cmd, { ...seg, words: cmd }, strict, assigns);
+      this.program(cmd, {...seg, words: cmd}, strict, assigns);
     };
     const unchecked: string[] = [];
     for (let j = 0; j < rest.length; j++) {
@@ -837,17 +1063,20 @@ class Analyser {
         candidates++;
         this.command(w.text, strict);
       }
-      const ref = w.text.includes("#")
-        ? (w.text.split("#").pop() ?? "")
-        : /^github:/.test(w.text) || !w.text.startsWith("-")
+      const ref = w.text.includes('#')
+        ? (w.text.split('#').pop() ?? '')
+        : /^github:/.test(w.text) || !w.text.startsWith('-')
           ? w.text
-          : "";
-      if (ref !== "") {
-        const attr = ref.replace(/\^.*$/, "").split(/[./]/).pop() ?? "";
+          : '';
+      if (ref !== '') {
+        const attr = ref.replace(/\^.*$/, '').split(/[./]/).pop() ?? '';
         const prog = NIX_PROGRAMS[attr] ?? attr;
         if (prog !== b && (KNOWN_PROGRAMS.has(prog) || SHELLS.has(prog))) {
           checked = true;
-          run([{ text: prog, dynamic: false, quoted: false }, ...rest.slice(j + 1).filter((x) => x.text !== "--")]);
+          run([
+            {text: prog, dynamic: false, quoted: false},
+            ...rest.slice(j + 1).filter(x => x.text !== '--'),
+          ]);
         }
       }
       if (!checked) unchecked.push(w.text);
@@ -856,17 +1085,30 @@ class Analyser {
       candidates++;
       this.command(body, true);
     }
-    if (GATED_NIX.test(unchecked.join(" "))) {
-      return this.gate(words, "a nix command with a word the hook cannot analyse that mentions a gated tool");
+    if (GATED_NIX.test(unchecked.join(' '))) {
+      return this.gate(
+        words,
+        'a nix command with a word the hook cannot analyse that mentions a gated tool',
+      );
     }
     // (f) the backstop for forms the candidates miss (Nix flags between the
     //     installable and `--`, Nix expressions, package aliases such as
     //     gitMinimal): a gated tool and a changing verb anywhere in the line.
-    const tokens = [...words.map((x) => x.text), ...seg.bodies].join(" ").split(/[^A-Za-z0-9_-]+/).map((t) => t.replace(/^-+/, ""));
-    if (tokens.some((t) => NIX_TOOL.test(t)) && tokens.some((t) => NIX_CHANGING.has(t))) {
-      return this.gate(words, "a nix command that names a gated tool and a changing verb");
+    const tokens = [...words.map(x => x.text), ...seg.bodies]
+      .join(' ')
+      .split(/[^A-Za-z0-9_-]+/)
+      .map(t => t.replace(/^-+/, ''));
+    if (
+      tokens.some(t => NIX_TOOL.test(t)) &&
+      tokens.some(t => NIX_CHANGING.has(t))
+    ) {
+      return this.gate(
+        words,
+        'a nix command that names a gated tool and a changing verb',
+      );
     }
-    if (candidates === 0 || seg.pipedIn || seg.procIn) this.nixFallback(words, seg);
+    if (candidates === 0 || seg.pipedIn || seg.procIn)
+      this.nixFallback(words, seg);
   }
 
   // A nix command the hook could not parse precisely: it asks when any word
@@ -874,76 +1116,135 @@ class Analyser {
   // body or the line feeding it through a pipe or process substitution
   // mentions a gated tool.
   nixFallback(words: Word[], seg: Seg): void {
-    const own = [...words.map((x) => x.text), ...seg.bodies].join(" ");
-    if (GATED_NIX.test(own) || ((seg.pipedIn || seg.procIn) && GATED_NIX.test(this.raw))) {
-      this.gate(words, "a nix command the hook cannot fully parse that mentions a gated tool");
+    const own = [...words.map(x => x.text), ...seg.bodies].join(' ');
+    if (
+      GATED_NIX.test(own) ||
+      ((seg.pipedIn || seg.procIn) && GATED_NIX.test(this.raw))
+    ) {
+      this.gate(
+        words,
+        'a nix command the hook cannot fully parse that mentions a gated tool',
+      );
     }
   }
 
-  bun(rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
-    const valued = ["--cwd", "--env-file", "-r", "--preload", "-c", "--config", "--tsconfig-override", "-d", "--define", "-l", "--loader", "--conditions"];
+  bun(
+    rest: Word[],
+    seg: Seg,
+    strict: boolean,
+    assigns: Map<string, string>,
+  ): void {
+    const valued = [
+      '--cwd',
+      '--env-file',
+      '-r',
+      '--preload',
+      '-c',
+      '--config',
+      '--tsconfig-override',
+      '-d',
+      '--define',
+      '-l',
+      '--loader',
+      '--conditions',
+    ];
     let k = 0;
     for (; k < rest.length; k++) {
       const t = rest[k].text;
       const inline = t.match(/^--(?:eval|print)=(.*)$/s);
-      if (inline || /^-[a-zA-Z]*[ep][a-zA-Z]*$/.test(t) || ["--eval", "--print"].includes(t)) {
-        const code = inline ? inline[1] : (rest[k + 1]?.text ?? "");
-        if (GATED_NAME.test(code)) this.gate([{ text: "bun", dynamic: false, quoted: false }, ...rest], "bun code that mentions a gated tool");
+      if (
+        inline ||
+        /^-[a-zA-Z]*[ep][a-zA-Z]*$/.test(t) ||
+        ['--eval', '--print'].includes(t)
+      ) {
+        const code = inline ? inline[1] : (rest[k + 1]?.text ?? '');
+        if (GATED_NAME.test(code))
+          this.gate(
+            [{text: 'bun', dynamic: false, quoted: false}, ...rest],
+            'bun code that mentions a gated tool',
+          );
         return;
       }
       if (valued.includes(t)) {
         k++;
         continue;
       }
-      if (t.startsWith("-")) continue;
+      if (t.startsWith('-')) continue;
       break;
     }
     const sub = rest[k]?.text;
-    if (sub === "exec") return this.command(rest.slice(k + 1).map((x) => x.text).join(" "), strict);
-    if (sub === "x") return this.runner(rest.slice(k + 1), seg, strict, assigns);
-    if (sub === "run") return this.bun(rest.slice(k + 1), seg, strict, assigns);
+    if (sub === 'exec')
+      return this.command(
+        rest
+          .slice(k + 1)
+          .map(x => x.text)
+          .join(' '),
+        strict,
+      );
+    if (sub === 'x')
+      return this.runner(rest.slice(k + 1), seg, strict, assigns);
+    if (sub === 'run') return this.bun(rest.slice(k + 1), seg, strict, assigns);
     // `bun nx ...`, `bun --bun nx ...`, `bun ./node_modules/.bin/nx`: a package
     // binary or a script; only known programs are analysed further.
-    if (sub !== undefined && KNOWN_PROGRAMS.has(basename(sub))) this.program(rest.slice(k), seg, strict, assigns);
+    if (sub !== undefined && KNOWN_PROGRAMS.has(basename(sub)))
+      this.program(rest.slice(k), seg, strict, assigns);
   }
 
-  runner(rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
+  runner(
+    rest: Word[],
+    seg: Seg,
+    strict: boolean,
+    assigns: Map<string, string>,
+  ): void {
     let k = 0;
     for (; k < rest.length; k++) {
       const t = rest[k].text;
-      if (t === "--") {
+      if (t === '--') {
         k++;
         break;
       }
-      if (t === "-c" || t === "--call") return this.command(rest[k + 1]?.text ?? "", strict);
-      if (["-p", "--package"].includes(t)) {
+      if (t === '-c' || t === '--call')
+        return this.command(rest[k + 1]?.text ?? '', strict);
+      if (['-p', '--package'].includes(t)) {
         k++;
         continue;
       }
-      if (t.startsWith("-")) continue;
+      if (t.startsWith('-')) continue;
       break;
     }
     const prog = rest.slice(k);
-    if (prog[0]) prog[0] = { ...prog[0], text: prog[0].text.replace(/@[^/@]*$/, "") }; // pkg@version
+    if (prog[0])
+      prog[0] = {...prog[0], text: prog[0].text.replace(/@[^/@]*$/, '')}; // pkg@version
     this.program(prog, seg, strict, assigns);
   }
 
-  shell(words: Word[], rest: Word[], seg: Seg, assigns: Map<string, string>): void {
+  shell(
+    words: Word[],
+    rest: Word[],
+    seg: Seg,
+    assigns: Map<string, string>,
+  ): void {
     for (let k = 0; k < rest.length; k++) {
       const t = rest[k].text;
-      if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(t)) return this.command(rest[k + 1]?.text ?? "", true);
-      if (t === "-o" || t === "+o") {
+      if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(t))
+        return this.command(rest[k + 1]?.text ?? '', true);
+      if (t === '-o' || t === '+o') {
         k++;
         continue;
       }
-      if (t.startsWith("-") || t.startsWith("+")) continue;
+      if (t.startsWith('-') || t.startsWith('+')) continue;
       return this.script(words, rest.slice(k), seg, assigns);
     }
     this.stdinCommands(words, seg);
   }
 
   // `source file` / `. file`.
-  source(words: Word[], rest: Word[], seg: Seg, assigns: Map<string, string>): void {
+  source(
+    words: Word[],
+    rest: Word[],
+    seg: Seg,
+    assigns: Map<string, string>,
+  ): void {
     if (rest.length === 0) return this.stdinCommands(words, seg); // `source <(...)`
     return this.script(words, rest, seg, assigns);
   }
@@ -951,10 +1252,17 @@ class Analyser {
   // A shell or `source` running a file: the repository's own scripts are
   // judged like the script name; stdin and process substitutions are judged
   // as commands the hook cannot see; other files are not followed.
-  script(words: Word[], rest: Word[], seg: Seg, assigns: Map<string, string>): void {
+  script(
+    words: Word[],
+    rest: Word[],
+    seg: Seg,
+    assigns: Map<string, string>,
+  ): void {
     const f = rest[0].text;
-    if (/^\/dev\/(stdin|fd\/\d+)$/.test(f) || f === "-") return this.stdinCommands(words, seg);
-    if (KNOWN_PROGRAMS.has(basename(f))) return this.program(rest, seg, true, assigns);
+    if (/^\/dev\/(stdin|fd\/\d+)$/.test(f) || f === '-')
+      return this.stdinCommands(words, seg);
+    if (KNOWN_PROGRAMS.has(basename(f)))
+      return this.program(rest, seg, true, assigns);
   }
 
   stdinCommands(words: Word[], seg: Seg): void {
@@ -964,92 +1272,153 @@ class Analyser {
     }
     // A pipe always asks (`curl ... | sh`); a process substitution asks when
     // the line mentions a gated tool (`source <(direnv hook zsh)` passes).
-    if (seg.pipedIn || (seg.procIn && GATED_NAME.test(this.raw))) this.gate(words, "a shell that reads commands from a pipe or a process substitution; the hook cannot see them");
+    if (seg.pipedIn || (seg.procIn && GATED_NAME.test(this.raw)))
+      this.gate(
+        words,
+        'a shell that reads commands from a pipe or a process substitution; the hook cannot see them',
+      );
   }
 
   terraform(words: Word[], rest: Word[], terragrunt: boolean): void {
-    if (rest.some((x) => ["-h", "-help", "--help"].includes(x.text))) return;
-    if (rest.some((x) => x.dynamic && !x.text.startsWith("-"))) {
-      if (rest.some((x) => DANGEROUS_VERBS.has(x.text)) || rest.every((x) => x.dynamic || x.text.startsWith("-"))) {
-        this.gate(words, "computed arguments to a Terraform-family tool");
+    if (rest.some(x => ['-h', '-help', '--help'].includes(x.text))) return;
+    if (rest.some(x => x.dynamic && !x.text.startsWith('-'))) {
+      if (
+        rest.some(x => DANGEROUS_VERBS.has(x.text)) ||
+        rest.every(x => x.dynamic || x.text.startsWith('-'))
+      ) {
+        this.gate(words, 'computed arguments to a Terraform-family tool');
         return;
       }
     }
-    const pos = rest.filter((x) => !x.text.startsWith("-")).map((x) => x.text);
-    const flags = rest.filter((x) => x.text.startsWith("-")).map((x) => x.text.replace(/^--?/, "").replace(/=.*$/s, ""));
+    const pos = rest.filter(x => !x.text.startsWith('-')).map(x => x.text);
+    const flags = rest
+      .filter(x => x.text.startsWith('-'))
+      .map(x => x.text.replace(/^--?/, '').replace(/=.*$/s, ''));
     if (terragrunt) {
-      const ex = pos.indexOf("exec");
-      const dd = rest.findIndex((x) => x.text === "--");
+      const ex = pos.indexOf('exec');
+      const dd = rest.findIndex(x => x.text === '--');
       if (ex >= 0 && dd >= 0) {
         const cmd = rest.slice(dd + 1);
-        this.program(cmd, { words: cmd, bodies: [], pipedIn: false }, true, new Map());
+        this.program(
+          cmd,
+          {words: cmd, bodies: [], pipedIn: false},
+          true,
+          new Map(),
+        );
         return;
       }
     }
-    const verbs = ["apply", "destroy", "import", "taint", "untaint", "force-unlock", "refresh", "test"];
-    const v = pos.find((x) => verbs.includes(x));
+    const verbs = [
+      'apply',
+      'destroy',
+      'import',
+      'taint',
+      'untaint',
+      'force-unlock',
+      'refresh',
+      'test',
+    ];
+    const v = pos.find(x => verbs.includes(x));
     if (v) return this.gate(words, `${v} changes infrastructure or state`);
-    const st = pos.indexOf("state");
-    if (st >= 0 && pos[st + 1] !== undefined && !["list", "show", "pull"].includes(pos[st + 1])) {
+    const st = pos.indexOf('state');
+    if (
+      st >= 0 &&
+      pos[st + 1] !== undefined &&
+      !['list', 'show', 'pull'].includes(pos[st + 1])
+    ) {
       return this.gate(words, `state ${pos[st + 1]} changes state`);
     }
-    if (pos.includes("init") && flags.some((f) => ["migrate-state", "force-copy"].includes(f))) {
-      return this.gate(words, "init that migrates state");
+    if (
+      pos.includes('init') &&
+      flags.some(f => ['migrate-state', 'force-copy'].includes(f))
+    ) {
+      return this.gate(words, 'init that migrates state');
     }
-    const be = pos.indexOf("backend");
-    if (be >= 0 && ["delete", "migrate", "bootstrap"].includes(pos[be + 1] ?? "")) {
-      return this.gate(words, `backend ${pos[be + 1]} changes the state backend`);
+    const be = pos.indexOf('backend');
+    if (
+      be >= 0 &&
+      ['delete', 'migrate', 'bootstrap'].includes(pos[be + 1] ?? '')
+    ) {
+      return this.gate(
+        words,
+        `backend ${pos[be + 1]} changes the state backend`,
+      );
     }
-    const ws = pos.indexOf("workspace");
-    if (ws >= 0 && ["new", "delete"].includes(pos[ws + 1] ?? "")) return this.gate(words, `workspace ${pos[ws + 1]}`);
+    const ws = pos.indexOf('workspace');
+    if (ws >= 0 && ['new', 'delete'].includes(pos[ws + 1] ?? ''))
+      return this.gate(words, `workspace ${pos[ws + 1]}`);
   }
 
   nx(words: Word[], rest: Word[]): void {
     const commands = new Set(
-      "run run-many affected show graph list report reset init add generate g migrate daemon format format:check format:write release sync sync:check watch exec connect connect-to-nx-cloud view-logs configure-ai-agents mcp import repair login logout record".split(
-        " ",
+      'run run-many affected show graph list report reset init add generate g migrate daemon format format:check format:write release sync sync:check watch exec connect connect-to-nx-cloud view-logs configure-ai-agents mcp import repair login logout record'.split(
+        ' ',
       ),
     );
-    const targets: { name: string; at: number }[] = [];
+    const targets: Array<{name: string; at: number}> = [];
     for (let k = 0; k < rest.length; k++) {
       const t = rest[k].text;
       if (rest[k].dynamic) {
-        if (GATED_NAME.test(t) || /apply|\btg\b/.test(t) || t === "\0") {
-          this.gate(words, "computed Nx target");
+        if (GATED_NAME.test(t) || /apply|\btg\b/.test(t) || t === '\0') {
+          this.gate(words, 'computed Nx target');
           return;
         }
       }
-      if (t === "--") break;
+      if (t === '--') break;
       let m: RegExpMatchArray | null;
       if ((m = t.match(/^--?(?:t|targets?)=(.*)$/s))) {
-        for (const x of m[1].split(",")) targets.push({ name: x, at: k });
-      } else if (["-t", "--target", "--targets"].includes(t)) {
-        for (let j = k + 1; j < rest.length && !rest[j].text.startsWith("-"); j++) {
-          for (const x of rest[j].text.split(",")) targets.push({ name: x, at: j });
+        for (const x of m[1].split(',')) targets.push({name: x, at: k});
+      } else if (['-t', '--target', '--targets'].includes(t)) {
+        for (
+          let j = k + 1;
+          j < rest.length && !rest[j].text.startsWith('-');
+          j++
+        ) {
+          for (const x of rest[j].text.split(','))
+            targets.push({name: x, at: j});
         }
-      } else if (!t.startsWith("-") && (m = t.match(/^[^:]*:([^:]+)(?::.*)?$/s))) {
-        targets.push({ name: m[1], at: k });
+      } else if (
+        !t.startsWith('-') &&
+        (m = t.match(/^[^:]*:([^:]+)(?::.*)?$/s))
+      ) {
+        targets.push({name: m[1], at: k});
       }
     }
-    const first = rest.findIndex((x) => !x.text.startsWith("-"));
+    const first = rest.findIndex(x => !x.text.startsWith('-'));
     if (first >= 0) {
       const f = rest[first].text;
-      if (f === "exec" || f === "watch") {
-        const dd = rest.findIndex((x) => x.text === "--");
+      if (f === 'exec' || f === 'watch') {
+        const dd = rest.findIndex(x => x.text === '--');
         if (dd >= 0) {
           const cmd = rest.slice(dd + 1);
-          this.program(cmd, { words: cmd, bodies: [], pipedIn: false }, true, new Map());
+          this.program(
+            cmd,
+            {words: cmd, bodies: [], pipedIn: false},
+            true,
+            new Map(),
+          );
         }
         return;
       }
-      if (!commands.has(f) && !f.includes(":")) targets.push({ name: f, at: first }); // `nx apply infra`
+      if (!commands.has(f) && !f.includes(':'))
+        targets.push({name: f, at: first}); // `nx apply infra`
     }
     for (const t of targets) {
-      if (t.name === "apply" || t.name === "bootstrap-apply") return this.gate(words, `the ${t.name} target applies infrastructure`);
-      if (t.name === "tg") {
-        const args = rest.slice(t.at + 1).filter((x) => !/^--(?:configuration|c|verbose|skip-nx-cache|skipNxCache|no-cloud|outputStyle|output-style)(=|$)/.test(x.text));
-        const argStr = args.find((x) => x.text.startsWith("--args="));
-        const tgArgs = argStr ? new Parser(argStr.text.slice("--args=".length)).words() : args;
+      if (t.name === 'apply' || t.name === 'bootstrap-apply')
+        return this.gate(words, `the ${t.name} target applies infrastructure`);
+      if (t.name === 'tg') {
+        const args = rest
+          .slice(t.at + 1)
+          .filter(
+            x =>
+              !/^--(?:configuration|c|verbose|skip-nx-cache|skipNxCache|no-cloud|outputStyle|output-style)(=|$)/.test(
+                x.text,
+              ),
+          );
+        const argStr = args.find(x => x.text.startsWith('--args='));
+        const tgArgs = argStr
+          ? new Parser(argStr.text.slice('--args='.length)).words()
+          : args;
         const before = this.findings.length;
         this.terraform(words, tgArgs, true);
         if (this.findings.length > before) return;
@@ -1060,79 +1429,155 @@ class Analyser {
   gcloud(words: Word[], rest: Word[], strict: boolean): void {
     // Values of common flags written with a space are not verbs.
     const valued = new Set(
-      "--format --filter --sort-by --region --project --zone --limit --page-size --flatten --location --account --configuration --verbosity --impersonate-service-account --billing-project".split(" "),
+      '--format --filter --sort-by --region --project --zone --limit --page-size --flatten --location --account --configuration --verbosity --impersonate-service-account --billing-project'.split(
+        ' ',
+      ),
     );
     const pos: string[] = [];
     for (let k = 0; k < rest.length; k++) {
       const t = rest[k].text;
       if (valued.has(t)) k++;
-      else if (!t.startsWith("-")) pos.push(t);
+      else if (!t.startsWith('-')) pos.push(t);
     }
     const mutating = new Set(
-      "create delete update deploy set unset enable disable import export patch replace apply start stop restart reset resize move rollback undelete cancel execute submit upload attach detach activate login revoke publish ack rotate destroy restore promote failover install remove add cp mv rm rsync suspend resume sign approve reject".split(
-        " ",
+      'create delete update deploy set unset enable disable import export patch replace apply start stop restart reset resize move rollback undelete cancel execute submit upload attach detach activate login revoke publish ack rotate destroy restore promote failover install remove add cp mv rm rsync suspend resume sign approve reject'.split(
+        ' ',
       ),
     );
-    const mutPrefix = /^(add|remove|set|update|create|delete|enable|disable|import|export|deploy|rollback|undelete|cancel|restore|attach|detach|revoke|rotate|reset|configure|bind|unbind|migrate|sign|switch|upgrade|activate)-/;
-    const read = new Set("describe list get read info version help topic tail search explain ls cat du hash query logs".split(" "));
-    const readPrefix = /^(get|list|describe|print|search|check|lookup|read|test)-/;
-    const m = pos.find((x) => mutating.has(x) || mutPrefix.test(x));
-    if (m) return this.gate(words, `\`${m}\` changes Google Cloud state or local gcloud configuration`);
-    if (pos.some((x) => read.has(x) || readPrefix.test(x))) return;
-    if (rest.some((x) => ["--version", "--help", "-h"].includes(x.text)) || pos.length === 0) return;
-    if (rest.some((x) => x.dynamic)) return this.gate(words, "computed gcloud arguments");
-    if (strict) this.gate(words, "a gcloud command the hook does not know to be read-only");
+    const mutPrefix =
+      /^(add|remove|set|update|create|delete|enable|disable|import|export|deploy|rollback|undelete|cancel|restore|attach|detach|revoke|rotate|reset|configure|bind|unbind|migrate|sign|switch|upgrade|activate)-/;
+    const read = new Set(
+      'describe list get read info version help topic tail search explain ls cat du hash query logs'.split(
+        ' ',
+      ),
+    );
+    const readPrefix =
+      /^(get|list|describe|print|search|check|lookup|read|test)-/;
+    const m = pos.find(x => mutating.has(x) || mutPrefix.test(x));
+    if (m)
+      return this.gate(
+        words,
+        `\`${m}\` changes Google Cloud state or local gcloud configuration`,
+      );
+    if (pos.some(x => read.has(x) || readPrefix.test(x))) return;
+    if (
+      rest.some(x => ['--version', '--help', '-h'].includes(x.text)) ||
+      pos.length === 0
+    )
+      return;
+    if (rest.some(x => x.dynamic))
+      return this.gate(words, 'computed gcloud arguments');
+    if (strict)
+      this.gate(
+        words,
+        'a gcloud command the hook does not know to be read-only',
+      );
   }
 
-  verbTool(words: Word[], rest: Word[], strict: boolean, read: string[], mutating: string[]): void {
-    const pos = rest.filter((x) => !x.text.startsWith("-")).map((x) => x.text);
-    const m = pos.find((x) => mutating.includes(x));
+  verbTool(
+    words: Word[],
+    rest: Word[],
+    strict: boolean,
+    read: string[],
+    mutating: string[],
+  ): void {
+    const pos = rest.filter(x => !x.text.startsWith('-')).map(x => x.text);
+    const m = pos.find(x => mutating.includes(x));
     if (m) return this.gate(words, `\`${m}\` changes Google Cloud data`);
-    if (pos.length === 0 || read.includes(pos[0]) || pos.includes("get")) return;
-    if (strict || rest.some((x) => x.dynamic)) this.gate(words, "a command the hook does not know to be read-only");
+    if (pos.length === 0 || read.includes(pos[0]) || pos.includes('get'))
+      return;
+    if (strict || rest.some(x => x.dynamic))
+      this.gate(words, 'a command the hook does not know to be read-only');
   }
 
   gh(words: Word[], rest: Word[]): void {
     const pos: string[] = [];
     for (let k = 0; k < rest.length; k++) {
       const t = rest[k].text;
-      if (["-R", "--repo"].includes(t)) {
+      if (['-R', '--repo'].includes(t)) {
         k++;
         continue;
       }
-      if (!t.startsWith("-")) pos.push(t);
+      if (!t.startsWith('-')) pos.push(t);
     }
     const [a, b] = pos;
-    if (a === "api") {
+    if (a === 'api') {
       // Endpoint: the first positional that is not a flag value.
       const apiPos: string[] = [];
-      const valued = ["-R", "--repo", "--jq", "-q", "-H", "--header", "-t", "--template", "--hostname", "--cache", "-p", "--preview", "-X", "--method", "-f", "-F", "--field", "--raw-field", "--input"];
+      const valued = [
+        '-R',
+        '--repo',
+        '--jq',
+        '-q',
+        '-H',
+        '--header',
+        '-t',
+        '--template',
+        '--hostname',
+        '--cache',
+        '-p',
+        '--preview',
+        '-X',
+        '--method',
+        '-f',
+        '-F',
+        '--field',
+        '--raw-field',
+        '--input',
+      ];
       for (let k = 0; k < rest.length; k++) {
         const t = rest[k].text;
         if (valued.includes(t)) k++;
-        else if (!t.startsWith("-")) apiPos.push(t);
+        else if (!t.startsWith('-')) apiPos.push(t);
       }
       return this.ghApi(words, rest, apiPos);
     }
-    if (a === "pr" && b === "merge" && rest.some((x) => /^--admin(=(?!false$|0$).*)?$/.test(x.text))) {
-      return this.gate(words, "gh pr merge --admin overrides the protect-main ruleset");
+    if (
+      a === 'pr' &&
+      b === 'merge' &&
+      rest.some(x => /^--admin(=(?!false$|0$).*)?$/.test(x.text))
+    ) {
+      return this.gate(
+        words,
+        'gh pr merge --admin overrides the protect-main ruleset',
+      );
     }
     const writes: Record<string, string[]> = {
-      workflow: ["run", "enable", "disable"],
-      secret: ["set", "delete", "remove"],
-      variable: ["set", "delete", "remove"],
-      repo: ["delete", "archive", "unarchive", "edit", "rename"],
-      release: ["create", "delete", "edit", "upload", "delete-asset"],
-      run: ["rerun"],
+      workflow: ['run', 'enable', 'disable'],
+      secret: ['set', 'delete', 'remove'],
+      variable: ['set', 'delete', 'remove'],
+      repo: ['delete', 'archive', 'unarchive', 'edit', 'rename'],
+      release: ['create', 'delete', 'edit', 'upload', 'delete-asset'],
+      run: ['rerun'],
     };
-    if (a !== undefined && writes[a]?.includes(b ?? "")) return this.gate(words, `gh ${a} ${b} changes GitHub settings or runs a workflow`);
-    if (a === "repo" && b === "deploy-key" && ["add", "delete"].includes(pos[2] ?? "")) return this.gate(words, "gh repo deploy-key changes access");
-    if (a === "alias" && (b === "import" || (b === "set" && (pos[3] === "-" || pos[3] === undefined)))) {
-      return this.gate(words, "a gh alias read from a file or stdin; the hook cannot see it");
+    if (a !== undefined && writes[a]?.includes(b ?? ''))
+      return this.gate(
+        words,
+        `gh ${a} ${b} changes GitHub settings or runs a workflow`,
+      );
+    if (
+      a === 'repo' &&
+      b === 'deploy-key' &&
+      ['add', 'delete'].includes(pos[2] ?? '')
+    )
+      return this.gate(words, 'gh repo deploy-key changes access');
+    if (
+      a === 'alias' &&
+      (b === 'import' ||
+        (b === 'set' && (pos[3] === '-' || pos[3] === undefined)))
+    ) {
+      return this.gate(
+        words,
+        'a gh alias read from a file or stdin; the hook cannot see it',
+      );
     }
-    if (a === "alias" && b === "set") {
-      const exp = pos[3] ?? "";
-      if (exp.startsWith("!") || rest.some((x) => x.text === "--shell" || x.text === "-s")) this.command(exp.replace(/^!/, ""), true);
+    if (a === 'alias' && b === 'set') {
+      const exp = pos[3] ?? '';
+      if (
+        exp.startsWith('!') ||
+        rest.some(x => x.text === '--shell' || x.text === '-s')
+      )
+        this.command(exp.replace(/^!/, ''), true);
       else this.gh(words, new Parser(exp).words());
     }
   }
@@ -1144,128 +1589,200 @@ class Analyser {
     for (let k = 0; k < rest.length; k++) {
       const t = rest[k].text;
       let m: RegExpMatchArray | null;
-      if (t === "-X" || t === "--method") method = (rest[++k]?.dynamic ? "?" : rest[k]?.text) ?? "?";
-      else if ((m = t.match(/^(?:-X|--method=)(.+)$/s))) method = rest[k].dynamic ? "?" : m[1];
-      else if (["-f", "-F", "--field", "--raw-field", "--input"].includes(t)) {
+      if (t === '-X' || t === '--method')
+        method = (rest[++k]?.dynamic ? '?' : rest[k]?.text) ?? '?';
+      else if ((m = t.match(/^(?:-X|--method=)(.+)$/s)))
+        method = rest[k].dynamic ? '?' : m[1];
+      else if (['-f', '-F', '--field', '--raw-field', '--input'].includes(t)) {
         fields = true;
         const v = rest[++k];
-        if (t === "--input" || (v && /\bmutation\b|^query=@/.test(v.text)) || v?.dynamic) mutation = true;
-      } else if ((m = t.match(/^(?:-f|-F|--field=|--raw-field=|--input=)(.+)$/s))) {
+        if (
+          t === '--input' ||
+          (v && /\bmutation\b|^query=@/.test(v.text)) ||
+          v?.dynamic
+        )
+          mutation = true;
+      } else if (
+        (m = t.match(/^(?:-f|-F|--field=|--raw-field=|--input=)(.+)$/s))
+      ) {
         fields = true;
-        if (t.startsWith("--input") || /\bmutation\b|^query=@/.test(m[1]) || rest[k].dynamic) mutation = true;
+        if (
+          t.startsWith('--input') ||
+          /\bmutation\b|^query=@/.test(m[1]) ||
+          rest[k].dynamic
+        )
+          mutation = true;
       }
     }
-    const endpoint = pos[1] ?? "";
-    if (endpoint === "graphql") {
-      if (mutation || (method !== null && method.toUpperCase() !== "POST")) this.gate(words, "a GraphQL mutation");
+    const endpoint = pos[1] ?? '';
+    if (endpoint === 'graphql') {
+      if (mutation || (method !== null && method.toUpperCase() !== 'POST'))
+        this.gate(words, 'a GraphQL mutation');
       return;
     }
-    const effective = (method ?? (fields ? "POST" : "GET")).toUpperCase();
-    if (effective !== "GET" && effective !== "HEAD") this.gate(words, `gh api with method ${effective} writes to GitHub`);
+    const effective = (method ?? (fields ? 'POST' : 'GET')).toUpperCase();
+    if (effective !== 'GET' && effective !== 'HEAD')
+      this.gate(words, `gh api with method ${effective} writes to GitHub`);
   }
 
   git(words: Word[], rest: Word[]): void {
     let k = 0;
     for (; k < rest.length; k++) {
       const t = rest[k].text;
-      if (t === "-c") {
-        const v = rest[++k]?.text ?? "";
+      if (t === '-c') {
+        const v = rest[++k]?.text ?? '';
         const bang = v.match(/^alias\.[^=]*=!(.*)$/s);
         if (bang) this.command(bang[1], true);
-        else if (/^remote\.[^=]*\.(mirror|push)=/i.test(v)) this.gate(words, "git -c that changes what push sends");
-        else if (GATED_NAME.test(v)) this.gate(words, "git -c that mentions a gated tool");
+        else if (/^remote\.[^=]*\.(mirror|push)=/i.test(v))
+          this.gate(words, 'git -c that changes what push sends');
+        else if (GATED_NAME.test(v))
+          this.gate(words, 'git -c that mentions a gated tool');
         continue;
       }
-      if (["-C", "--git-dir", "--work-tree", "--namespace", "--exec-path"].includes(t)) {
+      if (
+        [
+          '-C',
+          '--git-dir',
+          '--work-tree',
+          '--namespace',
+          '--exec-path',
+        ].includes(t)
+      ) {
         k++;
         continue;
       }
-      if (t.startsWith("-")) continue;
+      if (t.startsWith('-')) continue;
       break;
     }
-    if (rest[k]?.text !== "push") return;
+    if (rest[k]?.text !== 'push') return;
     const args = rest.slice(k + 1);
-    if (args.some((x) => x.text === "-n" || x.text === "--dry-run")) return;
-    const force = args.find((x) => {
+    if (args.some(x => x.text === '-n' || x.text === '--dry-run')) return;
+    const force = args.find(x => {
       const t = x.text;
-      if (x.dynamic && t.startsWith("-")) return true; // `-f$(...)`
-      if (/^--(force|force-with-lease|mirror|delete|prune)(=|$)/.test(t)) return true;
+      if (x.dynamic && t.startsWith('-')) return true; // `-f$(...)`
+      if (/^--(force|force-with-lease|mirror|delete|prune)(=|$)/.test(t))
+        return true;
       if (/^-[a-zA-Z]+$/.test(t) && /[fd]/.test(t)) return true;
-      return !t.startsWith("-") && (t.startsWith("+") || t.startsWith(":"));
+      return !t.startsWith('-') && (t.startsWith('+') || t.startsWith(':'));
     });
-    if (force) this.gate(words, `\`${force.text}\` force-pushes or deletes a remote branch`);
+    if (force)
+      this.gate(
+        words,
+        `\`${force.text}\` force-pushes or deletes a remote branch`,
+      );
   }
 }
 
 // Words that name a gated tool or its Nix package (gitMinimal, gitFull, ...).
-const NIX_TOOL = /^(terragrunt|tofu|opentofu|terraform|gcloud|google-cloud-sdk|gsutil|bq|gh|git([A-Z].*)?)$/;
+const NIX_TOOL =
+  /^(terragrunt|tofu|opentofu|terraform|gcloud|google-cloud-sdk|gsutil|bq|gh|git([A-Z].*)?)$/;
 // Words that make a nix line naming a gated tool ask (rule (f) in nixLike).
-const NIX_CHANGING = new Set([...DANGEROUS_VERBS, "refresh", "test", "init", "new", "migrate", "bootstrap", "migrate-state", "force-copy", "rerun", "alias", "merge", "admin", "release", "workflow", "secret", "variable", "api", "repo"]);
+const NIX_CHANGING = new Set([
+  ...DANGEROUS_VERBS,
+  'refresh',
+  'test',
+  'init',
+  'new',
+  'migrate',
+  'bootstrap',
+  'migrate-state',
+  'force-copy',
+  'rerun',
+  'alias',
+  'merge',
+  'admin',
+  'release',
+  'workflow',
+  'secret',
+  'variable',
+  'api',
+  'repo',
+]);
 
 // Nix attribute names whose main program has another name.
 const NIX_PROGRAMS: Record<string, string> = {
-  opentofu: "tofu",
-  "google-cloud-sdk": "gcloud",
+  opentofu: 'tofu',
+  'google-cloud-sdk': 'gcloud',
 };
 
 const KNOWN_PROGRAMS = new Set([
-  "terragrunt",
-  "tofu",
-  "terraform",
-  "nx",
-  "gcloud",
-  "gsutil",
-  "bq",
-  "gh",
-  "git",
-  "terragrunt-local.sh",
-  "terragrunt-bootstrap.sh",
-  "terragrunt-ci.sh",
-  "env",
-  "nix",
-  "nix-shell",
-  "direnv",
-  "bun",
-  "bunx",
-  "npx",
-  "eval",
-  "sudo",
-  "xargs",
-  "timeout",
-  "nohup",
+  'terragrunt',
+  'tofu',
+  'terraform',
+  'nx',
+  'gcloud',
+  'gsutil',
+  'bq',
+  'gh',
+  'git',
+  'terragrunt-local.sh',
+  'terragrunt-bootstrap.sh',
+  'terragrunt-ci.sh',
+  'env',
+  'nix',
+  'nix-shell',
+  'direnv',
+  'bun',
+  'bunx',
+  'npx',
+  'eval',
+  'sudo',
+  'xargs',
+  'timeout',
+  'nohup',
 ]);
 
 function basename(t: string): string {
-  const i = t.lastIndexOf("/");
+  const i = t.lastIndexOf('/');
   const b = i >= 0 ? t.slice(i + 1) : t;
-  return /^nx\.[cm]?js$/.test(b) ? "nx" : b;
+  return /^nx\.[cm]?js$/.test(b) ? 'nx' : b;
 }
 
 // The replace string of an xargs command line (-I, -J, -i, --replace), or null.
 function xargsReplace(args: Word[]): string | null {
   for (let k = 0; k < args.length; k++) {
     const t = args[k].text;
-    if (t === "-I" || t === "-J") return args[k + 1]?.text ?? null;
+    if (t === '-I' || t === '-J') return args[k + 1]?.text ?? null;
     let m: RegExpMatchArray | null;
     if ((m = t.match(/^-[IJ](.+)$/s))) return m[1];
-    if ((m = t.match(/^(?:-i|--replace)(?:=(.*))?$/s))) return m[1] ?? "{}";
-    if (!t.startsWith("-")) return null;
+    if ((m = t.match(/^(?:-i|--replace)(?:=(.*))?$/s))) return m[1] ?? '{}';
+    if (!t.startsWith('-')) return null;
   }
   return null;
 }
 
-const TF_READ = new Set("plan validate output show fmt providers version graph console hcl render find list info help".split(" "));
-const CLOUD_READ = new Set("describe list get read info version help ls cat du stat hash show head logs".split(" "));
-const RUNNERS = new Set(["bun", "bunx", "npx", "pnpx", "pnpm", "yarn"]);
-const RUNNER_WORDS = new Set(["x", "exec", "run", "dlx", "--"]);
+const TF_READ = new Set(
+  'plan validate output show fmt providers version graph console hcl render find list info help'.split(
+    ' ',
+  ),
+);
+const CLOUD_READ = new Set(
+  'describe list get read info version help ls cat du stat hash show head logs'.split(
+    ' ',
+  ),
+);
+const RUNNERS = new Set(['bun', 'bunx', 'npx', 'pnpx', 'pnpm', 'yarn']);
+const RUNNER_WORDS = new Set(['x', 'exec', 'run', 'dlx', '--']);
 const WRAPPERS = new Set(
-  "env eval sudo doas xargs timeout nohup nice time stdbuf caffeinate ionice chronic unbuffer builtin command exec noglob watch ssh direnv nix nix-shell op script parallel flock".split(" "),
+  'env eval sudo doas xargs timeout nohup nice time stdbuf caffeinate ionice chronic unbuffer builtin command exec noglob watch ssh direnv nix nix-shell op script parallel flock'.split(
+    ' ',
+  ),
 );
 const VALUED: Record<string, string[]> = {
-  terragrunt: ["--log-level", "--working-dir", "--config", "--terragrunt-config", "--terragrunt-working-dir", "--chdir"],
-  gcloud: "--format --filter --sort-by --region --project --zone --limit --page-size --flatten --location --account --configuration --verbosity --impersonate-service-account --billing-project".split(" "),
-  git: ["-C", "-c", "--git-dir", "--work-tree", "--namespace"],
-  gh: ["-R", "--repo"],
+  terragrunt: [
+    '--log-level',
+    '--working-dir',
+    '--config',
+    '--terragrunt-config',
+    '--terragrunt-working-dir',
+    '--chdir',
+  ],
+  gcloud:
+    '--format --filter --sort-by --region --project --zone --limit --page-size --flatten --location --account --configuration --verbosity --impersonate-service-account --billing-project'.split(
+      ' ',
+    ),
+  git: ['-C', '-c', '--git-dir', '--work-tree', '--namespace'],
+  gh: ['-R', '--repo'],
 };
 
 // Why a command run by xargs could become a gated one from its input, or null
@@ -1280,13 +1797,25 @@ function xargsRisk(prog: Word[], repl: string | null): string | null {
   if (SHELLS.has(b) || WRAPPERS.has(b)) return `a command line to ${b}`;
   if (RUNNERS.has(b)) {
     let k = 1;
-    while (k < prog.length && (prog[k].text.startsWith("-") || RUNNER_WORDS.has(prog[k].text))) k++;
+    while (
+      k < prog.length &&
+      (prog[k].text.startsWith('-') || RUNNER_WORDS.has(prog[k].text))
+    )
+      k++;
     if (k >= prog.length) return `the program run by ${b}`;
     const next = basename(prog[k].text);
-    if (KNOWN_PROGRAMS.has(next) || SHELLS.has(next) || WRAPPERS.has(next)) return xargsRisk(prog.slice(k), repl);
+    if (KNOWN_PROGRAMS.has(next) || SHELLS.has(next) || WRAPPERS.has(next))
+      return xargsRisk(prog.slice(k), repl);
     return null;
   }
-  const family = ["terragrunt", "terragrunt-local.sh", "tofu", "terraform"].includes(b) ? "terragrunt" : b;
+  const family = [
+    'terragrunt',
+    'terragrunt-local.sh',
+    'tofu',
+    'terraform',
+  ].includes(b)
+    ? 'terragrunt'
+    : b;
   const valued = VALUED[family] ?? [];
   // Positionals, without flag values; the replace string as a flag value
   // (`--working-dir {}`) is a value too.
@@ -1297,41 +1826,62 @@ function xargsRisk(prog: Word[], repl: string | null): string | null {
       k++;
       continue;
     }
-    if (t.startsWith("-")) continue;
+    if (t.startsWith('-')) continue;
     const prev = prog[k - 1].text;
-    if (t === repl && k > 1 && prev.startsWith("-") && !prev.includes("=")) continue;
+    if (t === repl && k > 1 && prev.startsWith('-') && !prev.includes('='))
+      continue;
     pos.push(t);
   }
   const verb = pos[0];
   switch (family) {
-    case "terragrunt":
-      if (verb === "state") return ["list", "show", "pull"].includes(pos[1] ?? "") ? null : "a state command";
-      return verb !== undefined && verb !== repl && TF_READ.has(verb) ? null : `the ${b} command`;
-    case "nx": {
+    case 'terragrunt':
+      if (verb === 'state')
+        return ['list', 'show', 'pull'].includes(pos[1] ?? '')
+          ? null
+          : 'a state command';
+      return verb !== undefined && verb !== repl && TF_READ.has(verb)
+        ? null
+        : `the ${b} command`;
+    case 'nx': {
       // Only `nx show`, `nx format:check` and `nx run <project>:<read target>`;
       // lists (-t, -p) take more words from the input.
-      if (verb === "show" || verb === "format:check") return null;
-      const m = verb === "run" ? pos[1]?.match(/^[^:]+:([^:]+)/) : null;
-      if (m && !["apply", "bootstrap-apply", "tg"].includes(m[1]) && pos[1] !== repl) return null;
-      return "the Nx target or its arguments";
+      if (verb === 'show' || verb === 'format:check') return null;
+      const m = verb === 'run' ? pos[1]?.match(/^[^:]+:([^:]+)/) : null;
+      if (
+        m &&
+        !['apply', 'bootstrap-apply', 'tg'].includes(m[1]) &&
+        pos[1] !== repl
+      )
+        return null;
+      return 'the Nx target or its arguments';
     }
-    case "gcloud":
-    case "gsutil":
-    case "bq":
+    case 'gcloud':
+    case 'gsutil':
+    case 'bq':
       for (const p of pos) {
         if (p === repl) return `the ${b} command`;
-        if (CLOUD_READ.has(p) || /^(get|list|describe|print|search)-/.test(p)) return null;
+        if (CLOUD_READ.has(p) || /^(get|list|describe|print|search)-/.test(p))
+          return null;
       }
       return `the ${b} command`;
-    case "git":
-      return verb === undefined || verb === repl || verb === "push" ? "git push arguments or the git command" : null;
-    case "gh":
-      if (verb === undefined || pos[1] === undefined || verb === repl || pos[1] === repl) return "the gh command";
-      if (verb === "api") return "gh api arguments";
-      if (verb === "pr" && pos[1] === "merge") return "gh pr merge flags (--admin)";
+    case 'git':
+      return verb === undefined || verb === repl || verb === 'push'
+        ? 'git push arguments or the git command'
+        : null;
+    case 'gh':
+      if (
+        verb === undefined ||
+        pos[1] === undefined ||
+        verb === repl ||
+        pos[1] === repl
+      )
+        return 'the gh command';
+      if (verb === 'api') return 'gh api arguments';
+      if (verb === 'pr' && pos[1] === 'merge')
+        return 'gh pr merge flags (--admin)';
       return null;
-    case "terragrunt-bootstrap.sh":
-    case "terragrunt-ci.sh":
+    case 'terragrunt-bootstrap.sh':
+    case 'terragrunt-ci.sh':
       return `arguments to ${b}`;
   }
   return null;
@@ -1342,79 +1892,95 @@ function skipFlags(words: Word[], valued: string[]): Word[] {
   let k = 0;
   for (; k < words.length; k++) {
     const t = words[k].text;
-    if (t === "--") return words.slice(k + 1);
+    if (t === '--') return words.slice(k + 1);
     if (valued.includes(t)) {
       k++;
       continue;
     }
-    if (!t.startsWith("-")) break;
+    if (!t.startsWith('-')) break;
   }
   return words.slice(k);
 }
 
 // ---------------------------------------------------------------- main
 
-export function analyse(command: string): { findings: Finding[]; unsure: boolean } {
+export function analyse(command: string): {
+  findings: Finding[];
+  unsure: boolean;
+} {
   const a = new Analyser();
   a.command(command, true);
-  return { findings: a.findings, unsure: a.unsure };
+  return {findings: a.findings, unsure: a.unsure};
 }
 
 const ROUTE =
   "Gated commands need the owner's explicit approval (AGENTS.md, Approval gate; " +
-  "the list and the runbook are in docs/infrastructure/approval-gate.md, Approval gate). " +
-  "Only the owner approves this prompt; an agent never approves it for them.";
+  'the list and the runbook are in docs/infrastructure/approval-gate.md, Approval gate). ' +
+  'Only the owner approves this prompt; an agent never approves it for them.';
 
-function decide(decision: "ask" | "deny", reason: string): void {
+function decide(decision: 'ask' | 'deny', reason: string): void {
   process.stdout.write(
     JSON.stringify({
-      hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision, permissionDecisionReason: reason },
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: decision,
+        permissionDecisionReason: reason,
+      },
     }),
   );
 }
 
 if (import.meta.main) {
-  let command = "";
+  let command = '';
   let input: Awaited<ReturnType<typeof readInput>>;
   try {
     input = await readInput();
   } catch (err) {
     // Without its input the hook cannot tell what runs: block.
-    process.stderr.write(`approval-gate hook could not read its input, so the command is blocked: ${err}\n`);
+    process.stderr.write(
+      `approval-gate hook could not read its input, so the command is blocked: ${err}\n`,
+    );
     process.exit(2);
   }
   try {
     const ti = input.tool_input ?? {};
-    command = typeof ti.command === "string" ? ti.command : "";
-    const project = process.env.CLAUDE_PROJECT_DIR ?? "";
+    command = typeof ti.command === 'string' ? ti.command : '';
+    const project = process.env.CLAUDE_PROJECT_DIR ?? '';
     const cwd = input.cwd ?? process.cwd();
-    const inRepo = (project !== "" && repoRoot(join(project, "x")) !== null) || repoRoot(join(cwd, "x")) !== null;
-    if (inRepo && command !== "") {
-      const { findings, unsure } = analyse(command);
+    const inRepo =
+      (project !== '' && repoRoot(join(project, 'x')) !== null) ||
+      repoRoot(join(cwd, 'x')) !== null;
+    if (inRepo && command !== '') {
+      const {findings, unsure} = analyse(command);
       let reason: string | null = null;
       if (findings.length > 0) {
-        reason = `Approval gate: this runs ${findings.join("; ")}. ${ROUTE}`;
+        reason = `Approval gate: this runs ${findings.join('; ')}. ${ROUTE}`;
       } else if (unsure && GATED_NAME.test(command)) {
         reason = `Approval gate: part of this command could not be parsed and it mentions a gated tool, so it is treated as gated. ${ROUTE}`;
       }
       if (reason !== null) {
-        const mode = (input as { permission_mode?: string }).permission_mode ?? "default";
-        if (mode === "bypassPermissions" || mode === "dontAsk") {
+        const mode =
+          (input as {permission_mode?: string}).permission_mode ?? 'default';
+        if (mode === 'bypassPermissions' || mode === 'dontAsk') {
           decide(
-            "deny",
+            'deny',
             `${reason} This session runs in ${mode} mode, where no approval prompt is shown, so the hook refuses it: ` +
-              "ask the owner to run the command, or to switch the session to a mode that prompts (default, acceptEdits, plan or auto) and approve it there.",
+              'ask the owner to run the command, or to switch the session to a mode that prompts (default, acceptEdits, plan or auto) and approve it there.',
           );
         } else {
-          decide("ask", reason);
+          decide('ask', reason);
         }
       }
     }
   } catch (err) {
     if (GATED_NAME.test(command)) {
-      process.stderr.write(`approval-gate hook error on a command that mentions a gated tool, so it is blocked: ${err}\n`);
+      process.stderr.write(
+        `approval-gate hook error on a command that mentions a gated tool, so it is blocked: ${err}\n`,
+      );
       process.exit(2);
     }
-    process.stderr.write(`approval-gate hook error (command not gated): ${err}\n`);
+    process.stderr.write(
+      `approval-gate hook error (command not gated): ${err}\n`,
+    );
   }
 }

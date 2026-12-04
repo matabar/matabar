@@ -6,4 +6,4 @@ Three optional hooks, run by [Lefthook](https://lefthook.dev) (pinned in `packag
 bun --bun lefthook install
 ```
 
-Claude Code sessions also run three hooks from `.claude/settings.json` (see [AI agent conventions](ai-agents.md)). Nothing else is enforced locally. The hooks are feedback; CI decides: the `title` job checks the pull request title (the commit subject on `main`), the `branch` job the branch name, and `validate` runs on every pull request.
+Claude Code sessions also run three hooks from `.claude/settings.json` (see [AI agent conventions](../../ai-agents.md)). Nothing else is enforced locally. The hooks are feedback; CI decides: the `title` job checks the pull request title (the commit subject on `main`), the `branch` job the branch name, and `validate` runs on every pull request.

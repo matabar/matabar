@@ -12,8 +12,9 @@ Run the shadcn CLI from `packages/ui` through Bun (never Node): `bunx --bun shad
 
 ## Checks
 
-Targets (`packages/ui/project.json`), run as `bun --bun nx run ui:<target>` and by the `lint` and `typecheck` jobs of the PR checks:
+Targets (`packages/ui/project.json`), run as `bun --bun nx run ui:<target>` and by the `fmt`, `lint` and `typecheck` jobs of the PR checks:
 
+- `fmt` runs `prettier --check` on the TypeScript and CSS files (settings in the root `.prettierrc.json`); `fmt-fix` formats in place.
 - `lint` runs ESLint with the shared root `eslint.config.mjs`.
 - `typecheck` runs `tsc --noEmit` against the shared root `tsconfig.common.json`.
 

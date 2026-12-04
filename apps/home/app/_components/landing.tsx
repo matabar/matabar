@@ -1,17 +1,23 @@
-import type { User } from "@workspace/auth"
-import Link from "next/link"
+import type {User} from '@workspace/auth';
+import Link from 'next/link';
 
-const link = "text-primary underline-offset-4 hover:underline"
+const link = 'text-primary underline-offset-4 hover:underline';
 
 /** The landing page; `user` is the signed-in visitor or null. */
-export function Landing({ user, deleted = false }: { user: User | null; deleted?: boolean }) {
+export function Landing({
+  user,
+  deleted = false,
+}: {
+  user: User | null;
+  deleted?: boolean;
+}) {
   return (
     <div className="grid min-h-svh grid-rows-[auto_1fr_auto] place-items-center px-4 py-6">
       <nav aria-label="Account" className="flex gap-6 justify-self-end text-sm">
         {user ? (
           <>
             <span>
-              Signed in as <strong>{user.name ?? user.email ?? "you"}</strong>
+              Signed in as <strong>{user.name ?? user.email ?? 'you'}</strong>
             </span>
             <Link href="/account" className={link}>
               Account
@@ -31,7 +37,7 @@ export function Landing({ user, deleted = false }: { user: User | null; deleted?
       <main className="text-center">
         <h1 className="text-[clamp(1.4rem,6.5vw,2.75rem)] font-bold tracking-[-0.02em] [overflow-wrap:anywhere]">
           <span className="text-primary" aria-hidden="true">
-            ${" "}
+            ${' '}
           </span>
           matabar.online
           <span
@@ -40,9 +46,7 @@ export function Landing({ user, deleted = false }: { user: User | null; deleted?
           />
         </h1>
         {deleted && !user ? (
-          <p className="mt-4 text-sm">
-            Your account has been deleted.
-          </p>
+          <p className="mt-4 text-sm">Your account has been deleted.</p>
         ) : null}
       </main>
       <footer className="flex gap-6 text-sm opacity-70">
@@ -54,5 +58,5 @@ export function Landing({ user, deleted = false }: { user: User | null; deleted?
         </Link>
       </footer>
     </div>
-  )
+  );
 }

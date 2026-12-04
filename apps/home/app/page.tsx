@@ -1,7 +1,11 @@
-import { Landing } from "./_components/landing"
-import { currentUser } from "../lib/server"
+import {Landing} from './_components/landing';
+import {currentUser} from '../lib/server';
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ deleted?: string | string[] }> }) {
-  const deleted = (await searchParams).deleted === "1"
-  return <Landing user={await currentUser()} deleted={deleted} />
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{deleted?: string | string[]}>;
+}) {
+  const deleted = (await searchParams).deleted === '1';
+  return <Landing user={await currentUser()} deleted={deleted} />;
 }

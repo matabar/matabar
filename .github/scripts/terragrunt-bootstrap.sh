@@ -12,6 +12,7 @@ if [[ -n "${CI:-}" ]] && [[ "${CI}" != false ]]; then
 fi
 
 mode="${1:?plan or apply}"
+readonly mode
 shift
 case "${mode}" in
   plan | apply) ;;
