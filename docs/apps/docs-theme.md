@@ -45,10 +45,13 @@ in the docs sidebar; the default stays the system setting. Fumadocs'
 
 Status: [#183](https://github.com/matabar/matabar/issues/183) sets the class
 with `next-themes`' own `ThemeProvider` in the root layout and removes the media
-query; Fumadocs' `RootProvider`, which wraps `next-themes`, takes its place when
-the docs arrive. The switch comes with the site header of
-[#188](https://github.com/matabar/matabar/issues/188); until then the site
-always follows the system.
+query. The `/docs` route keeps that root provider: it mounts Fumadocs'
+`RootProvider` only inside `app/docs/layout.tsx`, with its own theme provider
+off (so `theme.hotKey` does not apply) and the docs theme switch off. Whether
+Fumadocs' provider moves to the root layout is decided with the switch, which
+comes with the site header of
+[#188](https://github.com/matabar/matabar/issues/188) for the site and the docs
+together; until then both always follow the system.
 
 Why: Fumadocs, `packages/ui` and shadcn's `dark:` variants all key on the class,
 so one mechanism serves site and docs. In the prototype the class alone made the

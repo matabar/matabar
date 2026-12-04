@@ -18,13 +18,14 @@ caching is local only (`.nx/`, gitignored).
 **Affected detection.** A project is affected when a changed file is in its
 root, or is a shared input: `flake.nix`, `flake.lock`, `.github/workflows`,
 `.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and
-(for `home`) `package.json`. A change to `bun.lock` affects every project (Nx
-treats any lockfile change that way). JavaScript projects also take the root
-`tsconfig.common.json` and `eslint.config.mjs`. The root `repo` project owns
-every file outside the other projects (`.github/`, `.claude/`, the root docs and
-config) and takes every `*.sh` as input, so a change to a shell script anywhere,
-or to a root file, affects it. All tools come from one dev shell, so a change to
-`flake.nix` or `flake.lock` affects every project.
+(for `home`) `package.json` and `docs/`, which `home` serves at `/docs`. A
+change to `bun.lock` affects every project (Nx treats any lockfile change that
+way). JavaScript projects also take the root `tsconfig.common.json` and
+`eslint.config.mjs`. The root `repo` project owns every file outside the other
+projects (`.github/`, `.claude/`, the root docs and config) and takes every
+`*.sh` as input, so a change to a shell script anywhere, or to a root file,
+affects it. All tools come from one dev shell, so a change to `flake.nix` or
+`flake.lock` affects every project.
 
 Every pull request starts with a `changes` job: it runs
 `nx show projects --affected` and the other jobs read the result.
