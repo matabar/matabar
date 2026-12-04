@@ -47,8 +47,11 @@ Conventions, "Local checks", and `docs/development/nx-and-checks.md`):
   (Documentation).
 - Then review and merge, in this order: the `verifier` subagent re-runs the
   checks in the Verification section and compares; the `reviewer` subagent
-  reviews by `REVIEW.md`; squash-merge only on `approve` and a green `ci`. The
-  author never reviews its own work (Workflow & Git, "Review").
+  reviews by `REVIEW.md`; on `approve` of the exact head, turn on auto-merge
+  (squash, pinned to that head, never `--admin`) and GitHub merges once `ci` is
+  green on an up-to-date branch; a session without GitHub's GraphQL API merges
+  by hand with the same pin once `ci` is green. The author never reviews its own
+  work (Workflow & Git, "Review and merge flow").
 
 **Things agents get wrong** (each seen in this repo, in work or in review; a
 mistake made twice is added here in the same pull request that fixes it):
@@ -559,11 +562,30 @@ mistake made twice is added here in the same pull request that fixes it):
     reports whether the real output matches; it never fixes), then the
     checked-in `reviewer` subagent (it reads the issue, the body, the whole diff
     and `REVIEW.md` and returns the `REVIEW.md` verdict; it never edits). Fix
-    the findings and run both again on the new head. Squash-merge only on
-    `approve` and a green `ci`. Use these subagents, not an ad hoc reviewer
-    brief (Nx Agent Support, "Repository-owned subagents"). A session that
-    cannot load them gives a fresh general subagent the definition text and
-    `REVIEW.md`, and says so in the pull request.
+    the findings and run both again on the new head. On `approve` of the exact
+    head, turn on auto-merge instead of merging by hand:
+    `gh pr merge <n> --auto --squash --match-head-commit <approved-sha>`. GitHub
+    then squash-merges once `ci` is green and the branch is up to date with
+    `main` (`protect-main` requires both). If GitHub refuses auto-merge because
+    the pull request can already merge (clean status), it is squash-merged at
+    once with the same `--match-head-commit` pin. Never `--admin`. A push by
+    someone with write access does not turn auto-merge off, so before any new
+    commit on the branch (a fix, a merge from `main`, GitHub's "Update branch")
+    turn it off with `gh pr merge <n> --disable-auto`, then run the verifier and
+    the reviewer on the new head and turn it on again only on a new `approve`.
+    Arming and disarming exist only in GitHub's GraphQL API
+    (`enablePullRequestAutoMerge`, `disablePullRequestAutoMerge`, which
+    `gh pr merge` calls); the REST API has no call for either, and its merge
+    endpoint merges at once. A session that cannot reach GraphQL (Claude Code
+    cloud sessions) does not arm auto-merge, because it could not disarm it
+    before a later push: it squash-merges by hand with the head pin (REST `PUT`
+    on the pull request's `merge` with `sha` set to the approved SHA) only once
+    `ci` is green on that head. A pull request that falls behind `main` waits
+    until it is updated this way. The merge queue is not used because GitHub
+    offers it only to organization-owned repositories (#224). Use these
+    subagents, not an ad hoc reviewer brief (Nx Agent Support, "Repository-owned
+    subagents"). A session that cannot load them gives a fresh general subagent
+    the definition text and `REVIEW.md`, and says so in the pull request.
   - **Stack dependent work**. Branch from the previous PR and target that
     branch. Independent work branches from `main`.
   - **NO DIRECT COMMITS TO MAIN**: Committing directly to the `main` branch is
@@ -629,8 +651,10 @@ mistake made twice is added here in the same pull request that fixes it):
     the same PR.
   - **Merge method**: squash only (ruleset and repository settings in `infra/`),
     so the pull request title is the commit subject on `main` and the title
-    check covers every commit. Commit messages inside a pull request are checked
-    only by the local `commit-msg` hook; CI checks the title.
+    check covers every commit. Merges happen through auto-merge, or by hand with
+    the head pin where GraphQL is unavailable (Review and merge flow). Commit
+    messages inside a pull request are checked only by the local `commit-msg`
+    hook; CI checks the title.
 - **Atomicity**: One logical change per commit.
 - **Worktrees**: When creating git worktrees (`/worktree`, split-to-PRs,
   parallel feature work):

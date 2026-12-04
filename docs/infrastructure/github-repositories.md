@@ -52,6 +52,16 @@ GitHub user `matabar` to approve a deployment. `prevent_self_review` is false so
 the only maintainer can approve an apply they started. Deployments are limited
 to the protected default branch.
 
+Auto-merge is on (`allow_auto_merge`,
+[#224](https://github.com/matabar/matabar/issues/224)): after the reviewer
+approves a head, the author arms it, pinned to that head, and GitHub
+squash-merges once `ci` is green and the branch is up to date with `main` (the
+ruleset's strict status check policy). It stands in for the merge queue, which
+GitHub offers only to repositories owned by an organization; `matabar/matabar`
+belongs to a personal account, so a `merge_queue` rule cannot be added (owner
+decision, 2026-12-04). The agent rules for arming and disarming it are in
+`AGENTS.md`, Workflow & Git, "Review and merge flow".
+
 The `github-plan` environment holds the plan App's key (see GitHub Apps in
 [Outside code](outside-code.md)). It has no reviewers, and only protected
 branches (that is `main`) may use it, so the drift and Deploy plans can read the
