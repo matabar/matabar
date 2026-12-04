@@ -39,6 +39,7 @@ export default tseslint.config(
             { sourceTag: "type:app", onlyDependOnLibsWithTags: ["type:package"] },
             { sourceTag: "type:package", onlyDependOnLibsWithTags: ["type:package"] },
             { sourceTag: "type:infra", onlyDependOnLibsWithTags: [] },
+            { sourceTag: "type:repo", onlyDependOnLibsWithTags: [] },
           ],
         },
       ],

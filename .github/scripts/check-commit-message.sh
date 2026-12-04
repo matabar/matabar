@@ -1,89 +1,148 @@
 #!/usr/bin/env bash
-# Fail when a commit message or pull request title breaks the convention in
+#
+# Fails when a commit message or pull request title breaks the convention in
 # AGENTS.md (Workflow & Git, "Commits"): Conventional Commits for the form,
 # Google's CL description practice for the content
 # (https://google.github.io/eng-practices/review/developer/cl-descriptions.html).
 #   - First line: <type>(<scope>): <description>, scope optional, `!` before
-#     the colon for a breaking change; at most 72 characters; the
-#     description is an imperative phrase ("add", not "added" or "adds") that
-#     starts in lowercase and does not end with a period.
+#     the colon for a breaking change; at most 72 characters; the description
+#     is an imperative phrase ("add", not "added" or "adds") that starts in
+#     lowercase and does not end with a period.
 #   - Commit messages only: a body, when there is one, is separated from the
 #     first line by a blank line.
 # The types and scopes are read from the `title` job in
 # .github/workflows/pr-checks.yml, the one list, so the hook and the title
 # check cannot drift apart.
+#
 # Usage:
 #   check-commit-message.sh <message-file>   (Lefthook commit-msg hook)
 #   check-commit-message.sh --title <title>  (the `title` job)
-# Git's own subjects for merges, `git revert` and autosquash (fixup!,
-# squash!, amend!) pass in a commit message: squash merges keep only the pull
-# request title on main, and the title job checks it.
+# In a commit message, Git's own subjects for merges, `git revert` and
+# autosquash (fixup!, squash!, amend!) pass, and an empty message is left to
+# Git: squash merges keep only the pull request title on main, and the title
+# job checks it.
+
 set -euo pipefail
 
-root=$(cd "$(dirname "$0")/../.." && pwd)
-workflow="$root/.github/workflows/pr-checks.yml"
-max=72
+readonly MAX_LENGTH=72
+WORKFLOW="$(cd "$(dirname "$0")/../.." && pwd)/.github/workflows/pr-checks.yml"
+readonly WORKFLOW
 
-mode=commit
-if [ "${1:-}" = "--title" ]; then
-  mode=title
-  subject="${2:?usage: check-commit-message.sh --title <title>}"
-  second=""
-else
-  message_file="${1:?usage: check-commit-message.sh <message-file> | --title <title>}"
-  # Git drops `#` lines and everything below the scissors line after the hook.
-  lines=$(sed '/^# -* >8 -*$/,$d' "$message_file" | grep -v '^#' || true)
-  # Leading blank lines are dropped by Git as well.
-  lines=$(printf '%s\n' "$lines" | sed '/[^[:space:]]/,$!d')
-  subject=$(printf '%s\n' "$lines" | sed -n 1p)
-  second=$(printf '%s\n' "$lines" | sed -n 2p)
-fi
-
+#######################################
+# Prints the reason a message fails, with a pointer to the rule, and exits.
+# Arguments:
+#   The reason.
+# Outputs:
+#   The reason to stderr.
+#######################################
 fail() {
   echo "$1" >&2
   echo "See AGENTS.md, Workflow & Git, \"Commits\" and \"Commit scopes\"." >&2
   exit 1
 }
 
-# An empty message: leave it to Git, which aborts the commit itself.
-if [ "$mode" = commit ] && [[ ! "$subject" =~ [^[:space:]] ]]; then
-  exit 0
-fi
-
-if [ "$mode" = commit ] && [[ "$subject" =~ ^(Merge\ |Revert\ \"|fixup!\ |squash!\ |amend!\ ) ]]; then
-  echo "Git-generated subject passes."
-  exit 0
-fi
-
-# The block of `  <key>: |` lines under the title action's `with:`.
+#######################################
+# Reads one `<key>: |` list under the title action's `with:`.
+# Globals:
+#   WORKFLOW
+# Arguments:
+#   The key (types or scopes).
+# Outputs:
+#   The entries joined with `|` to stdout.
+#######################################
 read_list() {
   awk -v key="$1" '
     $0 ~ "^[[:space:]]+" key ":[[:space:]]*\\|[[:space:]]*$" { on = 1; next }
     on && /^[[:space:]]+[a-z]+[[:space:]]*$/ { gsub(/[[:space:]]/, ""); out = out (out ? "|" : "") $0; next }
     on { exit }
     END { print out }
-  ' "$workflow"
+  ' "${WORKFLOW}"
 }
-types=$(read_list types)
-scopes=$(read_list scopes)
-[ -n "$types" ] && [ -n "$scopes" ] || fail "Could not read the types and scopes from $workflow (title job)."
 
-pattern="^(${types})(\((${scopes})\))?!?: (.*)$"
-[[ "$subject" =~ $pattern ]] || fail "'$subject' is not <type>(<scope>): <description>. Types: ${types//|/, }. Scopes (optional): ${scopes//|/, }."
-description="${BASH_REMATCH[4]}"
+#######################################
+# Prints a commit message's lines as Git will keep them: without `#`
+# comment lines, the scissors section and leading blank lines.
+# Arguments:
+#   The message file.
+# Outputs:
+#   The lines to stdout.
+#######################################
+message_lines() {
+  sed '/^# -* >8 -*$/,$d' "$1" \
+    | { grep -v '^#' || true; } \
+    | sed '/[^[:space:]]/,$!d'
+}
 
-[ "${#subject}" -le "$max" ] || fail "'$subject' is ${#subject} characters; keep the first line at most $max, with details in the body."
-[[ "$description" =~ ^[a-z0-9] ]] || fail "'$description' must start with a lowercase letter or a digit, right after ': '."
-[[ "$description" != *. ]] || fail "'$description' must not end with a period."
+#######################################
+# Checks a first line (subject or title).
+# Globals:
+#   MAX_LENGTH
+# Arguments:
+#   The first line.
+# Outputs:
+#   The reason to stderr when it fails.
+#######################################
+check_subject() {
+  local subject="$1"
+  local types scopes pattern description first_word
 
-first_word="${description%% *}"
-case "$first_word" in
-  added|adds|adding|changed|changes|changing|created|creates|creating|deleted|deletes|deleting|fixed|fixes|fixing|improved|improves|improving|made|makes|making|moved|moves|moving|removed|removes|removing|renamed|renames|renaming|updated|updates|updating|used|uses|using)
-    fail "'$first_word' is not imperative: write the description as a command (\"add\", \"fix\", \"remove\"), so it reads \"this change will <description>\"." ;;
-esac
+  types="$(read_list types)"
+  scopes="$(read_list scopes)"
+  if [[ -z "${types}" || -z "${scopes}" ]]; then
+    fail "Could not read the types and scopes from ${WORKFLOW} (title job)."
+  fi
 
-if [ -n "$second" ] && [[ "$second" =~ [^[:space:]] ]]; then
-  fail "Leave a blank line between the first line and the body."
-fi
+  pattern="^(${types})(\((${scopes})\))?!?: (.*)$"
+  if [[ ! "${subject}" =~ ${pattern} ]]; then
+    fail "'${subject}' is not <type>(<scope>): <description>. Types: ${types//|/, }. Scopes (optional): ${scopes//|/, }."
+  fi
+  description="${BASH_REMATCH[4]}"
 
-echo "'$subject' follows the convention."
+  if [[ "${#subject}" -gt "${MAX_LENGTH}" ]]; then
+    fail "'${subject}' is ${#subject} characters; keep the first line at most ${MAX_LENGTH}, with details in the body."
+  fi
+  if [[ ! "${description}" =~ ^[a-z0-9] ]]; then
+    fail "'${description}' must start with a lowercase letter or a digit, right after ': '."
+  fi
+  if [[ "${description}" == *. ]]; then
+    fail "'${description}' must not end with a period."
+  fi
+
+  first_word="${description%% *}"
+  case "${first_word}" in
+    added | adds | adding | changed | changes | changing | created | creates | creating | deleted | deletes | deleting | fixed | fixes | fixing | improved | improves | improving | made | makes | making | moved | moves | moving | removed | removes | removing | renamed | renames | renaming | updated | updates | updating | used | uses | using)
+      fail "'${first_word}' is not imperative: write the description as a command (\"add\", \"fix\", \"remove\"), so it reads \"this change will <description>\"."
+      ;;
+    *) ;;
+  esac
+}
+
+main() {
+  local lines subject second
+
+  if [[ "${1:-}" == "--title" ]]; then
+    check_subject "${2:?usage: check-commit-message.sh --title <title>}"
+    echo "'$2' follows the convention."
+    return 0
+  fi
+
+  lines="$(message_lines "${1:?usage: check-commit-message.sh <message-file> | --title <title>}")"
+  subject="$(sed -n 1p <<< "${lines}")"
+  second="$(sed -n 2p <<< "${lines}")"
+
+  if [[ ! "${subject}" =~ [^[:space:]] ]]; then
+    return 0
+  fi
+  if [[ "${subject}" =~ ^(Merge\ |Revert\ \"|fixup!\ |squash!\ |amend!\ ) ]]; then
+    echo "Git-generated subject passes."
+    return 0
+  fi
+
+  check_subject "${subject}"
+  if [[ "${second}" =~ [^[:space:]] ]]; then
+    fail "Leave a blank line between the first line and the body."
+  fi
+  echo "'${subject}' follows the convention."
+}
+
+main "$@"

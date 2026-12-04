@@ -1,5 +1,7 @@
 # Git hooks (Lefthook, pinned in package.json and bun.lock). Install once per
 # clone with: bun --bun lefthook install (see README.md, "Git hook").
+# format-infra runs through dev-shell.sh, so a commit made outside the dev
+# shell (a GUI git client) still formats with the pinned tools.
 # doublestar: `**/` also matches no directory, so infra/root.hcl is formatted.
 # The branch and commit checks are the conventions in AGENTS.md (Workflow &
 # Git); CI checks the branch name (`branch` job) and the pull request title
@@ -11,7 +13,7 @@ pre-commit:
       run: '[ "$(git branch --show-current)" != main ] || { echo "Commits on main are blocked: use a feature branch." >&2; exit 1; }'
     format-infra:
       glob: "infra/**/*.{tf,hcl}"
-      run: .github/scripts/format-staged.sh {staged_files}
+      run: .github/scripts/dev-shell.sh .github/scripts/format-staged.sh {staged_files}
       stage_fixed: true
 commit-msg:
   commands:

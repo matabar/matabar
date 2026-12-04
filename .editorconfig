@@ -1,0 +1,13 @@
+# Editor settings, read by editors and by shfmt (the `repo:fmt` Nx target).
+# Shell follows the Google Shell Style Guide
+# (https://google.github.io/styleguide/shellguide.html): two-space indent,
+# indented case branches, pipes and && at the start of a continued line, and a
+# space after redirection operators. See AGENTS.md, "Style guides".
+root = true
+
+[*.sh]
+indent_style = space
+indent_size = 2
+switch_case_indent = true
+binary_next_line = true
+space_redirects = true
