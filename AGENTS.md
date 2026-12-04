@@ -202,7 +202,12 @@ mistake made twice is added here in the same pull request that fixes it):
   four-column text is not adopted, and the explicit `<a id>` anchor before each
   heading is not adopted either (headings keep their generated anchors). A line
   made long by inline code carries a
-  `<!-- markdownlint-disable-next-line MD013 -->` comment before it.
+  `<!-- markdownlint-disable-next-line MD013 -->` comment before it. Nested
+  `.markdownlint-cli2.jsonc` files under `.github/` and `.claude/agents/` turn
+  off the first-line-heading rule (MD041) for the title-less pull request
+  template and the front-matter agent files. TypeScript and CSS follow their
+  guides in the `home`, `ui` and `auth` projects, checked by their Prettier and
+  ESLint targets.
 - **Documentation**:
   - Maintain `README.md` and `AGENTS.md` in sync with all changes.
   - The guides live under `docs/`, grouped by audience (`docs/index.md` lists
@@ -301,32 +306,32 @@ mistake made twice is added here in the same pull request that fixes it):
   `flake.nix`, `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`,
   `bun.lock`, `nx.json`, `tsconfig.common.json`, `eslint.config.mjs`,
   `.prettierrc.json`, `.prettierignore`, `.gitignore`, `.env.example`,
-  `.editorconfig` and `.shellcheckrc` (Style guides), `project.json` (the root
-  `repo` project, which owns every file no other project owns and holds the
-  repo-wide checks; `nx.includedScripts: []` in the root `package.json` keeps
-  the `check` scripts from becoming its targets, so Nx never runs Nx), and the
-  Nx agent files below, plus repository-owned skills under `.claude/skills/`,
-  subagents under `.claude/agents/` and Claude Code hook scripts under
-  `.claude/hooks/`, see Nx Agent Support). Deployables live under `apps/<name>`
-  (today `apps/home`). Infrastructure lives under `infra/` (`root.hcl`, `live/`,
-  `modules/`, `.tflint.hcl`, `trivy.yaml`). Shared code goes under
-  `packages/<name>` (today `packages/ui`, shadcn components, imported as
-  `@workspace/ui`, and `packages/auth`, session cookie verification, imported as
-  `@workspace/auth`). Bun workspaces (`apps/*`, `packages/*` in the root
-  `package.json`) resolve it; `tsconfig.common.json` and `eslint.config.mjs` at
-  the root are the shared TypeScript and ESLint configuration for every
-  JavaScript project. Every project has a `project.json` with tags
-  (`type:app|package|infra|repo`, `scope:<name>`) and check targets. A new
-  project adds a directory and a `project.json`; nothing existing moves (see the
-  root README, "Adding a project"). Boundaries between tags are enforced by the
-  `@nx/enforce-module-boundaries` ESLint rule in the root `eslint.config.mjs`
-  (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no `nx.json` plugin), so
-  the existing `lint` targets and the `lint` job fail on a violation: `type:app`
-  may depend on `type:package`; `type:package` only on `type:package`;
-  `type:infra` and `type:repo` on none. The rule covers JS/TS imports only (the
-  licensed Conformance plugin is not used). Inside a project, import its own
-  files relatively, never through its package name. Terragrunt runs from
-  `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
+  `.editorconfig`, `.shellcheckrc` and `.markdownlint-cli2.jsonc` (Style
+  guides), `project.json` (the root `repo` project, which owns every file no
+  other project owns and holds the repo-wide checks; `nx.includedScripts: []` in
+  the root `package.json` keeps the `check` scripts from becoming its targets,
+  so Nx never runs Nx), and the Nx agent files below, plus repository-owned
+  skills under `.claude/skills/`, subagents under `.claude/agents/` and Claude
+  Code hook scripts under `.claude/hooks/`, see Nx Agent Support). Deployables
+  live under `apps/<name>` (today `apps/home`). Infrastructure lives under
+  `infra/` (`root.hcl`, `live/`, `modules/`, `.tflint.hcl`, `trivy.yaml`).
+  Shared code goes under `packages/<name>` (today `packages/ui`, shadcn
+  components, imported as `@workspace/ui`, and `packages/auth`, session cookie
+  verification, imported as `@workspace/auth`). Bun workspaces (`apps/*`,
+  `packages/*` in the root `package.json`) resolve it; `tsconfig.common.json`
+  and `eslint.config.mjs` at the root are the shared TypeScript and ESLint
+  configuration for every JavaScript project. Every project has a `project.json`
+  with tags (`type:app|package|infra|repo`, `scope:<name>`) and check targets. A
+  new project adds a directory and a `project.json`; nothing existing moves (see
+  the root README, "Adding a project"). Boundaries between tags are enforced by
+  the `@nx/enforce-module-boundaries` ESLint rule in the root
+  `eslint.config.mjs` (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no
+  `nx.json` plugin), so the existing `lint` targets and the `lint` job fail on a
+  violation: `type:app` may depend on `type:package`; `type:package` only on
+  `type:package`; `type:infra` and `type:repo` on none. The rule covers JS/TS
+  imports only (the licensed Conformance plugin is not used). Inside a project,
+  import its own files relatively, never through its package name. Terragrunt
+  runs from `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
 - **Live Layout**: Units live under `infra/live/prod/gcp/europe-west3/`
   (`projects/matabar-prod/` and `bootstrap/`) and, for Cloud Run (Cloud Run
   domain mappings are not offered in `europe-west3`), under
@@ -584,8 +589,8 @@ mistake made twice is added here in the same pull request that fixes it):
   - `deps`: dependency and tool-version bumps (`dependabot.yml`, `flake.lock`).
   - `repo`: repo-wide files (`AGENTS.md`, `README.md`, `CODEOWNERS`,
     `flake.nix`, `.envrc`, `lefthook.yml`, `.gitignore`, `project.json`,
-    `.editorconfig`, `.shellcheckrc`, `.github/ISSUE_TEMPLATE`,
-    `.github/pull_request_template.md`).
+    `.editorconfig`, `.shellcheckrc`, `.markdownlint-cli2.jsonc`,
+    `.github/ISSUE_TEMPLATE`, `.github/pull_request_template.md`).
   - A new `apps/<name>` or `packages/<name>` uses its directory name as scope.
     Do not use sub-areas such as `github`, `dns`, or `hooks`; put those in the
     description.

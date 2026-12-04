@@ -6,6 +6,8 @@
 // write what the guide shows, the rule here follows Prettier (list markers).
 {
   "globs": ["**/*.md"],
+  // Skip gitignored files too (as Prettier does), so a local run matches CI.
+  "gitignore": true,
   "ignores": [
     "**/node_modules/**",
     "**/.next/**",
@@ -42,7 +44,7 @@
     "MD046": { "style": "fenced" },
     "MD048": { "style": "backtick" },
     // Standard Markdown over HTML: comments (including the PR template's) are
-    // not elements; the Nx and anchor elements below are the only others.
+    // not elements; only the anchor element is allowed.
     "MD033": { "allowed_elements": ["a"] },
     // No trailing whitespace; a forced break is a trailing backslash.
     "MD009": { "br_spaces": 0 },
