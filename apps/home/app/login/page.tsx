@@ -4,6 +4,7 @@ import {redirect} from 'next/navigation';
 
 import {documentMetadata} from '../_components/document';
 import {currentUser} from '../../lib/server';
+import {LoginReason} from './reason';
 import {SignIn} from './sign-in';
 
 export const metadata = documentMetadata(
@@ -23,6 +24,7 @@ export default async function LoginPage({
     matabar.domain,
   );
   if (await currentUser()) redirect(returnTo);
+  const hasReturn = typeof value === 'string' && value !== '';
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-10 leading-relaxed">
@@ -35,6 +37,7 @@ export default async function LoginPage({
         </Link>
       </p>
       <h1 className="mb-4 text-2xl font-bold">Log in</h1>
+      <LoginReason returnTo={hasReturn ? returnTo : null} />
       <p className="mb-8">
         Use your Google account. The first sign-in creates your account; there
         is no separate registration. Signing in sets one cookie that keeps you
