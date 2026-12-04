@@ -60,9 +60,11 @@ const DANGEROUS_VERBS = new Set([
   "infra:bootstrap-apply",
   "infra:tg",
 ]);
-// GNU sed's `e` command: at the start of the script or after `;`, a newline,
-// `{`, `}`, `!` or an address (a line number, `$`, a `/regex/`).
-const SED_EXEC = /(?:^|[;\n{}!$\d/,])\s*e(?:\s|;|}|$)/;
+// GNU sed's `e` command, best effort: at the start of the script or after
+// `;`, a newline, `{`, `}`, `!` or an address (a line number, `$`, a
+// `/regex/` with or without its `I`/`M` modifier), with or without a space
+// before its command (`1eterragrunt apply` is accepted by GNU sed).
+const SED_EXEC = /(?:^|[;\n{}!$\d/,IM])\s*e/;
 // The `e` flag of `s`: `s<d>...<d>...<d>` followed by flags that include e.
 const SED_S_EXEC = /s([^\s\\\w])(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1[a-zA-Z0-9]*e/;
 // Programs whose arguments are data, never a command to run.
@@ -620,33 +622,58 @@ class Analyser {
   // from a file (`-f`), and the line (heredocs and the input of a pipe
   // included) mentions a gated tool. Other sed scripts are data.
   sed(words: Word[], rest: Word[], seg: Seg): void {
-    const scripts: string[] = [];
+    // Script-position words: -e/--expression values (GNU accepts long-option
+    // prefixes such as --expr), the rest of a short-flag cluster after `e`
+    // (`-ne` takes the next word), or the first operand when there is none.
+    const scripts: Word[] = [];
     let fromFile = false;
     let explicit = false;
-    const positional: string[] = [];
+    const positional: Word[] = [];
     for (let k = 0; k < rest.length; k++) {
-      const t = rest[k].text;
-      if (t === "-e" || t === "--expression") {
-        explicit = true;
-        scripts.push(rest[++k]?.text ?? "");
-      } else if (t.startsWith("--expression=")) {
-        explicit = true;
-        scripts.push(t.slice("--expression=".length));
-      } else if (/^-[a-zA-Z]*e./.test(t) && !t.startsWith("--")) {
-        explicit = true;
-        scripts.push(t.slice(t.indexOf("e") + 1));
-      } else if (t === "-f" || t === "--file" || t.startsWith("--file=") || /^-[a-zA-Z]*f/.test(t) && !t.startsWith("--")) {
-        fromFile = true;
-        if (t === "-f" || t === "--file") k++;
-      } else if (t === "-l" || t === "--line-length") {
-        k++;
-      } else if (!t.startsWith("-") || t === "-") {
-        positional.push(t);
+      const w = rest[k];
+      const t = w.text;
+      const long = t.match(/^--([a-z-]+)(?:=(.*))?$/s);
+      if (long) {
+        const name = long[1];
+        const value = long[2];
+        if (name.length >= 2 && "expression".startsWith(name)) {
+          explicit = true;
+          if (value !== undefined) scripts.push({ ...w, text: value });
+          else if (rest[k + 1]) scripts.push(rest[++k]);
+        } else if (name.length >= 2 && "file".startsWith(name)) {
+          fromFile = true;
+          if (value === undefined) k++;
+        } else if (name.length >= 2 && "line-length".startsWith(name) && value === undefined) {
+          k++;
+        }
+        continue;
       }
+      if (/^-[a-zA-Z]/.test(t)) {
+        for (let c = 1; c < t.length; c++) {
+          const ch = t[c];
+          if (ch === "e") {
+            explicit = true;
+            const tail = t.slice(c + 1);
+            if (tail !== "") scripts.push({ ...w, text: tail });
+            else if (rest[k + 1]) scripts.push(rest[++k]);
+            break;
+          }
+          if (ch === "f") {
+            fromFile = true;
+            if (t.slice(c + 1) === "") k++;
+            break;
+          }
+          if (ch === "l") {
+            if (t.slice(c + 1) === "") k++;
+            break;
+          }
+        }
+        continue;
+      }
+      positional.push(w);
     }
     if (!explicit && !fromFile && positional.length > 0) scripts.push(positional[0]);
-    if (!explicit && !fromFile && positional.length === 0 && rest.some((x) => x.dynamic)) fromFile = true;
-    const runs = fromFile || rest.some((x) => x.dynamic) || scripts.some((x) => SED_EXEC.test(x) || SED_S_EXEC.test(x));
+    const runs = fromFile || scripts.some((x) => x.dynamic || SED_EXEC.test(x.text) || SED_S_EXEC.test(x.text));
     const all = [this.raw, ...seg.bodies].join("\n");
     if (runs && GATED_NAME.test(all)) this.gate(words, "a sed script that can run a command (the e command or flag) in a line that mentions a gated tool");
   }
