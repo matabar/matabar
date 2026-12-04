@@ -4,11 +4,12 @@ Three optional hooks, run by [Lefthook](https://lefthook.dev) (pinned in
 `package.json` and `bun.lock`, configured in `lefthook.yml`). `commit-msg`
 checks the commit message against the conventions
 (`.github/scripts/check-commit-message.sh`, the same script as the `title` job).
-`pre-push` checks the branch name (`.github/scripts/check-branch-name.sh`, the
-same script as the `branch` job; it has no author, so it refuses
-`dependabot/...` branches, which only Dependabot pushes). Both are plain bash
-and need no dev shell. `pre-commit` refuses commits on `main` and formats
-(through `nx run infra:fmt-fix --files=...`, by
+`pre-push` checks the branch name against
+[Conventional Branch](https://conventionalbranch.org/)
+(`.github/scripts/check-branch-name.sh`, the same script as the `branch` job; it
+has no author, so it refuses `dependabot/...` branches, which only Dependabot
+pushes). Both are plain bash and need no dev shell. `pre-commit` refuses commits
+on `main` and formats (through `nx run infra:fmt-fix --files=...`, by
 `.github/scripts/format-staged.sh`) and re-stages staged HCL and Terraform
 files; a path with characters outside `[A-Za-z0-9._/-]` is skipped with a
 warning. The formatter runs through `.github/scripts/dev-shell.sh`, so a commit
