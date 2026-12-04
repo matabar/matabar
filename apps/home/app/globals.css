@@ -1,4 +1,4 @@
-@import "@workspace/ui/globals.css";
+@import '@workspace/ui/globals.css';
 
 /* The terminal look of the landing page, expressed as shadcn theme tokens. */
 :root {
@@ -32,6 +32,6 @@
 
 @theme inline {
   --font-mono:
-    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
-    "Liberation Mono", monospace;
+    ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono',
+    monospace;
 }

@@ -12,5 +12,6 @@ set -euo pipefail
 
 number="$(gh issue list --state open --limit 1000 --json number,title \
   --jq 'map(select(.title == env.TITLE)) | first | .number // empty')"
+readonly number
 echo "number=${number}" >> "${GITHUB_OUTPUT:-/dev/stdout}"
 echo "Open issue titled \"${TITLE}\": ${number:-none}"

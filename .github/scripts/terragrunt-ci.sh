@@ -14,7 +14,9 @@
 set -euo pipefail
 
 mode="${MODE:?plan or apply}"
+readonly mode
 repo_root="$(git rev-parse --show-toplevel)"
+readonly repo_root
 readonly mode repo_root
 readonly out="${repo_root}/.github/ci-out"
 readonly log="${out}/plan.txt"

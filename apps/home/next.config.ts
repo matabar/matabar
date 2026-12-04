@@ -1,14 +1,14 @@
-import path from "node:path"
-import type { NextConfig } from "next"
+import path from 'node:path';
+import type {NextConfig} from 'next';
 
 // www.matabar.online is served by the same Cloud Run service (a second domain
 // mapping) and sent to the apex here, keeping path and query.
 const wwwRedirect = {
-  source: "/:path*",
-  has: [{ type: "host" as const, value: "www.matabar.online" }],
-  destination: "https://matabar.online/:path*",
+  source: '/:path*',
+  has: [{type: 'host' as const, value: 'www.matabar.online'}],
+  destination: 'https://matabar.online/:path*',
   permanent: true,
-}
+};
 
 // The Firebase sign-in helper, served from our own domain (Firebase's
 // "redirect best practices", option 3): authDomain is matabar.online, so the
@@ -19,20 +19,23 @@ const wwwRedirect = {
 // default key. The proxy forwards the browser's cookies to firebaseapp.com
 // (Google); see apps/home/README.md.
 const firebaseRewrites = [
-  { source: "/__/auth/:path*", destination: "https://matabar-online-prod.firebaseapp.com/__/auth/:path*" },
-]
+  {
+    source: '/__/auth/:path*',
+    destination: 'https://matabar-online-prod.firebaseapp.com/__/auth/:path*',
+  },
+];
 
 const nextConfig: NextConfig = {
   // A self-contained server in .next/standalone, run by Bun in the container.
-  output: "standalone",
+  output: 'standalone',
   // Trace files from the workspace root so the @workspace packages are included.
-  outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
-  transpilePackages: ["@workspace/ui", "@workspace/auth"],
+  outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
+  transpilePackages: ['@workspace/ui', '@workspace/auth'],
   // Image optimisation needs sharp (a native module); the page has no images.
-  images: { unoptimized: true },
+  images: {unoptimized: true},
   poweredByHeader: false,
   redirects: async () => [wwwRedirect],
   rewrites: async () => firebaseRewrites,
-}
+};
 
-export default nextConfig
+export default nextConfig;

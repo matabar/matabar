@@ -4,6 +4,28 @@
   "projectType": "library",
   "tags": ["type:package", "scope:auth"],
   "targets": {
+    "fmt": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "default",
+        "jsTooling",
+        "jsConfig",
+        "{workspaceRoot}/.prettierrc.json",
+        "{workspaceRoot}/.prettierignore"
+      ],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "bun --bun run prettier --check \"packages/auth/**/*.{ts,tsx,mjs,css}\""
+      }
+    },
+    "fmt-fix": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "bun --bun run prettier --write \"packages/auth/**/*.{ts,tsx,mjs,css}\""
+      }
+    },
     "lint": {
       "executor": "nx:run-commands",
       "cache": true,

@@ -9,11 +9,23 @@
       "inputs": [
         "{workspaceRoot}/**/*.sh",
         "{workspaceRoot}/.editorconfig",
-        { "runtime": "shfmt --version" }
+        {
+          "runtime": "shfmt --version"
+        },
+        "{workspaceRoot}/.claude/hooks/*.ts",
+        "{workspaceRoot}/*.mjs",
+        "{workspaceRoot}/.prettierrc.json",
+        "{workspaceRoot}/.prettierignore",
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/bun.lock"
       ],
       "options": {
         "cwd": "{workspaceRoot}",
-        "command": ".github/scripts/shell-files.sh shfmt --diff"
+        "commands": [
+          ".github/scripts/shell-files.sh shfmt --diff",
+          "bun --bun run prettier --check \".claude/hooks/*.ts\" \"*.mjs\""
+        ],
+        "parallel": false
       }
     },
     "lint": {
@@ -22,7 +34,9 @@
       "inputs": [
         "{workspaceRoot}/**/*.sh",
         "{workspaceRoot}/.shellcheckrc",
-        { "runtime": "shellcheck --version" }
+        {
+          "runtime": "shellcheck --version"
+        }
       ],
       "options": {
         "cwd": "{workspaceRoot}",
@@ -33,7 +47,11 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "{workspaceRoot}",
-        "command": ".github/scripts/shell-files.sh shfmt --write"
+        "commands": [
+          ".github/scripts/shell-files.sh shfmt --write",
+          "bun --bun run prettier --write \".claude/hooks/*.ts\" \"*.mjs\""
+        ],
+        "parallel": false
       }
     }
   }

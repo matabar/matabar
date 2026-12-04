@@ -60,6 +60,7 @@ Nx targets (`apps/home/project.json`), run in jobs with read-only permissions an
 
 | Target | Job | What it does |
 | --- | --- | --- |
+| `fmt` | `fmt` | Prettier `--check` (Google TypeScript and CSS style, settings in the root `.prettierrc.json`); `fmt-fix` formats in place |
 | `lint` | `lint` | ESLint with the shared root config and the Next.js rules |
 | `typecheck` | `typecheck` | `next typegen`, then `tsc --noEmit` |
 | `test` | `test` | `bun test`: the pages render, every internal link points to an existing route, the privacy page names no contact address; the landing page signed in and out; the session, logout, account deletion and "who am I" logic (origin checks, sign-in age, cookie attributes, revocation and the revocation check, no open redirect, nothing secret logged) and the Identity Platform client |
