@@ -63,6 +63,28 @@ jobs:
       - name: Require a plugin-free nx.json
         run: .github/scripts/check-nx-config.sh
 
+  # The branch naming convention (AGENTS.md, Workflow & Git, "Branching").
+  # Runs on every pull request and branch push without Nx or the dev shell:
+  # the script needs only bash. The pull request author (on a push, the
+  # actor) is passed so that only Dependabot may use dependabot/ branches.
+  branch:
+    name: branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Check the branch name
+        run: .github/scripts/check-branch-name.sh "$BRANCH" "$AUTHOR"
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login || github.actor }}
+
   fmt:
     name: fmt
     needs: changes
@@ -366,14 +388,14 @@ jobs:
   # ran failed or was cancelled. Skipped jobs are fine. Add new jobs to needs.
   ci:
     name: ci
-    needs: [changes, title, nx-config, fmt, validate, tflint, trivy, test, build, image, links, lint, typecheck, plan, plan-comment]
+    needs: [changes, title, branch, nx-config, fmt, validate, tflint, trivy, test, build, image, links, lint, typecheck, plan, plan-comment]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
       # Fails when a job failed or was cancelled. Only the listed jobs may be
-      # skipped; `changes` must run.
+      # skipped; `changes`, `branch` and `nx-config` must run.
       - name: Require every job that ran to pass
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
