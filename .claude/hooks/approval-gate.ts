@@ -2032,7 +2032,7 @@ function skipFlags(words: Word[], valued: string[]): Word[] {
 
 // ------------------------------------------------- the reviewer's issue
 
-// The one GitHub write the hook allows without a prompt (#210): the reviewer
+// The one GitHub write the hook allows without a prompt (#232): the reviewer
 // subagent files an out-of-scope finding as an issue in this repository
 // (REVIEW.md, "Severity"; .claude/agents/reviewer.md). It is checked on the
 // raw line, apart from the parser above, and only a plain line passes, so a

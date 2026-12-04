@@ -291,7 +291,7 @@ mistake made twice is added here in the same pull request that fixes it):
   gated, and neither is `gh pr merge` (unless `--admin`). One write passes
   without a prompt: the reviewer subagent's issue filing, a plain `gh api` POST
   to this repository's issues endpoint with only title and body fields, which
-  the hook allows itself only inside the `reviewer` subagent (#210; the exact
+  the hook allows itself only inside the `reviewer` subagent (#232; the exact
   shape is on the page). The gate is a guardrail for honest mistakes, not a
   sandbox; in CI the `production` environment approval stays the gate.
 - **Workload Identity providers**: `bootstrap/github-wif` has one pool provider

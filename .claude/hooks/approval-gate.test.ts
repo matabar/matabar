@@ -2,7 +2,7 @@
 // "Approval gate"). Each command is piped into the hook as Claude Code's
 // PreToolUse input, as the real hook runs. "G": the hook must ask; "A": it
 // must give no decision; "P": it must allow (only the reviewer subagent's
-// issue filing, #210). Run from the repository root:
+// issue filing, #232). Run from the repository root:
 //   bun test .claude/hooks/
 // Nothing here runs the commands themselves.
 import {describe, expect, test} from 'bun:test';
@@ -474,7 +474,7 @@ const cases: Array<[string, string]> = [
   ['A', 'echo matabar-online-prod | xargs -I{} gcloud projects describe {}'],
 ];
 
-// The one gh api write that passes without a prompt (#210): the reviewer
+// The one gh api write that passes without a prompt (#232): the reviewer
 // subagent files an out-of-scope finding as an issue in this repository. Only
 // one plain `gh api` command with title and body fields passes; every
 // other shape falls through to the normal analysis, which asks for a write.

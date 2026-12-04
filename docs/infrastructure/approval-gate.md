@@ -80,7 +80,7 @@ request body, a heredoc fed to `cat`).
 
 The reviewer subagent files each out-of-scope finding as an issue in this
 repository (`REVIEW.md`, "Severity"; `.claude/agents/reviewer.md`, step 6), and
-the owner asked for that to happen without a prompt (#210). It is the one
+the owner asked for that to happen without a prompt (#232). It is the one
 command the hook answers `allow` for, in every permission mode, and only when
 the reviewer subagent runs it: Claude Code puts the subagent's name in the hook
 input (`agent_type`), and the hook allows the line only when that is exactly
