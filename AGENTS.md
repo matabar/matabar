@@ -5,7 +5,7 @@ The day-one essentials. Where a line names a section below, that section holds t
 
 **Commands** (run from the repository root unless noted; details in Code Style & Conventions, "Local checks", and the root `README.md`):
 - Setup, once per clone: `nix develop` (or direnv with nix-direnv, which loads `.envrc`) puts every pinned tool on the `PATH`; then `bun install --frozen-lockfile --ignore-scripts` installs the lockfile dependencies and `bun --bun lefthook install` installs the pre-commit hook.
-- `bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image`: the pull request checks on the projects your change affects. `bun --bun nx run-many -t fmt validate tflint trivy lint typecheck test build image`: every check on every project. Run them from the repository root with bun, OpenTofu, Terragrunt, TFLint, Trivy and lychee on the `PATH` (the Nix dev shell, which is required; CI loads the same shell and decides) after `bun install --frozen-lockfile --ignore-scripts`. `bun run check` and `bun run check:all` (root `package.json` scripts) are the short forms of the two commands.
+- `bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image`: the pull request checks on the projects your change affects. `bun --bun nx run-many -t fmt validate tflint trivy lint typecheck test build image`: every check on every project. Run them from the repository root with bun, OpenTofu, Terragrunt, TFLint, Trivy, lychee, ShellCheck and shfmt on the `PATH` (the Nix dev shell, which is required; CI loads the same shell and decides) after `bun install --frozen-lockfile --ignore-scripts`. `bun run check` and `bun run check:all` (root `package.json` scripts) are the short forms of the two commands.
 - `bun --bun nx run <project>:<target>`: one check target (for example `home:test`); it runs from the repository root with the tools on the `PATH`.
 - `bun --bun nx run infra:fmt-fix` (`--files=a,b` for some files): format HCL and Terraform in place.
 - Never `npx`, `bunx` or the `nx` bin: always `bun --bun nx`.
@@ -108,7 +108,7 @@ The day-one essentials. Where a line names a section below, that section holds t
     - `auth`: `packages/auth`.
     - `ci`: `.github/workflows`, `.github/actions`, `.github/scripts`.
     - `deps`: dependency and tool-version bumps (`dependabot.yml`, `flake.lock`).
-    - `repo`: repo-wide files (`AGENTS.md`, `README.md`, `CODEOWNERS`, `flake.nix`, `.envrc`, `lefthook.yml`, `.gitignore`, `.github/ISSUE_TEMPLATE`, `.github/pull_request_template.md`).
+    - `repo`: repo-wide files (`AGENTS.md`, `README.md`, `CODEOWNERS`, `flake.nix`, `.envrc`, `lefthook.yml`, `.gitignore`, `project.json`, `.editorconfig`, `.shellcheckrc`, `.github/ISSUE_TEMPLATE`, `.github/pull_request_template.md`).
     - A new `apps/<name>` or `packages/<name>` uses its directory name as scope. Do not use sub-areas such as `github`, `dns`, or `hooks`; put those in the description.
     - Enforced on the **pull request title** by the `title` job in `.github/workflows/pr-checks.yml` (`amannn/action-semantic-pull-request`), which feeds `ci`. Its `scopes` input must match this list: adding an `apps/<name>` or `packages/<name>` project adds its scope there and here, in the same PR.
     - **Merge method**: squash only (ruleset and repository settings in `infra/`), so the pull request title is the commit subject on `main` and the title check covers every commit. Individual commit messages inside a PR are not checked.
