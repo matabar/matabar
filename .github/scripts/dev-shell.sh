@@ -7,7 +7,9 @@
 # - Already in this repository's dev shell (MATABAR_DEV_SHELL, set by
 #   flake.nix, also under direnv): run the command as is.
 # - Otherwise, with nix on the PATH: run it through `nix develop` on this
-#   checkout (about 0.2 s once the shell has been built).
+#   checkout (about 0.2 s once the shell has been built; about 1 s on the
+#   first call after tracked files change, then cached again). Nix with
+#   flakes turned off makes this fail, and the approval gate then blocks.
 # - Otherwise: run it as is, with whatever the PATH has (Nix is a contributor
 #   requirement; a missing tool then fails with "command not found").
 #
