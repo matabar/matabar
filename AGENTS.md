@@ -527,17 +527,11 @@ mistake made twice is added here in the same pull request that fixes it):
     verification output); see "The plan lives in the pull request body" under
     Planning & Strategy.
   - **Review**: Every pull request is reviewed against `REVIEW.md` at the root
-    (what to check, severity, the verdict format), by a person or by an agent
-    that did not write the change. The author never approves its own work.
-    Change what reviews check there, not in a reviewer's brief. Findings follow
-    the rule in `REVIEW.md`, "Severity": a correct in-scope finding, nits
-    included, is fixed in the pull request; a correct out-of-scope finding is
-    never dropped: the reviewer files a GitHub issue for it when it moves the
-    repository in the right direction, and lists it in its verdict either way
-    (`REVIEW.md`, "Severity"). The reviewer decides scope and files those issues
-    itself, listing them in its verdict; the agent that implements the change
-    only fixes in-scope findings and never files out-of-scope issues or
-    reclassifies a finding.
+    (what to check, the findings and their scope, the verdict format), by a
+    person or by an agent that did not write the change. The author never
+    approves its own work. Change what reviews check there, not in a reviewer's
+    brief; the rules for findings and out-of-scope issues are in `REVIEW.md`,
+    "Severity" and "What you return".
   - **Review and merge flow**: implement, then run the checked-in `verifier`
     subagent (it re-runs the checks named in the Verification section and
     reports whether the real output matches; it never fixes), then the
@@ -742,11 +736,12 @@ mistake made twice is added here in the same pull request that fixes it):
 - **Repository-owned subagents**: Claude Code subagents for this repository live
   under `.claude/agents/<name>.md` (today `reviewer` and `verifier`). Each has a
   `name`, a `description` that says when to use it, and a `tools` list limited
-  to what the job needs: `reviewer` reads only (the read-only `gh` and `git`
-  commands that `permissions.allow` lists); `verifier` runs only the check
-  commands that `permissions.allow` lists, plus reads. Neither edits, commits,
-  pushes, merges, comments on a pull request or changes cloud or GitHub state;
-  the reviewer's one write is the out-of-scope issue (a REST `POST` to
+  to what the job needs: `reviewer` reads the pull request and the repository
+  (the read-only `gh` and `git` commands that `permissions.allow` lists, plus
+  the REST reads its definition names); `verifier` runs only the check commands
+  that `permissions.allow` lists, plus reads. Neither edits, commits, pushes,
+  merges, comments on a pull request or changes cloud or GitHub state; the
+  reviewer's one write is the out-of-scope issue (a REST `POST` to
   `repos/matabar/matabar/issues`, only for an Out-of-scope finding, as
   `REVIEW.md` and its definition say). `tools` cannot limit Bash to some
   commands, so both keep `Bash` and rely on the project `permissions` (subagents

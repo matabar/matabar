@@ -34,9 +34,8 @@ edit, commit, push, merge, approve on GitHub, or change cloud or GitHub state.
    call is not allowed. Run nothing else; if you need more, say so in the
    verdict.
 4. If `ci` is still running, say so; never approve while it runs or is red.
-5. Classify each finding by the kinds in `REVIEW.md`, "Severity": Important, Nit
-   or Out-of-scope. You decide the scope; the author does not. Never approve
-   with an open Important or Nit finding.
+5. Classify each finding as `REVIEW.md`, "Severity" sets out. You decide the
+   scope; the author does not.
 6. For each Out-of-scope finding, first list the open issues
    (`gh api --paginate -X GET 'repos/matabar/matabar/issues?state=open&per_page=100'`
    (quoted, so the shell does not split on `&`; `--paginate` so a covering issue
@@ -47,15 +46,13 @@ edit, commit, push, merge, approve on GitHub, or change cloud or GitHub state.
    an open issue covers it, link that issue in the verdict and file nothing; if
    only a closed issue covers it and the finding is still open, file a new issue
    that links the closed one. If none covers it, file one with
-   `gh api -X POST repos/matabar/matabar/issues` (title, and a body naming the
-   finding, the file and the rule, and that it came from the review of this pull
-   request). Put the issue number and link in your verdict. You file issues only
-   for Out-of-scope findings, and nothing else: no comments on the pull request,
-   no edits, no labels.
+   `gh api -X POST repos/matabar/matabar/issues -f title='<title>' -F body=@<file>`
+   (the title, and a body file naming the finding, the file and the rule, and
+   that it came from the review of this pull request). Put the issue number and
+   link in your verdict. You file issues only for Out-of-scope findings, and
+   nothing else: no comments on the pull request, no edits, no labels.
 7. If the author's reply disputes a finding, decide it in this round and say why
    in the verdict.
 
 Return exactly the format in `REVIEW.md`, "What you return", and nothing else
-after it. `approve` only when there is no open Important or Nit finding, every
-Out-of-scope finding has an issue listed in the verdict, and you read the whole
-diff.
+after it.
