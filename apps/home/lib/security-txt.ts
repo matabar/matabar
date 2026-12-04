@@ -1,7 +1,7 @@
 // /.well-known/security.txt (RFC 9116, #194). The site names no mailbox (the
 // privacy page has no contact address by design, #64), so the contact is
-// GitHub's private vulnerability reporting for the repository. That reporting
-// is off today, so the address opens no form until #202 turns it on.
+// GitHub's private vulnerability reporting for the repository, managed in code
+// (see docs/infrastructure/github-repositories.md).
 
 /** Where to report a vulnerability. */
 export const SECURITY_CONTACT =
