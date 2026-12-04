@@ -290,9 +290,9 @@ mistake made twice is added here in the same pull request that fixes it):
   `validate`, `output`, `describe`, `list`, `view`, GET requests) are never
   gated, and neither is `gh pr merge` (unless `--admin`). One write passes
   without a prompt: the reviewer subagent's issue filing, a plain `gh api` POST
-  to this repository's issues endpoint with only title, body and labels fields,
-  which the hook allows itself (#210; the exact shape is on the page). The gate
-  is a guardrail for honest mistakes, not a sandbox; in CI the `production`
+  to this repository's issues endpoint with only title and body fields, which
+  the hook allows itself (#210; the exact shape is on the page). The gate is a
+  guardrail for honest mistakes, not a sandbox; in CI the `production`
   environment approval stays the gate.
 - **Workload Identity providers**: `bootstrap/github-wif` has one pool provider
   per CI identity (`github-plan`, `github-apply`, `github-deploy`). Each service

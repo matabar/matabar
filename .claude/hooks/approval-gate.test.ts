@@ -471,7 +471,7 @@ const cases: Array<[string, string]> = [
 
 // The one gh api write that passes without a prompt (#210): the reviewer
 // subagent files an out-of-scope finding as an issue in this repository. Only
-// one plain `gh api` command with title, body and labels fields passes; every
+// one plain `gh api` command with title and body fields passes; every
 // other shape falls through to the normal analysis, which asks for a write.
 const issueCases: Array<[string, string]> = [
   [
@@ -486,10 +486,7 @@ const issueCases: Array<[string, string]> = [
     'P',
     'gh api --method=POST repos/matabar/matabar/issues --raw-field title=x --raw-field=body=y',
   ],
-  [
-    'P',
-    "gh api -XPOST repos/matabar/matabar/issues -F title=x -F 'labels[]=bug' --field=body=y",
-  ],
+  ['P', 'gh api -XPOST repos/matabar/matabar/issues -F title=x --field=body=y'],
   ['P', 'gh api repos/matabar/matabar/issues -f title=x'],
   [
     'P',
@@ -505,12 +502,9 @@ const issueCases: Array<[string, string]> = [
   ],
   [
     'P',
-    'gh api -X POST repos/matabar/matabar/issues -f title=x -f body=@not-a-file --jq .html_url',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x -f body=@not-a-file',
   ],
-  [
-    'P',
-    'gh api -X POST repos/matabar/matabar/issues -q .number --silent -f title=x',
-  ],
+  ['P', 'gh api -X POST repos/matabar/matabar/issues --silent -f title=x'],
   // Quoting the program name still runs gh itself.
   ['P', '"gh" api -X POST repos/matabar/matabar/issues -f title=x'],
   // File and stdin input, headers, other hosts.
@@ -581,6 +575,17 @@ const issueCases: Array<[string, string]> = [
     'G',
     'gh api -X POST repos/matabar/matabar/issues -f title=x -f milestone=1',
   ],
+  [
+    'G',
+    "gh api -X POST repos/matabar/matabar/issues -f title=x -F 'labels[]=bug'",
+  ],
+  // --jq gets the environment (`$ENV`), so it is not part of the shape.
+  ['G', "gh api -X POST repos/matabar/matabar/issues -f title=x --jq '$ENV'"],
+  [
+    'G',
+    'gh api -X POST repos/matabar/matabar/issues -f title=x --jq .html_url',
+  ],
+  ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x -q .number'],
   ['G', 'gh api -X POST repos/matabar/matabar/issues -f title'],
   ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x --paginate'],
   ['G', 'gh api -X POST repos/matabar/matabar/issues -f title=x --preview x'],

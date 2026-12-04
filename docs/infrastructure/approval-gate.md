@@ -99,18 +99,19 @@ own strict word splitter (`isIssueFiling` in the hook):
   query, no full URL, no other repository or path);
 - the method `POST` (`-X POST`, `--method POST`, `-XPOST`, `--method=POST`, each
   time it is given), or none, since fields make `gh` send `POST`;
-- a `title` field, and only `title`, `body` and `labels[]` fields, written as
-  `-f`/`--raw-field` or `-F`/`--field` (separate or `--name=` values); a `-F`
-  value may not start with `@`, which reads a file or stdin;
-- besides those only `--jq`/`-q` with a value and `--silent`, which shape the
-  output.
+- a `title` field, and only `title` and `body` fields (the reviewer sets no
+  labels), written as `-f`/`--raw-field` or `-F`/`--field` (separate or
+  `--name=` values); a `-F` value may not start with `@`, which reads a file or
+  stdin;
+- besides those only `--silent`. Not `--jq`/`-q`: `gh` gives its jq expression
+  the environment (`$ENV`), so it could print the session's tokens.
 
-Anything else, including `--input`, `-H`, `--hostname`, `--paginate`, a second
-or other `-X`, `-X=POST`, a lower-case method, grouped short flags and `--`,
-fails the check. The line then goes through the analysis below like any other,
-which asks for every `gh api` write; a gap in the check can only make the hook
-ask, never let another command through. The cases are in the test file (the `P`
-cases and the gated cases around them).
+Anything else, including `--jq`, `--input`, `-H`, `--hostname`, `--paginate`, a
+second or other `-X`, `-X=POST`, a lower-case method, grouped short flags and
+`--`, fails the check. The line then goes through the analysis below like any
+other, which asks for every `gh api` write; a gap in the check can only make the
+hook ask, never let another command through. The cases are in the test file (the
+`P` cases and the gated cases around them).
 
 ## Behaviour per permission mode
 

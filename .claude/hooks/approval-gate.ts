@@ -2037,7 +2037,7 @@ function skipFlags(words: Word[], valued: string[]): Word[] {
 // raw line, apart from the parser above, and only a plain line passes, so a
 // gap here can only make the hook ask, never let another command through.
 const ISSUE_ENDPOINT = 'repos/matabar/matabar/issues';
-const ISSUE_FIELDS = new Set(['title', 'body', 'labels[]']);
+const ISSUE_FIELDS = new Set(['title', 'body']);
 
 // The words of a line that is one plain command, or null. Unquoted text may
 // hold only letters, digits and `_ . / : = , + % @ -` (a word may not start
@@ -2106,9 +2106,10 @@ export function plainWords(line: string): string[] | null {
 // Whether the line is exactly the reviewer's issue filing: `gh api` with the
 // POST method (or none, when fields make gh send POST), the endpoint
 // repos/matabar/matabar/issues and nothing else, a title field, and only
-// title, body and labels[] fields (-f/--raw-field, or -F/--field with a value
-// that does not start with `@`, which reads a file or stdin), plus the
-// output-only --jq/-q and --silent. Any other word, flag form or value fails.
+// title and body fields (-f/--raw-field, or -F/--field with a value that does
+// not start with `@`, which reads a file or stdin), plus --silent. No --jq:
+// gh gives its jq the environment (`$ENV`), so it could print tokens. Any
+// other word, flag form or value fails.
 export function isIssueFiling(line: string): boolean {
   const w = plainWords(line);
   if (w === null || w[0] !== 'gh' || w[1] !== 'api') return false;
@@ -2135,8 +2136,6 @@ export function isIssueFiling(line: string): boolean {
       const typed = t === '-F' || t.startsWith('--field');
       if (typed && v.slice(eq + 1).startsWith('@')) return false;
       if (key === 'title') title = true;
-    } else if (t === '--jq' || t === '-q') {
-      if (w[++k] === undefined) return false;
     } else if (t === '--silent') {
       // Output only.
     } else if (t.startsWith('-') || endpoint !== null) {
@@ -2199,7 +2198,7 @@ if (import.meta.main) {
     if (inRepo && command !== '' && isIssueFiling(command)) {
       decide(
         'allow',
-        "Approval gate: the reviewer's issue filing in this repository (a plain gh api POST to repos/matabar/matabar/issues with title, body and labels fields) needs no approval; see docs/infrastructure/approval-gate.md.",
+        "Approval gate: the reviewer's issue filing in this repository (a plain gh api POST to repos/matabar/matabar/issues with title and body fields) needs no approval; see docs/infrastructure/approval-gate.md.",
       );
     } else if (inRepo && command !== '') {
       const {findings, unsure} = analyse(command);
