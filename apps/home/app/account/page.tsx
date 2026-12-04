@@ -37,9 +37,8 @@ export default async function AccountPage() {
       <section className="mb-10">
         <h2 className="mb-2 text-lg font-bold">Log out</h2>
         <p className="mb-4">
-          Removes the session cookie from this browser and revokes your sessions
-          in other browsers: they can no longer delete the account, and they
-          expire within 14 days.
+          Removes the session cookie from this browser and signs you out in
+          other browsers, so they can no longer delete the account.
         </p>
         <form method="post" action="/api/logout">
           <input type="hidden" name="return" value="/" />
