@@ -7,8 +7,9 @@ A decision of the `home` app: how the planned Fumadocs documentation, served by
 implementation issues ([#183](https://github.com/matabar/matabar/issues/183),
 [#188](https://github.com/matabar/matabar/issues/188),
 [#190](https://github.com/matabar/matabar/issues/190) and the docs migration,
-[#207](https://github.com/matabar/matabar/issues/207)) follow it. Nothing here
-is built yet except the dark mode and tokens of #183; this page is the target.
+[#207](https://github.com/matabar/matabar/issues/207)) follow it. The dark mode
+and tokens of #183 and the `/docs` route (see [home, Docs](home.md#docs)) are
+built; the rest of this page is the target.
 
 ## Evidence
 
@@ -44,10 +45,13 @@ in the docs sidebar; the default stays the system setting. Fumadocs'
 
 Status: [#183](https://github.com/matabar/matabar/issues/183) sets the class
 with `next-themes`' own `ThemeProvider` in the root layout and removes the media
-query; Fumadocs' `RootProvider`, which wraps `next-themes`, takes its place when
-the docs arrive. The switch comes with the site header of
-[#188](https://github.com/matabar/matabar/issues/188); until then the site
-always follows the system.
+query. The `/docs` route keeps that root provider: it mounts Fumadocs'
+`RootProvider` only inside `app/docs/layout.tsx`, with its own theme provider
+off (so `theme.hotKey` does not apply) and the docs theme switch off. Whether
+Fumadocs' provider moves to the root layout is decided with the switch, which
+comes with the site header of
+[#188](https://github.com/matabar/matabar/issues/188) for the site and the docs
+together; until then both always follow the system.
 
 Why: Fumadocs, `packages/ui` and shadcn's `dark:` variants all key on the class,
 so one mechanism serves site and docs. In the prototype the class alone made the
@@ -102,10 +106,11 @@ Rejected: turning Fumadocs' nav off and rendering the site header above
 
 ### Hosting
 
-The docs are a `/docs` route in `apps/home`: content under
-`apps/home/content/docs`, a `docs` layout with Fumadocs' `DocsLayout`, and its
-search route under `app/api/`. One Cloud Run service, one deploy, one set of
-security headers (#194) and one `robots.ts` and `sitemap.ts`
+The docs are a `/docs` route in `apps/home`: content read from the repository's
+`docs/` folder (kept there as the one source, which GitHub also renders, instead
+of a copy under `apps/home/content/docs`), a `docs` layout with Fumadocs'
+`DocsLayout`, and its search route under `app/api/`. One Cloud Run service, one
+deploy, one set of security headers (#194) and one `robots.ts` and `sitemap.ts`
 ([#187](https://github.com/matabar/matabar/issues/187)), which lists the docs
 pages from Fumadocs' page source.
 

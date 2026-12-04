@@ -27,7 +27,8 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   privacy and terms links of the Google OAuth consent screen
   ([#67](https://github.com/matabar/matabar/issues/67)).
   `/.well-known/security.txt` and `/api/csp-report` are described under
-  [Security headers](#security-headers).
+  [Security headers](#security-headers). `/docs` renders this documentation (see
+  [Docs](#docs)).
 - Link previews and crawlers
   ([#187](https://github.com/matabar/matabar/issues/187)): `app/layout.tsx` sets
   `metadataBase` (`https://matabar.online`), the site name, the description and
@@ -38,24 +39,27 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   plain files. `app/robots.ts` allows everything except `/account`, `/logout`
   and `/api/`, and names the sitemap; it does not block `/docs`.
   `app/sitemap.ts` lists the paths in `sitePages` in `lib/site.ts`, the one list
-  to extend when a section such as the planned docs is added. Next.js merges
-  metadata one level deep, so a page that sets `openGraph` or `twitter` repeats
-  the fields it keeps (`documentMetadata` and the home page do). The description
-  is a placeholder until [#186](https://github.com/matabar/matabar/issues/186).
+  to extend; the `/docs` pages join it in a later change of
+  [#207](https://github.com/matabar/matabar/issues/207). Next.js merges metadata
+  one level deep, so a page that sets `openGraph` or `twitter` repeats the
+  fields it keeps (`documentMetadata` and the home page do). The description is
+  a placeholder until [#186](https://github.com/matabar/matabar/issues/186).
 - `lib/`: `site.ts` (address, name, description, sitemap pages) and server code
   for sign-in (`session.ts`: the session, logout, account deletion, revocation
   check and "who am I" logic, independent of Next.js; `identity-toolkit.ts`: the
   Identity Platform admin calls; `server.ts`: the per-process instances and the
   development user; `firebase-config.ts`: the public client configuration), and
   for the security headers (`security-headers.ts`, `csp-report.ts`,
-  `security-txt.ts`).
+  `security-txt.ts`), and for the docs (`docs-source.ts`, `docs-markdown.ts`).
+- `source.config.ts`: the Fumadocs MDX configuration for [Docs](#docs).
 - `tests/`: `bun test` tests.
 - `next.config.ts`: `output: "standalone"`, a permanent redirect from
   `www.matabar.online` to the apex (host match, path and query kept;
   `image-smoke.sh` checks it), `@workspace/ui` and `@workspace/auth` transpiled,
   the `/__/auth/*` proxy to Firebase (see [Sign-in](#sign-in)), the security
   headers (see [Security headers](#security-headers)), image optimisation off
-  (it needs `sharp`, a native module, and the page has no images).
+  (it needs `sharp`, a native module, and the page has no images), wrapped by
+  Fumadocs MDX's `createMDX`.
 - `Dockerfile`: two Bun stages (`oven/bun:1.4.4-slim`, the same Bun as the dev
   shell, which `flake.lock` pins); the build context is the repository root. The
   image listens on `PORT` (8080) and runs as the non-root `bun` user.
@@ -208,6 +212,41 @@ managed in code (see
 prerendered at build time with `Expires` 180 days ahead, so every deploy moves
 the date forward.
 
+## Docs
+
+The repository's [`docs/`](../index.md) folder is served at
+`matabar.online/docs` with [Fumadocs](https://fumadocs.dev) (`fumadocs-ui`,
+`fumadocs-core` and `fumadocs-mdx`, pinned to exact versions because UI and Core
+must match). The Markdown stays in `docs/` as the one source, so each page reads
+the same on GitHub and on the site; how the docs share the site's theme is
+[Docs theme and navigation](docs-theme.md).
+
+- `source.config.ts` reads `../../docs` as one Fumadocs collection. The files
+  have no frontmatter: the page title is the first `#` heading.
+- `lib/docs-markdown.ts`, a remark plugin, removes that heading from the body
+  (Fumadocs renders the title) and rewrites relative links: a link to another
+  page under `docs/` becomes its `/docs` URL (`index.md` is its folder's page),
+  and a link to any other repository file goes to its page on GitHub (`main`).
+  Write links relative to the file, as GitHub reads them.
+- `lib/docs-source.ts` builds the page tree; the sidebar follows the folders.
+  `docs/meta.json` sets the order of the top level; folders without one are
+  sorted by title.
+- `app/docs/layout.tsx` uses Fumadocs' `DocsLayout` and
+  `app/docs/[[...slug]]/page.tsx` renders a page. Every page is prerendered at
+  build time (`dynamicParams = false`); any other `/docs` path is a 404.
+  Fumadocs' theme provider is off, since the root layout provides the theme, and
+  so is its theme switch: a choice there would be saved for the whole site,
+  which has no switch until the header of
+  [#188](https://github.com/matabar/matabar/issues/188). Search is off for now.
+- `app/globals.css` imports Fumadocs' `shadcn.css` and `preset.css`, so the docs
+  take the site's shadcn tokens.
+- `fumadocs-mdx` writes its generated index to `.source/` (ignored by Git,
+  Prettier and ESLint) on `next dev` and `next build`; the `typecheck` target
+  runs it first, since `bun install --ignore-scripts` skips its postinstall.
+- The `lint`, `typecheck`, `test` and `build` targets take `docs/**` as an
+  input, so a docs change affects `home` and redeploys the site. The
+  `Dockerfile` copies `docs/` into the build stage.
+
 ## Develop
 
 From the repository root, after
@@ -228,15 +267,15 @@ and no cloud credentials. See the
 [Nx and checks guide](../development/nx-and-checks.md) for affected detection
 and the aggregate `ci` check.
 
-| Target           | Job                | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ---------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `fmt`            | `fmt`              | Prettier `--check` (Google TypeScript and CSS style, settings in the root `.prettierrc.json`); `fmt-fix` formats in place                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `lint`           | `lint`             | ESLint with the shared root config and the Next.js rules                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `typecheck`      | `typecheck`        | `next typegen`, then `tsc --noEmit`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `test`           | `test`             | `bun test`: the pages render, every internal link points to an existing route, the privacy page names no contact address; robots and the sitemap list the right paths, and the icon and preview files exist; the security headers, the CSP report endpoint and `security.txt`; the landing page signed in and out; the sign-in steps (popup, the "Continue in this tab" redirect fallback and its return, no navigation on a refused session); the session, logout, account deletion and "who am I" logic (origin checks, sign-in age, cookie attributes, revocation and the revocation check, no open redirect, nothing secret logged) and the Identity Platform client |
-| `build`          | `build`            | `next build` (standalone output)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `image`          | `image`            | fails if the `oven/bun` tag in `Dockerfile` differs from the dev shell's Bun; then builds the container, starts it, requests `/` (and checks its security headers, that `/__/auth/` does not get them, and `security.txt`), and fails if the image holds a `node` that is not the symlink to Bun (needs Docker)                                                                                                                                                                                                                                                                                                                                                          |
-| `links-external` | `links` (advisory) | lychee over the prerendered HTML; never fails the job                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Target           | Job                | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fmt`            | `fmt`              | Prettier `--check` (Google TypeScript and CSS style, settings in the root `.prettierrc.json`); `fmt-fix` formats in place                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `lint`           | `lint`             | ESLint with the shared root config and the Next.js rules                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `typecheck`      | `typecheck`        | `fumadocs-mdx`, `next typegen`, then `tsc --noEmit`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `test`           | `test`             | `bun test`: the pages render, every internal link points to an existing route, the privacy page names no contact address; robots and the sitemap list the right paths, and the icon and preview files exist; the security headers, the CSP report endpoint and `security.txt`; the docs title and link rewriting; the landing page signed in and out; the sign-in steps (popup, the "Continue in this tab" redirect fallback and its return, no navigation on a refused session); the session, logout, account deletion and "who am I" logic (origin checks, sign-in age, cookie attributes, revocation and the revocation check, no open redirect, nothing secret logged) and the Identity Platform client |
+| `build`          | `build`            | `next build` (standalone output)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `image`          | `image`            | fails if the `oven/bun` tag in `Dockerfile` differs from the dev shell's Bun; then builds the container, starts it, requests `/` (and checks its security headers, that `/__/auth/` does not get them, `security.txt` and a `/docs` page), and fails if the image holds a `node` that is not the symlink to Bun (needs Docker)                                                                                                                                                                                                                                                                                                                                                                              |
+| `links-external` | `links` (advisory) | lychee over the prerendered HTML; never fails the job                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 These replace the old `html` and `links` targets: the HTML is now generated, so
 html-validate has nothing hand-written to check, and internal links are covered
@@ -257,14 +296,15 @@ mode on Bun 1.4 in this image. The only `node` in the image is the symlink to
 ## Deploy
 
 `.github/workflows/deploy-home.yml` deploys on every push to `main` that changes
-the app, `packages/ui`, `packages/auth`, the root `package.json`, `bun.lock` or
-`tsconfig.common.json` (not its README), and on manual dispatch from the Actions
-tab (use it for the first deploy and to redeploy; run it from `main`, a dispatch
-from another branch is skipped). It builds the image from the Dockerfile, pushes
-it to Artifact Registry tagged with the commit SHA, and deploys it as a new
-Cloud Run revision of the service `home` in `europe-west4`. All of it uses
-published, SHA-pinned actions (`google-github-actions/auth`,
-`docker/login-action`, `docker/setup-buildx-action`, `docker/build-push-action`,
+the app, `packages/ui`, `packages/auth`, `docs/` (served at `/docs`), the root
+`package.json`, `bun.lock` or `tsconfig.common.json` (not its README), and on
+manual dispatch from the Actions tab (use it for the first deploy and to
+redeploy; run it from `main`, a dispatch from another branch is skipped). It
+builds the image from the Dockerfile, pushes it to Artifact Registry tagged with
+the commit SHA, and deploys it as a new Cloud Run revision of the service `home`
+in `europe-west4`. All of it uses published, SHA-pinned actions
+(`google-github-actions/auth`, `docker/login-action`,
+`docker/setup-buildx-action`, `docker/build-push-action`,
 `google-github-actions/deploy-cloudrun`) with no custom code and no Nx, so the
 job holds credentials but runs no repository code beyond the Docker build.
 

@@ -9,7 +9,15 @@ import prettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  {ignores: ['**/node_modules/**', '**/dist/**', '**/.next/**', 'infra/**']},
+  {
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/.next/**',
+      '**/.source/**',
+      'infra/**',
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,
@@ -69,14 +77,15 @@ export default tseslint.config(
   },
   {
     // The guide: use named exports, no default exports. Next.js requires
-    // default exports from route files and its config; PostCSS and ESLint
-    // read their configuration from a default export.
+    // default exports from route files and its config; PostCSS, ESLint and
+    // Fumadocs MDX read their configuration from a default export.
     files: ['**/*.{ts,tsx,js,jsx,mjs}'],
     ignores: [
       'apps/home/app/**/{page,layout,loading,error,not-found,template,default}.tsx',
       'apps/home/app/**/{robots,sitemap}.ts',
       'apps/home/app/**/opengraph-image.tsx',
       'apps/home/next.config.ts',
+      'apps/home/source.config.ts',
       '**/postcss.config.mjs',
       'eslint.config.mjs',
     ],

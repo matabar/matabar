@@ -1,6 +1,7 @@
 # Generated or vendored files that Prettier must not rewrite.
 **/node_modules/
 **/.next/
+**/.source/
 **/dist/
 .agents/
 .opencode/

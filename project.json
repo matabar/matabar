@@ -19,14 +19,15 @@
         "{workspaceRoot}/package.json",
         "{workspaceRoot}/bun.lock",
         "{workspaceRoot}/**/*.md",
-        "{workspaceRoot}/**/*.mdx"
+        "{workspaceRoot}/**/*.mdx",
+        "{workspaceRoot}/docs/**/*.json"
       ],
       "options": {
         "cwd": "{workspaceRoot}",
         "commands": [
           ".github/scripts/shell-files.sh shfmt --diff",
           "bun --bun run prettier --check \".claude/hooks/*.ts\" \"*.mjs\"",
-          "bun --bun run prettier --check \"**/*.md\""
+          "bun --bun run prettier --check \"**/*.md\" \"docs/**/*.json\""
         ],
         "parallel": false
       }
@@ -62,7 +63,7 @@
         "commands": [
           ".github/scripts/shell-files.sh shfmt --write",
           "bun --bun run prettier --write \".claude/hooks/*.ts\" \"*.mjs\"",
-          "bun --bun run prettier --write \"**/*.md\""
+          "bun --bun run prettier --write \"**/*.md\" \"docs/**/*.json\""
         ],
         "parallel": false
       }

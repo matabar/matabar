@@ -30,7 +30,13 @@
     "lint": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["default", "^default", "jsTooling", "jsConfig"],
+      "inputs": [
+        "default",
+        "^default",
+        "jsTooling",
+        "jsConfig",
+        "{workspaceRoot}/docs/**/*"
+      ],
       "options": {
         "cwd": "{projectRoot}",
         "command": "bun --bun run eslint ."
@@ -39,16 +45,27 @@
     "typecheck": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["default", "^default", "jsTooling", "jsConfig"],
+      "inputs": [
+        "default",
+        "^default",
+        "jsTooling",
+        "jsConfig",
+        "{workspaceRoot}/docs/**/*"
+      ],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "bun --bun run next typegen && bun --bun run tsc --noEmit"
+        "command": "bun --bun run fumadocs-mdx && bun --bun run next typegen && bun --bun run tsc --noEmit"
       }
     },
     "test": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["default", "^default", "jsTooling"],
+      "inputs": [
+        "default",
+        "^default",
+        "jsTooling",
+        "{workspaceRoot}/docs/**/*"
+      ],
       "options": {
         "cwd": "{projectRoot}",
         "command": "bun test"
@@ -58,7 +75,12 @@
       "executor": "nx:run-commands",
       "cache": true,
       "dependsOn": ["typecheck"],
-      "inputs": ["default", "^default", "jsTooling"],
+      "inputs": [
+        "default",
+        "^default",
+        "jsTooling",
+        "{workspaceRoot}/docs/**/*"
+      ],
       "outputs": ["{projectRoot}/.next"],
       "options": {
         "cwd": "{projectRoot}",

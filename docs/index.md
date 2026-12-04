@@ -1,7 +1,8 @@
 # Documentation
 
-Guides for the `matabar.online` monorepo, grouped by audience. Each project
-keeps a short README that links here. Agent rules stay at the repository root
+Guides for the `matabar.online` monorepo, grouped by audience, also served at
+[matabar.online/docs](https://matabar.online/docs). Each project keeps a short
+README that links here. Agent rules stay at the repository root
 ([AGENTS.md](../AGENTS.md), [REVIEW.md](../REVIEW.md)).
 
 ## Getting started

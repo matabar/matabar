@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Build the apps/home image and prove it: it serves the landing page with its
-# security headers (and the /__/auth/ Firebase helper without them) and
-# /.well-known/security.txt, and the image holds no Node (the only `node` is
-# the symlink to bun that the official Bun image ships for scripts with a node
-# shebang). Run from the repo root.
+# security headers (and the /__/auth/ Firebase helper without them),
+# /.well-known/security.txt and a /docs page, and the image holds no Node (the
+# only `node` is the symlink to bun that the official Bun image ships for
+# scripts with a node shebang). Run from the repo root.
 set -euo pipefail
 
 readonly tag="home-smoke:$$"
@@ -20,7 +20,7 @@ cleanup() {
 # Globals: name, tag
 # Outputs: progress on stdout, the reason for a failure on stderr
 main() {
-  local port body www user headers txt h auth
+  local port body www user headers txt h auth docs
   trap cleanup EXIT
 
   docker build -f apps/home/Dockerfile -t "${tag}" .
@@ -65,6 +65,14 @@ main() {
     echo "the Firebase helper got the site's security headers" >&2
     exit 1
   fi
+  # The docs are prerendered into the image from docs/.
+  # The page is captured first: grep -q would stop reading at the first match
+  # and fail curl, and with it the pipeline, on a page larger than a pipe.
+  docs="$(curl -fsS "http://127.0.0.1:${port}/docs/infrastructure/approval-gate")"
+  if ! grep -q "Approval gate" <<< "${docs}"; then
+    echo "the docs page /docs/infrastructure/approval-gate is not served" >&2
+    exit 1
+  fi
   txt="$(curl -fsS "http://127.0.0.1:${port}/.well-known/security.txt")"
   if ! grep -q "^Contact: https://" <<< "${txt}" \
     || ! grep -q "^Expires: " <<< "${txt}"; then
@@ -85,7 +93,7 @@ main() {
     done
     [ -z "$(find / -xdev -name "libnode*" 2>/dev/null)" ] || { echo "libnode found" >&2; exit 1; }
   '
-  echo "image ok: security headers on the page (not on /__/auth/), security.txt, no Node"
+  echo "image ok: security headers on the page (not on /__/auth/), security.txt, /docs, no Node"
 }
 
 main "$@"

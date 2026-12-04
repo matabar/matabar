@@ -152,23 +152,24 @@ mistake made twice is added here in the same pull request that fixes it):
   `image`, advisory `links-external`; `ui`: `lint`, `typecheck`, `test`; `auth`:
   `lint`, `typecheck`, `test`; `repo`, the root project for repo-wide files:
   `fmt` (shfmt, Prettier) and `lint` (ShellCheck, markdownlint-cli2) on every
-  tracked shell script or Markdown file). So is every other task that works on
-  the repo's own files: `infra:plan`, `infra:apply`, `infra:fmt-fix`,
-  `repo:fmt-fix` (shfmt in place), `infra:tg` (manual Terragrunt, refuses
-  `CI=true`), `infra:bootstrap-plan` and `infra:bootstrap-apply` (the three
-  bootstrap units in apply order, local only, refuse `CI=true`). These targets
-  are the only definition of the commands: change them there and keep the
-  workflow a thin caller. **What stays outside Nx** (the complete list):
-  published actions (including `plan-comment`, the drift issue steps, `title`,
-  `ci`); install and bootstrap of the toolchain (`cachix/install-nix-action`,
-  `nicknovitski/nix-develop`, `bun install`, the `setup-nx` composite), since Nx
-  is installed by it; the glue scripts `nx-affected-projects.sh`,
-  `find-open-issue.sh` and `render-drift-issue.sh` (they write workflow outputs,
-  call `gh`, or render the drift issue body in the `issue` job of `drift.yml`,
-  which installs no Nx); the glue script `delete-leftover-branches.sh` (the
-  `cleanup` job of `branch-cleanup.yml`, which deletes leftover branches with
-  the job token and installs no Nx, see `docs/development/branch-cleanup.md`);
-  the glue script `nix-drop-access-token.sh` (it removes the job token that
+  tracked shell script or Markdown file, and the `docs/` sidebar JSON). So is
+  every other task that works on the repo's own files: `infra:plan`,
+  `infra:apply`, `infra:fmt-fix`, `repo:fmt-fix` (shfmt in place), `infra:tg`
+  (manual Terragrunt, refuses `CI=true`), `infra:bootstrap-plan` and
+  `infra:bootstrap-apply` (the three bootstrap units in apply order, local only,
+  refuse `CI=true`). These targets are the only definition of the commands:
+  change them there and keep the workflow a thin caller. **What stays outside
+  Nx** (the complete list): published actions (including `plan-comment`, the
+  drift issue steps, `title`, `ci`); install and bootstrap of the toolchain
+  (`cachix/install-nix-action`, `nicknovitski/nix-develop`, `bun install`, the
+  `setup-nx` composite), since Nx is installed by it; the glue scripts
+  `nx-affected-projects.sh`, `find-open-issue.sh` and `render-drift-issue.sh`
+  (they write workflow outputs, call `gh`, or render the drift issue body in the
+  `issue` job of `drift.yml`, which installs no Nx); the glue script
+  `delete-leftover-branches.sh` (the `cleanup` job of `branch-cleanup.yml`,
+  which deletes leftover branches with the job token and installs no Nx, see
+  `docs/development/branch-cleanup.md`); the glue script
+  `nix-drop-access-token.sh` (it removes the job token that
   `cachix/install-nix-action` writes into the Nix configuration, once the dev
   shell is realised, and fails if the configuration is missing); the `nx.json`
   config check `check-nx-config.sh` (it guards Nx's own configuration, so it
@@ -231,6 +232,10 @@ mistake made twice is added here in the same pull request that fixes it):
     `README.md` stays a short map: what the repo is, the layout, a summary of
     the contribution workflow, and links into `docs/`. Update the page of the
     project you change.
+  - `docs/` is also served at `matabar.online/docs` by `apps/home` (Fumadocs;
+    `docs/apps/home.md`, "Docs"): each page starts with its `#` title and no
+    frontmatter, links are relative to the file as GitHub reads them, and
+    `docs/meta.json` orders the top level of the sidebar.
   - Plan documentation updates as first-class citizens in every task.
 
 ## Infrastructure Conventions
@@ -372,35 +377,37 @@ mistake made twice is added here in the same pull request that fixes it):
   outputs the affected projects as JSON; other jobs use it in `if:`. Affected
   detection is Nx's: a project is affected by files under its root and by its
   `inputs` (shared named inputs in `nx.json`: `flake.nix` and `flake.lock`, CI
-  config under `.github/`, `nx.json`; `home` also takes `package.json` and the
-  shared TypeScript and ESLint configuration; any lockfile change affects every
-  project; the root `repo` project owns the files outside the other projects,
-  such as `.github/`, `.claude/` and the root docs, and also takes every `*.sh`
-  as input). The `title` job checks the pull request title (see Commits); the
-  `branch` job checks the branch name (see Branching). Each check is its own job
-  (`fmt`, `validate`, `tflint`, `trivy`, `lint`, `typecheck`, `test`, `build`,
-  `image`, `links`) running `nx affected -t <target>`. Base: the merge base with
-  the pull request's target. The workflow runs on `pull_request` only, never on
-  branch pushes (they would repeat the run on the same commit); an `edited`
-  event that changes neither title nor base branch (a body edit) uses its own
-  concurrency group, so it never cancels a run that checks a commit; a title or
-  base change cancels and replaces the run like a new commit. `plan` needs only
-  `changes` and `nx-config`, so it runs beside the other checks; a failing check
-  still fails `ci`. Project jobs skip when unaffected. Every job must be listed
-  in the `needs` of the final `ci` job, and in its `allowed-skips` if it may
-  skip; `changes`, `branch` and `nx-config` must run, so they are not in
+  config under `.github/`, `nx.json`; `home` also takes `package.json`, the
+  shared TypeScript and ESLint configuration and `docs/` (served at `/docs`);
+  any lockfile change affects every project; the root `repo` project owns the
+  files outside the other projects, such as `.github/`, `.claude/` and the root
+  docs, and also takes every `*.sh` as input). The `title` job checks the pull
+  request title (see Commits); the `branch` job checks the branch name (see
+  Branching). Each check is its own job (`fmt`, `validate`, `tflint`, `trivy`,
+  `lint`, `typecheck`, `test`, `build`, `image`, `links`) running
+  `nx affected -t <target>`. Base: the merge base with the pull request's
+  target. The workflow runs on `pull_request` only, never on branch pushes (they
+  would repeat the run on the same commit); an `edited` event that changes
+  neither title nor base branch (a body edit) uses its own concurrency group, so
+  it never cancels a run that checks a commit; a title or base change cancels
+  and replaces the run like a new commit. `plan` needs only `changes` and
+  `nx-config`, so it runs beside the other checks; a failing check still fails
+  `ci`. Project jobs skip when unaffected. Every job must be listed in the
+  `needs` of the final `ci` job, and in its `allowed-skips` if it may skip;
+  `changes`, `branch` and `nx-config` must run, so they are not in
   `allowed-skips`. `ci` always runs and fails on any failed or cancelled job, or
   on a skipped job that is not allowed to skip. The `links` job is advisory only
   (external links, checked on the prerendered HTML after a build). The `image`
   job builds the `apps/home` container and fails if the `oven/bun` tag in the
   Dockerfile differs from the dev shell's Bun, if it does not serve the page, if
   the page lacks a security header, if the `/__/auth/` helper gets them, if
-  `security.txt` lacks its `Contact` or `Expires`, or if it holds a real Node (a
-  `node` that is not the symlink to Bun). `ci` is the only required status check
-  of the `protect-main` ruleset (`required_checks`); never add individual job
-  names there. Only `plan-comment` may write to the PR; fork PRs get no cloud
-  credentials (the `plan` job condition stays). The `nx-config` job runs
-  `check-nx-config.sh` and is part of `ci`.
+  `security.txt` lacks its `Contact` or `Expires`, if a `/docs` page is not
+  served, or if it holds a real Node (a `node` that is not the symlink to Bun).
+  `ci` is the only required status check of the `protect-main` ruleset
+  (`required_checks`); never add individual job names there. Only `plan-comment`
+  may write to the PR; fork PRs get no cloud credentials (the `plan` job
+  condition stays). The `nx-config` job runs `check-nx-config.sh` and is part of
+  `ci`.
 - **Nx in credentialed jobs**: `terragrunt-run.yml` (plan and apply) runs Nx
   with cloud credentials. These rules are mandatory:
   1. No Nx in jobs that run untrusted code: fork PRs get no credentials.
