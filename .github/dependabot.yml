@@ -53,8 +53,12 @@ updates:
         update-types:
           - version-update:semver-major
 
-  # The base image of the apps/home container (the Bun tag follows the root
-  # .tool-versions until mise is removed; bump both together).
+  # The base image of the apps/home container. The oven/bun tag must equal the
+  # Bun of the dev shell (flake.lock), and a Docker bump would move only the
+  # image, so Dependabot ignores it: the `nix` entry below moves the dev shell,
+  # and `check-bun-tag.sh` (the first step of `nx run home:image`) fails until
+  # the Dockerfile tag follows. The entry stays so that any other base image
+  # added to the Dockerfile is still bumped.
   - package-ecosystem: docker
     directory: /apps/home
     schedule:
@@ -62,6 +66,8 @@ updates:
     labels:
       - dependencies
       - home
+    ignore:
+      - dependency-name: oven/bun
 
   # The nixpkgs revision in flake.lock: it pins every tool of the dev shell.
   - package-ecosystem: nix
