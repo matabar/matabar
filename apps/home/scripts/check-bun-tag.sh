@@ -11,23 +11,26 @@ set -euo pipefail
 dockerfile="apps/home/Dockerfile"
 want="$(bun --version)"
 
-lines="$(grep -n -i -E 'oven/bun|^[[:space:]]*from[[:space:]]' "$dockerfile" || true)"
-[ -n "$lines" ] || { echo "check-bun-tag: no oven/bun image in $dockerfile" >&2; exit 1; }
+lines="$(grep -n -i -E 'oven/bun|^[[:space:]]*from[[:space:]]' "${dockerfile}" || true)"
+[[ -n "${lines}" ]] || {
+  echo "check-bun-tag: no oven/bun image in ${dockerfile}" >&2
+  exit 1
+}
 
 status=0
 while IFS= read -r entry; do
   n="${entry%%:*}"
   line="${entry#*:}"
-  if [[ "$line" =~ ^FROM\ oven/bun:([0-9]+\.[0-9]+\.[0-9]+)-slim(\ AS\ [A-Za-z0-9_-]+)?$ ]]; then
+  if [[ "${line}" =~ ^FROM\ oven/bun:([0-9]+\.[0-9]+\.[0-9]+)-slim(\ AS\ [A-Za-z0-9_-]+)?$ ]]; then
     tag="${BASH_REMATCH[1]}"
-    if [ "$tag" != "$want" ]; then
-      echo "check-bun-tag: $dockerfile:$n uses oven/bun:$tag-slim but the dev shell has Bun $want; set the tag to $want" >&2
+    if [[ "${tag}" != "${want}" ]]; then
+      echo "check-bun-tag: ${dockerfile}:${n} uses oven/bun:${tag}-slim but the dev shell has Bun ${want}; set the tag to ${want}" >&2
       status=1
     fi
   else
-    echo "check-bun-tag: $dockerfile:$n is not in the form 'FROM oven/bun:<version>-slim [AS <name>]': $line" >&2
+    echo "check-bun-tag: ${dockerfile}:${n} is not in the form 'FROM oven/bun:<version>-slim [AS <name>]': ${line}" >&2
     status=1
   fi
-done <<<"$lines"
-[ "$status" -eq 0 ] && echo "check-bun-tag: $dockerfile follows the dev shell's Bun $want"
-exit "$status"
+done <<< "${lines}"
+[[ "${status}" -eq 0 ]] && echo "check-bun-tag: ${dockerfile} follows the dev shell's Bun ${want}"
+exit "${status}"

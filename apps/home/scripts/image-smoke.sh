@@ -4,34 +4,56 @@
 # Bun image ships for scripts with a node shebang). Run from the repo root.
 set -euo pipefail
 
-tag="home-smoke:$$"
-name="home-smoke-$$"
-cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; docker rmi "$tag" >/dev/null 2>&1 || true; }
-trap cleanup EXIT
+readonly tag="home-smoke:$$"
+readonly name="home-smoke-$$"
 
-docker build -f apps/home/Dockerfile -t "$tag" .
-docker run -d --name "$name" -p 127.0.0.1::8080 "$tag" >/dev/null
-port=$(docker port "$name" 8080/tcp | head -n1 | sed 's/.*://')
+# Remove the smoke container and image; runs on every exit.
+# Globals: name, tag
+cleanup() {
+  docker rm -f "${name}" > /dev/null 2>&1 || true
+  docker rmi "${tag}" > /dev/null 2>&1 || true
+}
+main() {
+  local port body www user
+  trap cleanup EXIT
 
-body=""
-for _ in $(seq 1 30); do
-  if body=$(curl -fsS "http://127.0.0.1:${port}/" 2>/dev/null); then break; fi
-  sleep 1
-done
-grep -q "matabar.online" <<<"$body" || { echo "landing page did not contain the heading" >&2; docker logs "$name" >&2; exit 1; }
+  docker build -f apps/home/Dockerfile -t "${tag}" .
+  docker run -d --name "${name}" -p 127.0.0.1::8080 "${tag}" > /dev/null
+  port="$(docker port "${name}" 8080/tcp | head -n1 | sed 's/.*://')"
 
-# www redirects to the apex (the Host header is what Cloud Run forwards).
-www=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H "Host: www.matabar.online" "http://127.0.0.1:${port}/x?y=1")
-[ "$www" = "308 https://matabar.online/x?y=1" ] || { echo "www did not redirect to the apex: $www" >&2; exit 1; }
-
-[ "$(docker exec "$name" id -un)" = "bun" ] || { echo "container does not run as the bun user" >&2; exit 1; }
-
-# Every executable named node must resolve to bun.
-docker exec "$name" sh -c '
-  found=$(find / -xdev -name node \( -type f -o -type l \) 2>/dev/null | grep -v "^/proc" | grep -v node_modules || true)
-  for f in $found; do
-    [ "$(readlink -f "$f")" = "/usr/local/bin/bun" ] || { echo "real node found: $f" >&2; exit 1; }
+  body=""
+  for _ in $(seq 1 30); do
+    if body="$(curl -fsS "http://127.0.0.1:${port}/" 2> /dev/null)"; then break; fi
+    sleep 1
   done
-  [ -z "$(find / -xdev -name "libnode*" 2>/dev/null)" ] || { echo "libnode found" >&2; exit 1; }
-'
-echo "image ok: served the landing page, no Node in the image"
+  grep -q "matabar.online" <<< "${body}" || {
+    echo "landing page did not contain the heading" >&2
+    docker logs "${name}" >&2
+    exit 1
+  }
+
+  # www redirects to the apex (the Host header is what Cloud Run forwards).
+  www="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H "Host: www.matabar.online" "http://127.0.0.1:${port}/x?y=1")"
+  [[ "${www}" == "308 https://matabar.online/x?y=1" ]] || {
+    echo "www did not redirect to the apex: ${www}" >&2
+    exit 1
+  }
+
+  user="$(docker exec "${name}" id -un)"
+  [[ "${user}" == "bun" ]] || {
+    echo "container does not run as the bun user" >&2
+    exit 1
+  }
+
+  # Every executable named node must resolve to bun.
+  docker exec "${name}" sh -c '
+    found=$(find / -xdev -name node \( -type f -o -type l \) 2>/dev/null | grep -v "^/proc" | grep -v node_modules || true)
+    for f in $found; do
+      [ "$(readlink -f "$f")" = "/usr/local/bin/bun" ] || { echo "real node found: $f" >&2; exit 1; }
+    done
+    [ -z "$(find / -xdev -name "libnode*" 2>/dev/null)" ] || { echo "libnode found" >&2; exit 1; }
+  '
+  echo "image ok: served the landing page, no Node in the image"
+}
+
+main "$@"
