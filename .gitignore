@@ -44,6 +44,16 @@ node_modules/
 
 .claude/worktrees
 .claude/settings.local.json
+
+# AI tools other than Claude Code are not configured here (AGENTS.md, Nx Agent
+# Support): keep what `nx configure-ai-agents` writes for them out of git.
+.codex/
+.cursor/
+.gemini/
+.opencode/
+opencode.json
+GEMINI.md
+.github/copilot-instructions.md
 # Next.js
 .next/
 next-env.d.ts
