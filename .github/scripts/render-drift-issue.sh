@@ -86,7 +86,7 @@ ${units:-- See the plan log below.}
 ### Constraints
 
 - Every cloud resource and setting is managed by OpenTofu; nothing is fixed in the console (\`AGENTS.md\`, "Infrastructure Conventions"). A change made outside code is brought into code (with an \`import\` block where something exists) or reverted by applying the code, through a pull request and the Deploy workflow.
-- Never apply the \`project-checks\` unit; a failed check is fixed in the project or in the API list in \`infra/live/prod/env.hcl\` (\`infra/README.md\`, "Project checks").
+- Never apply the \`project-checks\` unit; a failed check is fixed in the project or in the API list in \`infra/live/prod/env.hcl\` (\`docs/infrastructure/plan-deploy-drift.md\`, "Project checks").
 - This repository is public: no personal data and no secrets in comments or pull requests.
 
 ### Open questions

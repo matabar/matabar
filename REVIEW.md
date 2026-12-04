@@ -28,7 +28,7 @@ Claude's managed Code Review on GitHub reads this file from the root of the base
    - Tasks run through Nx on Bun, never Node or `npx` ("Local checks", "Tools"); no inline workflow logic ("No inline logic").
    - Generated agent files untouched ("Nx Agent Support").
    - The commit messages explain what changed and why in their body when the change is more than one line ("Commits"); the checks cover only the first line.
-   - Documentation updated in the same pull request: `AGENTS.md`, the root `README.md` and the README of each project touched ("Documentation"); a new root file is added to "Repository Layout".
+   - Documentation updated in the same pull request: `AGENTS.md`, the root `README.md` and the `docs/` page (and README) of each project touched ("Documentation"); a new root file is added to "Repository Layout".
 
 ## Severity
 

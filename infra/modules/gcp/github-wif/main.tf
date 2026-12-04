@@ -379,7 +379,7 @@ resource "google_project_iam_member_remove" "firebase_admin_sdk_token_creator" {
 # This binding must be removed before the account is deleted, or the policy
 # keeps a deleted:serviceAccount: entry. OpenTofu does not order the account's
 # destroy after this create, so the owner applies this resource with -target
-# first (infra/README.md, "Firebase service account and Hosting permissions").
+# first (docs/infrastructure/firebase-service-account.md, "Firebase service account and Hosting permissions").
 resource "google_project_iam_member_remove" "firebase_admin_sdk_service_agent" {
   count = local.firebase_admin_sdk_member == null ? 0 : 1
 

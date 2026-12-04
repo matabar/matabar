@@ -20,7 +20,7 @@ locals {
     WIF_DEPLOY_PROVIDER        = "${local.wif_pool}/providers/github-deploy"
     WIF_DEPLOY_SERVICE_ACCOUNT = local.env.home_deploy_service_account
     # Client IDs of the GitHub Apps that mint CI's GitHub token (public; the
-    # keys are environment secrets, see infra/README.md "GitHub Apps"). New
+    # keys are environment secrets, see docs/infrastructure/outside-code.md "GitHub Apps"). New
     # Apps have new IDs: change them here before the local rebuild apply.
     GH_PLAN_APP_CLIENT_ID  = "Iv23lidllOAvQoph47kY"
     GH_APPLY_APP_CLIENT_ID = "Iv23lizEZOZ4imTFS0Np"

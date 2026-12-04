@@ -1,5 +1,5 @@
 # Git hooks (Lefthook, pinned in package.json and bun.lock). Install once per
-# clone with: bun --bun lefthook install (see README.md, "Git hooks").
+# clone with: bun --bun lefthook install (see docs/development/git-hook.md).
 # format-infra runs through dev-shell.sh, so a commit made outside the dev
 # shell (a GUI git client) still formats with the pinned tools.
 # doublestar: `**/` also matches no directory, so infra/root.hcl is formatted.

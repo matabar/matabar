@@ -1,0 +1,39 @@
+# Nx and pull request checks
+
+[Nx](https://nx.dev) (pinned in `package.json`, installed with `bun install --frozen-lockfile --ignore-scripts`) is the monorepo tool. Each project has a `project.json` that declares its checks as targets with their inputs; `nx.json` holds the shared named inputs (`flake.nix` and `flake.lock`, CI config, `nx.json`). Nx Cloud is never connected (`neverConnectToCloud`); caching is local only (`.nx/`, gitignored).
+
+| Project | Targets | Tags |
+| --- | --- | --- |
+| `infra` | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only); `bootstrap-plan`, `bootstrap-apply` (the three bootstrap units in order, local only) | `type:infra`, `scope:platform` |
+| `home` | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network) | `type:app`, `scope:home` |
+| `ui` | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck` | `type:package`, `scope:ui` |
+| `auth` | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test` | `type:package`, `scope:auth` |
+| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts` and the root `*.mjs`), `lint` (ShellCheck); `fmt-fix` (both in place) | `type:repo`, `scope:repo` |
+
+**Affected detection.** A project is affected when a changed file is in its root, or is a shared input: `flake.nix`, `flake.lock`, `.github/workflows`, `.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and (for `home`) `package.json`. A change to `bun.lock` affects every project (Nx treats any lockfile change that way). JavaScript projects also take the root `tsconfig.common.json` and `eslint.config.mjs`. The root `repo` project owns every file outside the other projects (`.github/`, `.claude/`, the root docs and config) and takes every `*.sh` as input, so a change to a shell script anywhere, or to a root file, affects it. All tools come from one dev shell, so a change to `flake.nix` or `flake.lock` affects every project.
+
+Every pull request starts with a `changes` job: it runs `nx show projects --affected` and the other jobs read the result. `nrwl/nx-set-shas` supplies the base: the merge base with the target branch. Branch pushes run no checks (they would repeat the pull request's run on the same commit), so open a pull request, a draft if it is not ready, to get them. A new commit cancels the run for the previous one; so do a title change and a new base branch, so the newest run decides `ci`; a body edit runs in its own concurrency group, so it never cancels a run that is checking a commit. `plan / terragrunt` starts once `changes` and `nx-config` pass, beside the other checks rather than after the infra checks, because it is read-only and on the critical path. Each check is its own job (`fmt`, `validate`, `tflint`, `trivy`, `lint`, `typecheck`, `test`, `build`, `image`, `links`) running `nx affected -t <target>`, so a failure shows under its own name and unaffected jobs are skipped. A final `ci` job always runs (`re-actors/alls-green`). It fails when any job that ran failed or was cancelled, and passes when the listed jobs were skipped. It is the one check to require: a new check job is added to its `needs`. Two jobs check the conventions without Nx: `title` (the pull request title) and `branch` (the branch name).
+
+**Every task through Nx.** Checks, plan, apply, formatting, manual Terragrunt and the site build are Nx targets. Plan and apply run in jobs that hold cloud credentials, so those jobs follow the rules in [AGENTS.md](../../AGENTS.md#ci-workflows) ("Nx in credentialed jobs"): install Nx before authentication, run one `nx run infra:<mode>` after it, no `affected`/`show`/`graph`, no Nx Cloud, daemon, cache or dotenv loading, and an `nx-config` job that rejects `plugins` in `nx.json`. Outside Nx stay only published actions, toolchain install/bootstrap, the glue scripts `nx-affected-projects.sh`, `find-open-issue.sh` and `render-drift-issue.sh`, the `nx.json` check, the convention scripts `check-branch-name.sh` (the `branch` job) and `check-commit-message.sh` (the `title` job), and the Lefthook hooks (the `main` guard, `format-staged.sh`, and the commit message and branch name checks).
+
+Adding or changing a workflow, job or CI script: the Claude Code skill [`ci-workflow`](../../.claude/skills/ci-workflow/SKILL.md) walks the rules in [AGENTS.md](../../AGENTS.md#ci-workflows) and ends with the checks that cover `.github/`. It only points there; the rules stay in `AGENTS.md`.
+
+The infra jobs (and `plan / terragrunt`) are described in [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md), the site jobs in [home docs](../apps/home.md#checks).
+
+Run the checks locally, before pushing:
+
+```bash
+bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image   # affected projects, with the tools on the PATH however installed
+bun --bun nx run-many -t fmt validate tflint trivy lint typecheck test build image   # every check on every project
+nix develop                                    # a shell with every pinned tool (or direnv: `.envrc` is `use flake`)
+bun install --frozen-lockfile --ignore-scripts  # Nx and the JavaScript dependencies, once
+bun --bun lefthook install                     # the Git hooks, once per clone
+bun run check                                  # short form of the first command (affected projects)
+bun run check:all                              # short form of the second command (every project)
+bun --bun nx run infra:fmt                           # one target
+bun --bun nx run infra:fmt-fix                       # format HCL and Terraform in place (--files=a,b for some)
+bun --bun nx run repo:fmt-fix                        # format every shell script in place (shfmt)
+bun --bun nx graph --file=graph.html                 # project graph
+```
+
+The Nx commands need bun, OpenTofu, Terragrunt, TFLint, Trivy, lychee, ShellCheck and shfmt on the `PATH`: install [Nix](https://nixos.org/download/) with flakes enabled and run the commands inside `nix develop` (or let direnv with nix-direnv load `.envrc`), then run `bun install --frozen-lockfile --ignore-scripts` once. `flake.nix` defines the tools and `flake.lock` pins them (nixpkgs-unstable); it is the source of truth for the dev shell and for CI, and Dependabot's `nix` ecosystem bumps it. A local tool that differs from the lock is stated in the pull request, and CI, which installs from the lock, decides. Nix is required locally. Each line runs a set of targets on every project that has them (`nx affected -t` or `nx run-many -t`, never a hand-written project list), so a new project is covered without a change; to run Nx by hand (`bun --bun nx ...`, never `npx`: the `--bun` flag keeps Nx on Bun even when `node` is installed), run it from the repository root inside the dev shell. A missing tool fails its target with "command not found". `tflint --init` downloads a ruleset from the GitHub API; set `GITHUB_TOKEN` if you hit its rate limit. CI installs Nix with `cachix/install-nix-action`, loads the dev shell with `nicknovitski/nix-develop` (no cache) and Nx with `bun install --frozen-lockfile --ignore-scripts`. Nx and the JavaScript dependencies are pinned by `bun.lock`, and Dependabot (`bun` ecosystem) bumps them. Node is still used only by GitHub's runtime for JavaScript actions and by the generated Nx agent files (see `AGENTS.md`).
