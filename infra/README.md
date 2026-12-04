@@ -410,12 +410,18 @@ settings file) overrides a hook's `ask`, so the repository adds none for
 gated commands and the owner should not either.
 
 **Fails safe.** The settings entry has `"onFailure": "block"` (Claude Code
-2.1.295 or later): if the hook crashes, times out (10 seconds) or Bun is not
-on the `PATH`, the `Bash` call is blocked. Unreadable input blocks; an error
-in the hook's own analysis blocks a command that mentions a gated tool and
-lets others through. The hook acts only in a session whose project or working
-directory is a checkout of this repository, uses no network, and answers in
-about 10 ms.
+2.1.295 or later): if the hook crashes, times out (10 seconds) or cannot start
+(no Bun and no Nix, or Nix with flakes turned off), the `Bash` call is
+blocked. The hook starts through `.github/scripts/dev-shell.sh`: inside the
+dev shell it runs Bun directly; outside it, it enters `nix develop` first,
+which adds about 0.2 s (about 1 s on the first call after tracked files
+change). After a fresh clone or a `flake.lock` bump, building the shell can
+outlast the timeout and block that call, so run `nix develop` once first.
+Unreadable input blocks; an error in the hook's own analysis blocks a command
+that mentions a gated tool and lets others through. The hook acts only in a
+session whose project or working directory is a checkout of this repository;
+the hook script itself uses no network and answers in about 10 ms (the
+launcher's `nix develop` may download the shell on a cold call, as above).
 
 ### Known bypasses
 
