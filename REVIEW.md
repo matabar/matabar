@@ -31,8 +31,9 @@ merge flow"). Keep it to review instructions; project context stays in
 - Skip what the `ci` jobs already enforce: formatting, lint, typecheck, tests,
   `validate`, `tflint`, `trivy`, the title form and scope, the branch name, the
   `nx.json` check. Do not repeat a failing job as a finding; say `ci` is red.
-  While `ci` is still running (`gh pr checks <n>`), wait for it before
-  approving.
+  While `ci` is still running (its check runs:
+  `gh api 'repos/matabar/matabar/commits/<sha>/check-runs?per_page=100'`), wait
+  for it before approving.
 
 ## What to check
 
@@ -64,31 +65,55 @@ merge flow"). Keep it to review instructions; project context stays in
      change is more than one line ("Commits"); the checks cover only the first
      line.
    - Documentation updated in the same pull request: `AGENTS.md`, the root
-     `README.md` and the `docs/` page (and README) of each project touched
-     ("Documentation"); a new root file is added to "Repository Layout".
+     `README.md` and the `docs/` page of each project touched (its README only
+     links there) ("Documentation"); a new root file is added to "Repository
+     Layout"; each fact has one home, linked rather than copied.
 
 ## Severity
 
+Every finding is one of three kinds. The rule for each kind is fixed here; the
+author does not choose it, and no finding is dropped.
+
 - **Important**: the change breaks behaviour, leaks data or a secret, breaks a
-  rule in `AGENTS.md`, or does not do what the issue asks. Blocks approval.
-- **Nit**: wording, naming, a small improvement. At most five, the most useful
-  first; never blocks.
-- **Pre-existing**: a real problem the change did not introduce. Report it as a
-  follow-up; never blocks.
+  rule in `AGENTS.md`, or does not do what the issue asks. It is fixed in the
+  pull request and blocks approval.
+- **Nit**: wording, naming, a small improvement inside the pull request's scope.
+  A correct nit is fixed in the same pull request, like any other in-scope
+  finding, and blocks approval until it is fixed. Nits are not deferred and not
+  capped.
+- **Out-of-scope**: a correct finding the change did not introduce, or that lies
+  outside the pull request's scope (a pre-existing problem included). If it
+  moves the repository in the right direction, the reviewer files a GitHub issue
+  for it, and lists the issue in its verdict. Never file a duplicate: before
+  filing, search the open and the closed issues. If an open issue covers the
+  finding, list that issue's number and link instead of filing. If a closed
+  issue covered it and the finding is still open, file a new issue that links
+  the closed one. Links only: the reviewer does not comment on issues. A filed
+  out-of-scope finding does not block approval. An out-of-scope finding that
+  does not move the repository in the right direction is not filed; the reviewer
+  lists it in its verdict with the reason. Either way it is never silently
+  dropped.
+
+Scope is decided by the reviewer, not by the author. The implementing agent
+fixes in-scope findings and cannot reclassify a finding as out of scope. If the
+author disagrees with a finding, it says so in its reply for the next review
+round, with the reason, and the reviewer decides in that round.
 
 ## What you return
 
 ```text
 Verdict: approve | changes requested
 Findings:
-- [Important|Nit|Pre-existing] path/to/file:line - what is wrong, and the concrete case where it fails or the rule it breaks
+- [Important|Nit|Out-of-scope] path/to/file:line - what is wrong, and the concrete case where it fails or the rule it breaks; for Out-of-scope, the issue filed or already open, as #n and its link
 ```
 
-`approve` only when there is no Important finding and the whole diff was read.
-Write `Findings: none` when empty. A finding without a file and line is not
-actionable; for the pull request body or a commit message, name that instead of
-a path. The author fixes the findings and asks for a fresh review; the reviewer
-does not fix them.
+`approve` only when there is no open Important or Nit finding, every
+Out-of-scope finding has an issue (filed now or already open) listed in the
+verdict, and the whole diff was read. Write `Findings: none` when empty. A
+finding without a file and line is not actionable; for the pull request body or
+a commit message, name that instead of a path. The author fixes the in-scope
+findings and asks for a fresh review; the author does not classify findings or
+file issues, and the reviewer does not fix anything.
 
 A mistake found twice goes into `AGENTS.md`, "Things agents get wrong" (Start
 here), in the pull request that fixes it, so the next change avoids it.

@@ -13,14 +13,16 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
 ## Layout
 
 - `app/`: the App Router routes and `globals.css` (the shadcn theme tokens set
-  to the page's terminal colours). Routes: `/` (landing page: Register and Log
-  in when signed out, the name and an Account link when signed in, and links to
-  the two text pages below; rendered per request), `/login`, `/logout` and
-  `/account`, the API routes under `app/api/` (see [Sign-in](#sign-in)),
-  `/privacy` (what sign-in stores, the one session cookie, self-service
-  deletion, no contact address by design), `/terms` (terms of use). The two text
-  pages share `app/_components/document.tsx`; they are the privacy and terms
-  links of the Google OAuth consent screen
+  to the page's terminal colours; where they move, and how the planned docs
+  share them, is this app's decision in
+  [Docs theme and navigation](docs-theme.md)). Routes: `/` (landing page:
+  Register and Log in when signed out, the name and an Account link when signed
+  in, and links to the two text pages below; rendered per request), `/login`,
+  `/logout` and `/account`, the API routes under `app/api/` (see
+  [Sign-in](#sign-in)), `/privacy` (what sign-in stores, the one session cookie,
+  self-service deletion, no contact address by design), `/terms` (terms of use).
+  The two text pages share `app/_components/document.tsx`; they are the privacy
+  and terms links of the Google OAuth consent screen
   ([#67](https://github.com/matabar/matabar/issues/67)).
   `/.well-known/security.txt` and `/api/csp-report` are described under
   [Security headers](#security-headers).
@@ -51,15 +53,15 @@ how other apps read it are described in [`packages/auth`](../packages/auth.md);
 the Identity Platform unit, the API key and the owner steps in
 [infrastructure docs](../infrastructure/sign-in.md).
 
-| Route                      | What it does                                                                                                                                                                                                                                                                                                                             |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /login?return=<url>`  | "Continue with Google": the Firebase JS SDK signs in in a popup (in-memory persistence, nothing kept in the browser), posts the ID token to `/api/session`, then goes to `return`. Signed-in visitors go straight to `return`. The first sign-in creates the account.                                                                    |
-| `POST /api/session`        | JSON `{ idToken }`. Exchanges it for a 14-day session cookie (`createSessionCookie`) and sets it for `matabar.online` and its subdomains. Rejects a request whose `Origin` is not `https://matabar.online` (403), and a sign-in older than five minutes (`auth_time`, 401).                                                              |
-| `GET /logout?return=<url>` | A confirmation page with a "Log out" form (a state change, so not a plain link).                                                                                                                                                                                                                                                         |
-| `POST /api/logout`         | Form field `return`. Checks `Origin`, revokes the user's sessions (`accounts:update` with `validSince` now), clears the cookie, and redirects to `return`.                                                                                                                                                                               |
-| `GET /account`             | Name and email from the session cookie, a link to log out, and **Delete account** (a form with a required confirmation box). Signed-out visitors go to `/login?return=…/account`.                                                                                                                                                        |
-| `POST /api/account/delete` | Form field `confirm=delete`. Checks `Origin`, then checks the session is not revoked (`accounts:lookup`: the user exists, is not disabled, and `auth_time` is not before `validSince`), deletes the user (`accounts:delete`), clears the cookie and goes to `/?deleted=1`. A revoked session only loses its cookie and goes to `/login`. |
-| `GET /api/me`              | "Who am I": `{ "user": { uid, name, email, picture } }` or `{ "user": null }`, never cached. Apps on subdomains verify the cookie themselves with `@workspace/auth` instead.                                                                                                                                                             |
+| Route                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /login?return=<url>`  | "Continue with Google": the Firebase JS SDK signs in in a popup (in-memory persistence, nothing kept in the browser), posts the ID token to `/api/session`, then goes to `return`. Signed-in visitors go straight to `return`. When `return` is present, a `role="status"` line says why the visitor is here ("Log in to see your account." for `/account`, "Log in to continue." otherwise); it is chosen from a fixed list by the checked return path, and the query text is never shown. The first sign-in creates the account. |
+| `POST /api/session`        | JSON `{ idToken }`. Exchanges it for a 14-day session cookie (`createSessionCookie`) and sets it for `matabar.online` and its subdomains. Rejects a request whose `Origin` is not `https://matabar.online` (403), and a sign-in older than five minutes (`auth_time`, 401).                                                                                                                                                                                                                                                        |
+| `GET /logout?return=<url>` | A confirmation page with a "Log out" form (a state change, so not a plain link).                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `POST /api/logout`         | Form field `return`. Checks `Origin`, revokes the user's sessions (`accounts:update` with `validSince` now), clears the cookie, and redirects to `return`.                                                                                                                                                                                                                                                                                                                                                                         |
+| `GET /account`             | Name and email from the session cookie, a **Log out** button (a form posting to `/api/logout`) and, in a bordered danger zone, **Delete account** (a form with a required confirmation box). Signed-out visitors go to `/login?return=…/account`.                                                                                                                                                                                                                                                                                  |
+| `POST /api/account/delete` | Form field `confirm=delete`. Checks `Origin`, then checks the session is not revoked (`accounts:lookup`: the user exists, is not disabled, and `auth_time` is not before `validSince`), deletes the user (`accounts:delete`), clears the cookie and goes to `/?deleted=1`. A revoked session only loses its cookie and goes to `/login`.                                                                                                                                                                                           |
+| `GET /api/me`              | "Who am I": `{ "user": { uid, name, email, picture } }` or `{ "user": null }`, never cached. Apps on subdomains verify the cookie themselves with `@workspace/auth` instead.                                                                                                                                                                                                                                                                                                                                                       |
 
 Every `return` goes through `safeReturnUrl`: only `https://` addresses on
 `matabar.online` or a subdomain, anything else gives the home page.
@@ -208,12 +210,12 @@ mode on Bun 1.4 in this image. The only `node` in the image is the symlink to
 
 `.github/workflows/deploy-home.yml` deploys on every push to `main` that changes
 the app, `packages/ui`, `packages/auth`, the root `package.json`, `bun.lock` or
-`tsconfig.common.json` (not this README), and on manual dispatch from the
-Actions tab (use it for the first deploy and to redeploy; run it from `main`, a
-dispatch from another branch is skipped). It builds the image from the
-Dockerfile, pushes it to Artifact Registry tagged with the commit SHA, and
-deploys it as a new Cloud Run revision of the service `home` in `europe-west4`.
-All of it uses published, SHA-pinned actions (`google-github-actions/auth`,
+`tsconfig.common.json` (not its README), and on manual dispatch from the Actions
+tab (use it for the first deploy and to redeploy; run it from `main`, a dispatch
+from another branch is skipped). It builds the image from the Dockerfile, pushes
+it to Artifact Registry tagged with the commit SHA, and deploys it as a new
+Cloud Run revision of the service `home` in `europe-west4`. All of it uses
+published, SHA-pinned actions (`google-github-actions/auth`,
 `docker/login-action`, `docker/setup-buildx-action`, `docker/build-push-action`,
 `google-github-actions/deploy-cloudrun`) with no custom code and no Nx, so the
 job holds credentials but runs no repository code beyond the Docker build.

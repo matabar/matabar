@@ -42,8 +42,9 @@ Conventions, "Local checks", and `docs/development/nx-and-checks.md`):
 - When a check or test fails, fix the code, not the test: never weaken, skip or
   delete a test, check or rule to make it pass. Change a test only when the
   intended behaviour changed, and say so in the plan.
-- Docs are part of done: the README of each project you touched, and this file
-  when a rule changes (Documentation).
+- Docs are part of done: the `docs/` page of each project you touched (and its
+  short README if the link changed), and this file when a rule changes
+  (Documentation).
 - Then review and merge, in this order: the `verifier` subagent re-runs the
   checks in the Verification section and compares; the `reviewer` subagent
   reviews by `REVIEW.md`; squash-merge only on `approve` and a green `ci`. The
@@ -79,7 +80,10 @@ mistake made twice is added here in the same pull request that fixes it):
   by parsing its usual forms, and five review rounds of #158 found bypasses: for
   a wrapper with many forms, check every command it could run plus a
   tool-and-verb backstop, and test flags after the installable, expressions and
-  package-name aliases.
+  package-name aliases. #199 missed xargs option forms twice (a bare
+  `--replace`, then `-rI{}`, `-i%` and `--repl=`): parse a wrapper's options as
+  its own getopt does (grouped short options, attached and optional values,
+  long-option prefixes) and test each form.
 
 ## Core Principles
 
@@ -214,8 +218,9 @@ mistake made twice is added here in the same pull request that fixes it):
     them): `getting-started/`, `development/`, `infrastructure/` (one page per
     topic of the infra stack), `apps/<name>.md` and `packages/<name>.md`. Each
     project keeps a short README (`infra/README.md`, `apps/home/README.md`, one
-    per new `apps/<name>` or `packages/<name>`) that links to its pages;
-    project-specific docs, runbooks and commands go in `docs/`. The root
+    per new `apps/<name>` or `packages/<name>`) that only links to its `docs/`
+    page; project-specific docs, runbooks and commands go in `docs/`, never in
+    the README. Each fact has one home: link to it, do not copy it. The root
     `README.md` stays a short map: what the repo is, the layout, a summary of
     the contribution workflow, and links into `docs/`. Update the page of the
     project you change.
@@ -500,12 +505,12 @@ mistake made twice is added here in the same pull request that fixes it):
 - **CI skill**: `.claude/skills/ci-workflow/SKILL.md` is a checklist for adding
   or changing a workflow, job, step, composite action or CI script. It points to
   the rules in this section, in "PR Checks", "Nx in credentialed jobs" and "Unit
-  selection" and in the READMEs, and never restates them. If the skill and these
-  files disagree, the files win. Change a rule here, not in the skill; update
-  the skill only when a section it names moves or is renamed, in the same pull
-  request. It is advisory; the `ci` jobs (including `nx-config`) and review stay
-  the backstop. Agents that do not load Claude Code skills read it as a plain
-  checklist.
+  selection" and in the `docs/` pages, and never restates them. If the skill and
+  these files disagree, the files win. Change a rule here, not in the skill;
+  update the skill only when a section it names moves or is renamed, in the same
+  pull request. It is advisory; the `ci` jobs (including `nx-config`) and review
+  stay the backstop. Agents that do not load Claude Code skills read it as a
+  plain checklist.
 
 ## Workflow & Git
 
@@ -527,9 +532,11 @@ mistake made twice is added here in the same pull request that fixes it):
     verification output); see "The plan lives in the pull request body" under
     Planning & Strategy.
   - **Review**: Every pull request is reviewed against `REVIEW.md` at the root
-    (what to check, severity, the verdict format), by a person or by an agent
-    that did not write the change. The author never approves its own work.
-    Change what reviews check there, not in a reviewer's brief.
+    (what to check, the findings and their scope, the verdict format), by a
+    person or by an agent that did not write the change. The author never
+    approves its own work. Change what reviews check there, not in a reviewer's
+    brief; the rules for findings and out-of-scope issues are in `REVIEW.md`,
+    "Severity" and "What you return".
   - **Review and merge flow**: implement, then run the checked-in `verifier`
     subagent (it re-runs the checks named in the Verification section and
     reports whether the real output matches; it never fixes), then the
@@ -652,13 +659,16 @@ mistake made twice is added here in the same pull request that fixes it):
   `git diff --no-index` or `git blame --contents` print any file, denied ones
   included). Allow only exact read-only or check commands; Claude Code merges
   the lists with user and managed settings, and a deny anywhere wins. Keep the
-  block when refreshing the generated files. **Node exception**: the generated
-  `monitor-ci` skill under `.agents/skills` still calls `node` because Nx does
-  not switch to Bun; it is left as generated. The other Node use is GitHub's own
-  runtime for JavaScript actions (`actions/checkout`,
-  `google-github-actions/auth` and so on), which this repo cannot replace. Do
-  not hand-edit the generated files or the block between the `nx configuration`
-  markers below (the `protect-files` hook refuses such edits).
+  block when refreshing the generated files. `CLAUDE.md` holds only the
+  `@AGENTS.md` import, inside the `nx configuration` markers: Nx then writes its
+  rules into `AGENTS.md` and leaves `CLAUDE.md` alone, so there is one copy.
+  **Node exception**: the generated `monitor-ci` skill under `.agents/skills`
+  still calls `node` because Nx does not switch to Bun; it is left as generated.
+  The other Node use is GitHub's own runtime for JavaScript actions
+  (`actions/checkout`, `google-github-actions/auth` and so on), which this repo
+  cannot replace. Do not hand-edit the generated files or the block between the
+  `nx configuration` markers below (the `protect-files` hook refuses such
+  edits).
 - **Claude Code hooks**: Deterministic guardrails behind the skills, registered
   in the `hooks` block of `.claude/settings.json` (hand-written, like
   `permissions`; keep it when refreshing the generated files). Each hook is one
@@ -727,19 +737,23 @@ mistake made twice is added here in the same pull request that fixes it):
   `.claude/skills/<name>/SKILL.md` (today `terragrunt-unit` and `ci-workflow`),
   never under `.agents/skills` or another generated directory, so
   `nx configure-ai-agents` never overwrites them. A skill points to the rule's
-  source (`AGENTS.md`, a project README) instead of copying it.
+  source (`AGENTS.md`, a `docs/` page) instead of copying it.
 - **Repository-owned subagents**: Claude Code subagents for this repository live
   under `.claude/agents/<name>.md` (today `reviewer` and `verifier`). Each has a
   `name`, a `description` that says when to use it, and a `tools` list limited
-  to what the job needs: `reviewer` reads only (the read-only `gh` and `git`
-  commands that `permissions.allow` lists); `verifier` runs only the check
-  commands that `permissions.allow` lists, plus reads. Neither edits, commits,
-  pushes, merges or changes cloud or GitHub state. `tools` cannot limit Bash to
-  some commands, so both keep `Bash` and rely on the project `permissions`
-  (subagents inherit them: in default mode anything outside `allow` prompts, and
-  a deny wins) and on their instructions, which are the only limit when the
-  parent session runs in auto, `acceptEdits` or `bypassPermissions` mode (the
-  subagent takes the parent's mode); `Edit`, `Write` and `NotebookEdit` are in
+  to what the job needs: `reviewer` reads the pull request and the repository
+  (the read-only `gh` and `git` commands that `permissions.allow` lists, plus
+  the REST reads its definition names); `verifier` runs only the check commands
+  that `permissions.allow` lists, plus reads. Neither edits, commits, pushes,
+  merges, comments on a pull request or changes cloud or GitHub state; the
+  reviewer's one write is the out-of-scope issue (a REST `POST` to
+  `repos/matabar/matabar/issues`, only for an Out-of-scope finding, as
+  `REVIEW.md` and its definition say). `tools` cannot limit Bash to some
+  commands, so both keep `Bash` and rely on the project `permissions` (subagents
+  inherit them: in default mode anything outside `allow` prompts, and a deny
+  wins) and on their instructions, which are the only limit when the parent
+  session runs in auto, `acceptEdits` or `bypassPermissions` mode (the subagent
+  takes the parent's mode); `Edit`, `Write` and `NotebookEdit` are in
   `disallowedTools`. A session invokes one by name (for example "use the
   reviewer subagent on pull request 151", `@agent-reviewer`, or the Agent tool
   with `subagent_type` set to the name); Claude Code watches `.claude/agents/`
