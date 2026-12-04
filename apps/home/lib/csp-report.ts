@@ -101,7 +101,10 @@ export function parseCspReports(body: unknown): CspViolation[] {
   return violations.slice(0, MAX_REPORTS_PER_REQUEST);
 }
 
-/** The body as text, or undefined once it grows past `limit` bytes. */
+/**
+ * The body as text, or undefined once it grows past `limit` bytes or the
+ * upload fails.
+ */
 async function readCapped(
   request: Request,
   limit: number,
@@ -111,15 +114,20 @@ async function readCapped(
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for (;;) {
-    const {done, value} = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      return;
+  try {
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel();
+        return;
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+  } catch {
+    // The client went away mid-upload: nothing to log.
+    return;
   }
   return new TextDecoder().decode(Buffer.concat(chunks));
 }

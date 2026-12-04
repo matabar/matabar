@@ -214,6 +214,22 @@ describe('CSP reports', () => {
     expect((await post('[{"type":"csp-violation","body":null}]')).status).toBe(
       204,
     );
+    const broken = new ReadableStream({
+      pull(controller) {
+        controller.error(new Error('connection reset'));
+      },
+    });
+    expect(
+      (
+        await receiveCspReport(
+          new Request('https://matabar.online/api/csp-report', {
+            method: 'POST',
+            body: broken,
+          }),
+          {log: line => lines.push(line)},
+        )
+      ).status,
+    ).toBe(204);
     expect(lines).toEqual([]);
   });
 });
