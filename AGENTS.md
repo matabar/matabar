@@ -165,13 +165,16 @@ mistake made twice is added here in the same pull request that fixes it):
   is installed by it; the glue scripts `nx-affected-projects.sh`,
   `find-open-issue.sh` and `render-drift-issue.sh` (they write workflow outputs,
   call `gh`, or render the drift issue body in the `issue` job of `drift.yml`,
-  which installs no Nx); the glue script `nix-drop-access-token.sh` (it removes
-  the job token that `cachix/install-nix-action` writes into the Nix
-  configuration, once the dev shell is realised, and fails if the configuration
-  is missing); the `nx.json` config check `check-nx-config.sh` (it guards Nx's
-  own configuration, so it must not run Nx); the Lefthook hooks (`lefthook.yml`:
-  in `pre-commit` the refuse-commits-on-`main` guard and `format-staged.sh`,
-  which skips unsafe paths and then calls `infra:fmt-fix`; in `commit-msg`
+  which installs no Nx); the glue script `delete-leftover-branches.sh` (the
+  `cleanup` job of `branch-cleanup.yml`, which deletes leftover branches with
+  the job token and installs no Nx, see `docs/development/branch-cleanup.md`);
+  the glue script `nix-drop-access-token.sh` (it removes the job token that
+  `cachix/install-nix-action` writes into the Nix configuration, once the dev
+  shell is realised, and fails if the configuration is missing); the `nx.json`
+  config check `check-nx-config.sh` (it guards Nx's own configuration, so it
+  must not run Nx); the Lefthook hooks (`lefthook.yml`: in `pre-commit` the
+  refuse-commits-on-`main` guard and `format-staged.sh`, which skips unsafe
+  paths and then calls `infra:fmt-fix`; in `commit-msg`
   `check-commit-message.sh`; in `pre-push` `check-branch-name.sh`; hook glue);
   the convention scripts `check-branch-name.sh` (also the `branch` job) and
   `check-commit-message.sh` (also the `title` job; plain bash, so they run
@@ -588,6 +591,10 @@ mistake made twice is added here in the same pull request that fixes it):
     the definition text and `REVIEW.md`, and says so in the pull request.
   - **Stack dependent work**. Branch from the previous PR and target that
     branch. Independent work branches from `main`.
+  - **Leftover branches**: never delete branches by hand or ask the owner to.
+    The `Branch cleanup` workflow deletes them by the rule in
+    `docs/development/branch-cleanup.md`; keep a pull request open (a draft is
+    enough) for a branch that must outlive a day without a push or commit.
   - **NO DIRECT COMMITS TO MAIN**: Committing directly to the `main` branch is
     strictly forbidden.
   - **Enforcement**: The `protect-main` ruleset requires pull requests. The
