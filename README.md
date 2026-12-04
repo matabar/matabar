@@ -30,7 +30,7 @@ The guides live under [`docs/`](docs/index.md), grouped by audience:
 - [Contributing](docs/development/contributing.md), [Nx and pull request
   checks](docs/development/nx-and-checks.md), [Adding a
   project](docs/development/adding-a-project.md), [Git
-  hook](docs/development/git-hook.md) and [AI agent
+  hooks](docs/development/git-hook.md) and [AI agent
   conventions](docs/development/ai-agents.md).
 - [Infrastructure](docs/infrastructure/index.md): state, bootstrap, the
   approval gate, DNS, CI identities, Cloud Run, sign-in and what stays outside
