@@ -4,11 +4,11 @@
 # is not the default branch, not protected, not the head or the base of an
 # open pull request, and either
 #   - still points at the head commit of a closed or merged pull request from
-#     the same repository, or
+#     the same repository and was not pushed after it closed, or
 #   - has had no push and no commit for MIN_IDLE_HOURS (the newer of its last
 #     push, from the repository activity API, and its head commit date).
 # Each deletion is a `git push` with a lease on the commit the run saw, so a
-# push that lands during the run is never lost, and it is logged with that
+# push that moves the branch during the run is not lost, and it is logged with that
 # commit, so a branch can be restored with
 # `git push origin <sha>:refs/heads/<name>`. Any failed API call stops the
 # run before it deletes anything it could not check. Run from a checkout of
@@ -45,43 +45,51 @@ encode_ref() {
 }
 
 #######################################
-# Prints the latest of a branch's last push and its head commit date.
+# Prints when a branch was last pushed, from the repository activity API.
 # Globals:
 #   REPO
 # Arguments:
 #   Branch name.
-#   Head commit SHA.
+# Outputs:
+#   Seconds since the epoch to stdout, 0 when the API has no push for it.
+#######################################
+last_push() {
+  local ref
+  local pushed
+
+  ref="$(encode_ref "$1")"
+  pushed="$(gh api "repos/${REPO}/activity?ref=refs/heads/${ref}&per_page=1" \
+    --jq '.[0].timestamp // empty')"
+  if [[ -z "${pushed}" ]]; then
+    echo 0
+    return 0
+  fi
+  date -d "${pushed}" +%s
+}
+
+#######################################
+# Prints a commit's committer date.
+# Globals:
+#   REPO
+# Arguments:
+#   Commit SHA.
 # Outputs:
 #   Seconds since the epoch to stdout.
 #######################################
-last_activity() {
-  local name="$1"
-  local sha="$2"
-  local ref
+commit_date() {
   local committed
-  local pushed
-  local latest
-  local pushed_at
 
-  ref="$(encode_ref "${name}")"
-  committed="$(gh api "repos/${REPO}/commits/${sha}" --jq '.commit.committer.date')"
-  pushed="$(gh api "repos/${REPO}/activity?ref=refs/heads/${ref}&per_page=1" \
-    --jq '.[0].timestamp // empty')"
-  latest="$(date -d "${committed}" +%s)"
-  if [[ -n "${pushed}" ]]; then
-    pushed_at="$(date -d "${pushed}" +%s)"
-    if ((pushed_at > latest)); then
-      latest="${pushed_at}"
-    fi
-  fi
-  echo "${latest}"
+  committed="$(gh api "repos/${REPO}/commits/$1" --jq '.commit.committer.date')"
+  date -d "${committed}" +%s
 }
 
 #######################################
 # Deletes one branch, or logs it in a dry run. Right before, it checks again
 # that the branch has not moved and that no open pull request uses it, in
-# case one was opened during the run; the push's lease covers what happens
-# after that check.
+# case one was opened during the run; the push's lease then refuses the
+# deletion if the branch moved after that check. A pull request opened in
+# the moment between the check and the push is not caught; the log keeps
+# the commit for a restore.
 # Globals:
 #   REPO (also read by jq as env.REPO)
 #   DRY_RUN
@@ -101,8 +109,15 @@ delete_branch() {
   local current
   local open
 
+  # matching-refs answers [] rather than 404 for a branch deleted meanwhile.
   ref="$(encode_ref "${name}")"
-  current="$(gh api "repos/${REPO}/branches/${ref}" --jq '.commit.sha')"
+  current="$(BRANCH="refs/heads/${name}" \
+    gh api "repos/${REPO}/git/matching-refs/heads/${ref}" \
+    --jq '.[] | select(.ref == env.BRANCH) | .object.sha')"
+  if [[ -z "${current}" ]]; then
+    echo "Skipped ${name}: already deleted."
+    return 0
+  fi
   open="$(BRANCH="${name}" gh api "repos/${REPO}/pulls?state=open&per_page=100" \
     --paginate \
     --jq '.[] | select(.head.ref == env.BRANCH or .base.ref == env.BRANCH) | .number')"
@@ -122,6 +137,18 @@ delete_branch() {
   echo "- deleted \`${name}\` at \`${sha}\`: ${reason}" >> "${SUMMARY}"
 }
 
+#######################################
+# Lists the branches and open and closed pull requests, then keeps or
+# deletes each branch by the rule in the header.
+# Globals:
+#   REPO
+#   MIN_IDLE_HOURS
+#   SUMMARY
+# Arguments:
+#   None.
+# Outputs:
+#   One log line per branch to stdout; deletions to the job summary.
+#######################################
 main() {
   local default_branch
   local in_use
@@ -131,7 +158,10 @@ main() {
   local name
   local sha
   local protected
+  local match
   local pr
+  local closed_at
+  local pushed
   local last
   local idle_hours
 
@@ -139,11 +169,11 @@ main() {
   # Heads and bases of open pull requests from this repository, one per line.
   in_use="$(gh api "repos/${REPO}/pulls?state=open&per_page=100" --paginate \
     --jq '.[] | (select(.head.repo.full_name == env.REPO) | .head.ref), .base.ref')"
-  # "<branch> <sha> <number>" for each closed or merged pull request from this
-  # repository; a branch name has no spaces.
+  # "<branch> <sha> <number> <closed_at>" for each closed or merged pull
+  # request from this repository; a branch name has no spaces.
   closed="$(gh api "repos/${REPO}/pulls?state=closed&per_page=100" --paginate \
     --jq '.[] | select(.head.repo.full_name == env.REPO)
-      | "\(.head.ref) \(.head.sha) \(.number)"')"
+      | "\(.head.ref) \(.head.sha) \(.number) \(.closed_at)"')"
   branches="$(gh api "repos/${REPO}/branches?per_page=100" --paginate \
     --jq '.[] | [.name, .commit.sha, (.protected | tostring)] | @tsv')"
   now="$(date +%s)"
@@ -158,13 +188,25 @@ main() {
       echo "Kept ${name}: an open pull request uses it."
       continue
     fi
-    pr="$(awk -v name="${name}" -v sha="${sha}" \
-      '$1 == name && $2 == sha { print $3; exit }' <<< "${closed}")"
-    if [[ -n "${pr}" ]]; then
-      delete_branch "${name}" "${sha}" "pull request #${pr} is closed or merged"
-      continue
+    pushed="$(last_push "${name}")"
+    # The latest closed pull request at this commit, if any.
+    match="$(awk -v name="${name}" -v sha="${sha}" \
+      '$1 == name && $2 == sha { print $3, $4 }' <<< "${closed}" \
+      | sort -k2,2 | tail -n 1)"
+    if [[ -n "${match}" ]]; then
+      pr="${match%% *}"
+      closed_at="$(date -d "${match#* }" +%s)"
+      # A push after the close (a restore of the same commit) falls to the
+      # idle rule, so a restored branch is kept for the idle window.
+      if ((pushed <= closed_at)); then
+        delete_branch "${name}" "${sha}" "pull request #${pr} is closed or merged"
+        continue
+      fi
     fi
-    last="$(last_activity "${name}" "${sha}")"
+    last="$(commit_date "${sha}")"
+    if ((pushed > last)); then
+      last="${pushed}"
+    fi
     idle_hours="$(((now - last) / 3600))"
     if ((idle_hours >= MIN_IDLE_HOURS)); then
       delete_branch "${name}" "${sha}" "no push or commit for ${idle_hours} hours"
