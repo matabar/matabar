@@ -60,13 +60,81 @@ const DANGEROUS_VERBS = new Set([
   "infra:bootstrap-apply",
   "infra:tg",
 ]);
-// GNU sed's `e` command, best effort: at the start of the script or after
-// `;`, a newline, `{`, `}`, `!` or an address (a line number, `$`, a
-// `/regex/` with or without its `I`/`M` modifier), with or without a space
-// before its command (`1eterragrunt apply` is accepted by GNU sed).
-const SED_EXEC = /(?:^|[;\n{}!$\d/,IM])\s*e/;
-// The `e` flag of `s`: `s<d>...<d>...<d>` followed by flags that include e.
-const SED_S_EXEC = /s([^\s\\\w])(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1[a-zA-Z0-9]*e/;
+// Whether a sed script can run a shell command: the `e` command, or the `e`
+// flag of `s`. It walks the script command by command (addresses, `/regex/`
+// and `\cREGEXc` included, `s` and `y` arguments skipped), so an `e` inside a
+// regex or a replacement does not count. Unreadable input counts as true.
+function sedRunsCommand(script: string): boolean {
+  let i = 0;
+  const n = script.length;
+  const delimited = (d: string): boolean => {
+    // From just after an opening delimiter to just after the closing one.
+    while (i < n && script[i] !== d) {
+      if (script[i] === "\\") i++;
+      i++;
+    }
+    if (i >= n) return false;
+    i++;
+    return true;
+  };
+  const address = (): boolean => {
+    if (script[i] === "/" || script[i] === "\\") {
+      const d = script[i] === "/" ? "/" : script[i + 1];
+      i += script[i] === "/" ? 1 : 2;
+      if (d === undefined || !delimited(d)) return false;
+      while (script[i] === "I" || script[i] === "M") i++;
+    } else {
+      while (i < n && /[0-9$~+]/.test(script[i])) i++;
+    }
+    return true;
+  };
+  while (i < n) {
+    while (i < n && /[\s;{}]/.test(script[i])) i++;
+    if (i >= n) break;
+    if (!address()) return true;
+    while (script[i] === " ") i++;
+    if (script[i] === ",") {
+      i++;
+      while (script[i] === " ") i++;
+      if (!address()) return true;
+    }
+    while (i < n && /[\s!]/.test(script[i])) i++;
+    const c = script[i++];
+    if (c === undefined) break;
+    if (c === "e") return true;
+    if (c === "s" || c === "y") {
+      const d = script[i++];
+      if (d === undefined || d === "\n" || d === "\\") return true;
+      if (!delimited(d) || !delimited(d)) return true;
+      if (c === "s") {
+        const flags = script.slice(i).match(/^[a-zA-Z0-9]*/)?.[0] ?? "";
+        if (flags.includes("e")) return true;
+        i += flags.length;
+        // A `w` flag takes a file name to the end of the line.
+        if (flags.includes("w")) while (i < n && script[i] !== "\n") i++;
+      }
+      continue;
+    }
+    if ("aicrRwW".includes(c)) {
+      // Text or a file name to the end of the line.
+      while (i < n && script[i] !== "\n") i++;
+      continue;
+    }
+    if (":btT".includes(c)) {
+      // A label to `;` or the end of the line.
+      while (i < n && script[i] !== "\n" && script[i] !== ";") i++;
+      continue;
+    }
+    if ("qQlL".includes(c)) {
+      while (i < n && /[ 0-9]/.test(script[i])) i++;
+      continue;
+    }
+    // One-letter commands (p, d, n, N, g, G, h, H, x, D, P, z, F, =, #...).
+    if (c === "#") while (i < n && script[i] !== "\n") i++;
+  }
+  return false;
+}
+
 // Programs whose arguments are data, never a command to run.
 const DATA_PROGRAMS = new Set(
   (
@@ -632,11 +700,16 @@ class Analyser {
     for (let k = 0; k < rest.length; k++) {
       const w = rest[k];
       const t = w.text;
+      if (t === "--") {
+        // `--` ends the options: the rest are operands.
+        positional.push(...rest.slice(k + 1));
+        break;
+      }
       const long = t.match(/^--([a-z-]+)(?:=(.*))?$/s);
       if (long) {
         const name = long[1];
         const value = long[2];
-        if (name.length >= 2 && "expression".startsWith(name)) {
+        if ("expression".startsWith(name)) {
           explicit = true;
           if (value !== undefined) scripts.push({ ...w, text: value });
           else if (rest[k + 1]) scripts.push(rest[++k]);
@@ -667,13 +740,14 @@ class Analyser {
             if (t.slice(c + 1) === "") k++;
             break;
           }
+          if (ch === "i") break; // the rest is the backup suffix
         }
         continue;
       }
       positional.push(w);
     }
     if (!explicit && !fromFile && positional.length > 0) scripts.push(positional[0]);
-    const runs = fromFile || scripts.some((x) => x.dynamic || SED_EXEC.test(x.text) || SED_S_EXEC.test(x.text));
+    const runs = fromFile || scripts.some((x) => x.dynamic || sedRunsCommand(x.text));
     const all = [this.raw, ...seg.bodies].join("\n");
     if (runs && GATED_NAME.test(all)) this.gate(words, "a sed script that can run a command (the e command or flag) in a line that mentions a gated tool");
   }
@@ -682,7 +756,7 @@ class Analyser {
   scan(rest: Word[]): void {
     for (let j = 0; j < rest.length; j++) {
       const b = basename(rest[j].text);
-      if (KNOWN_PROGRAMS.has(b) || SHELLS.has(b)) {
+      if (KNOWN_PROGRAMS.has(b) || SHELLS.has(b) || b === "sed" || b === "gsed") {
         this.program(rest.slice(j), { words: rest.slice(j), bodies: [], pipedIn: false }, false, new Map());
         return;
       }
