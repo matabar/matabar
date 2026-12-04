@@ -647,33 +647,32 @@ mistake made twice is added here in the same pull request that fixes it):
   `bun --bun nx` check commands for each tool group and each project's check
   targets by name, `nx show`, a few exact read-only `git` commands such as
   `git status` and `git diff` with no arguments, the `gh` view, list, diff and
-  checks subcommands, and the reviewer subagent's REST calls: `gh api -X GET` on
-  this repository's pull requests, issues, issue lists and check runs, and
-  `gh api -X POST` on its issues to file an out-of-scope finding).
+  checks subcommands, and the reviewer subagent's REST reads: `gh api -X GET` on
+  this repository's pull requests, issues, issue lists and check runs).
   `bun run check` and `bun run check:all` only run the two Nx commands; they
   install nothing. `ask` makes those `gh api` rules prompt again when the rest
-  of the line sets another method or, for the issue `POST`, reads a file (`-F`,
-  `--field`, `--input`), because `*` in a Bash rule matches any text. The
-  approval gate still asks for the issue `POST`, like any `gh api` write, so
-  filing an issue prompts until the gate exempts it. `deny` is the secret-file
-  list under Secrets. Nothing else that installs, and nothing that applies,
-  deploys, pushes, merges or changes cloud or GitHub state is allowed: no
-  `infra:plan`, `infra:apply`, `infra:tg`, bootstrap or `fmt-fix` target, no
-  wildcard `nx run`, no other `gh api` call, no `gcloud` or `git push`, and no
-  `git` wildcard (`git diff`, `log` and `show` take `--output=<file>`, and
-  `git diff --no-index` or `git blame --contents` print any file, denied ones
-  included). Allow only exact read-only or check commands; Claude Code merges
-  the lists with user and managed settings, and a deny anywhere wins. Keep the
-  block when refreshing the generated files. `CLAUDE.md` holds only the
-  `@AGENTS.md` import, inside the `nx configuration` markers: Nx then writes its
-  rules into `AGENTS.md` and leaves `CLAUDE.md` alone, so there is one copy.
-  **Node exception**: the generated `monitor-ci` skill under `.agents/skills`
-  still calls `node` because Nx does not switch to Bun; it is left as generated.
-  The other Node use is GitHub's own runtime for JavaScript actions
-  (`actions/checkout`, `google-github-actions/auth` and so on), which this repo
-  cannot replace. Do not hand-edit the generated files or the block between the
-  `nx configuration` markers below (the `protect-files` hook refuses such
-  edits).
+  of the line sets another method or another host, adds a header, or reads a
+  local file into the request (`-F`, `--field`, `--input`), because `*` in a
+  Bash rule matches any text. The reviewer's issue `POST` is not allowed: the
+  approval gate covers it, and its page says no allow rule is added for a gated
+  command. `deny` is the secret-file list under Secrets. Nothing else that
+  installs, and nothing that applies, deploys, pushes, merges or changes cloud
+  or GitHub state is allowed: no `infra:plan`, `infra:apply`, `infra:tg`,
+  bootstrap or `fmt-fix` target, no wildcard `nx run`, no other `gh api` call,
+  no `gcloud` or `git push`, and no `git` wildcard (`git diff`, `log` and `show`
+  take `--output=<file>`, and `git diff --no-index` or `git blame --contents`
+  print any file, denied ones included). Allow only exact read-only or check
+  commands; Claude Code merges the lists with user and managed settings, and a
+  deny anywhere wins. Keep the block when refreshing the generated files.
+  `CLAUDE.md` holds only the `@AGENTS.md` import, inside the `nx configuration`
+  markers: Nx then writes its rules into `AGENTS.md` and leaves `CLAUDE.md`
+  alone, so there is one copy. **Node exception**: the generated `monitor-ci`
+  skill under `.agents/skills` still calls `node` because Nx does not switch to
+  Bun; it is left as generated. The other Node use is GitHub's own runtime for
+  JavaScript actions (`actions/checkout`, `google-github-actions/auth` and so
+  on), which this repo cannot replace. Do not hand-edit the generated files or
+  the block between the `nx configuration` markers below (the `protect-files`
+  hook refuses such edits).
 - **Claude Code hooks**: Deterministic guardrails behind the skills, registered
   in the `hooks` block of `.claude/settings.json` (hand-written, like
   `permissions`; keep it when refreshing the generated files). Each hook is one

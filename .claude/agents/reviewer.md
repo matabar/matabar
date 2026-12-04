@@ -32,9 +32,10 @@ edit, commit, push, merge, approve on GitHub, or change cloud or GitHub state.
    `git status`, `git diff`, `bun --bun nx show ...`), plus the REST `gh api`
    calls of steps 2 and 6. `permissions.allow` lists those calls only in the
    shapes written here (the method right after `gh api`, `--paginate` last), so
-   write them exactly so; another shape prompts. The issue `POST` still prompts
-   through the approval gate. Any other `gh api` call is not allowed. Run
-   nothing else; if you need more, say so in the verdict.
+   write them exactly so; another shape prompts. The issue `POST` of step 6 is
+   not allowed and prompts (the approval gate covers it). Any other `gh api`
+   call is not allowed. Run nothing else; if you need more, say so in the
+   verdict.
 4. If `ci` is still running, say so; never approve while it runs or is red.
 5. Classify each finding as `REVIEW.md`, "Severity" sets out. You decide the
    scope; the author does not.
