@@ -10,7 +10,7 @@
 // The command is parsed as shell: chains (`;`, `&&`, `||`, `|`, newlines),
 // subshells, `$(...)` and backticks (also inside double quotes and unquoted
 // heredocs), quoting and escapes, `env`/`sudo`/`timeout`/`xargs`-style
-// wrappers, `mise exec --`, `bun --bun`/`bunx`/`npx`, and `sh -c`/`eval`
+// wrappers, `bun --bun`/`bunx`/`npx`, and `sh -c`/`eval`
 // strings. `nix`, `nix-shell` and `direnv` are not parsed: every
 // command their line could run is checked, a word none of those covers
 // asks when it mentions a gated tool, and the line asks when it names a
@@ -539,9 +539,6 @@ class Analyser {
         return this.command(skipFlags(rest, ["-n", "-d", "--interval", "--differences"]).map((x) => x.text).join(" "), strict);
       case "eval":
         return this.command(rest.map((x) => x.text).join(" "), strict);
-      case "mise":
-      case "rtx":
-        return this.mise(rest, seg, strict, assigns);
       case "nix":
       case "nix-shell":
       case "direnv":
@@ -644,27 +641,6 @@ class Analyser {
       break;
     }
     this.program(rest.slice(k), seg, strict, assigns);
-  }
-
-  mise(rest: Word[], seg: Seg, strict: boolean, assigns: Map<string, string>): void {
-    let sub = 0;
-    for (; sub < rest.length; sub++) {
-      const t = rest[sub].text;
-      if (["-C", "--cd", "-E", "--env", "-j", "--jobs", "-P", "--profile", "--log-level"].includes(t)) {
-        sub++;
-        continue;
-      }
-      if (!t.startsWith("-")) break;
-    }
-    if (sub >= rest.length || !["exec", "x"].includes(rest[sub].text)) return; // tasks, install, ...
-    const args = rest.slice(sub + 1);
-    const dd = args.findIndex((x) => x.text === "--");
-    const c = args.findIndex((x) => x.text === "-c" || x.text === "--command");
-    if (c >= 0 && (dd < 0 || c < dd)) return this.command(args[c + 1]?.text ?? "", strict);
-    const cc = args.find((x) => x.text.startsWith("--command="));
-    if (cc && (dd < 0 || args.indexOf(cc) < dd)) return this.command(cc.text.slice("--command=".length), strict);
-    if (dd >= 0) return this.program(args.slice(dd + 1), seg, strict, assigns);
-    if (GATED_NAME.test(args.map((x) => x.text).join(" "))) this.gate([{ text: "mise", dynamic: false, quoted: false }, ...rest], "mise exec without `--`");
   }
 
   // `nix`, `nix-shell` and `direnv` run other commands, and their command
@@ -836,7 +812,7 @@ class Analyser {
       return;
     }
     // A pipe always asks (`curl ... | sh`); a process substitution asks when
-    // the line mentions a gated tool (`source <(mise activate zsh)` passes).
+    // the line mentions a gated tool (`source <(direnv hook zsh)` passes).
     if (seg.pipedIn || (seg.procIn && GATED_NAME.test(this.raw))) this.gate(words, "a shell that reads commands from a pipe or a process substitution; the hook cannot see them");
   }
 
@@ -1095,7 +1071,6 @@ const KNOWN_PROGRAMS = new Set([
   "terragrunt-bootstrap.sh",
   "terragrunt-ci.sh",
   "env",
-  "mise",
   "nix",
   "nix-shell",
   "direnv",
@@ -1130,7 +1105,7 @@ function xargsReplace(args: Word[]): string | null {
 
 const TF_READ = new Set("plan validate output show fmt providers version graph console hcl render find list info help".split(" "));
 const CLOUD_READ = new Set("describe list get read info version help ls cat du stat hash show head logs".split(" "));
-const RUNNERS = new Set(["bun", "bunx", "npx", "pnpx", "pnpm", "yarn", "mise"]);
+const RUNNERS = new Set(["bun", "bunx", "npx", "pnpx", "pnpm", "yarn"]);
 const RUNNER_WORDS = new Set(["x", "exec", "run", "dlx", "--"]);
 const WRAPPERS = new Set(
   "env eval sudo doas xargs timeout nohup nice time stdbuf caffeinate ionice chronic unbuffer builtin command exec noglob watch ssh direnv nix nix-shell op script parallel flock".split(" "),
