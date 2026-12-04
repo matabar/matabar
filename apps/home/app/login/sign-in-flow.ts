@@ -41,7 +41,7 @@ export type SignInDeps = {
  */
 export const REDIRECT_MARKER = 'matabar:sign-in-redirect';
 
-/** Thrown by `exchange` callers when /api/session refuses the token. */
+/** Thrown by `exchange` when /api/session refuses the token. */
 export class SessionExchangeError extends Error {
   override name = 'SessionExchangeError';
 }
