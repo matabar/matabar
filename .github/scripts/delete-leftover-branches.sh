@@ -50,16 +50,22 @@ encode_ref() {
 last_activity() {
   local name="$1"
   local sha="$2"
+  local ref
   local committed
   local pushed
   local latest
+  local pushed_at
 
+  ref="$(encode_ref "${name}")"
   committed="$(gh api "repos/${REPO}/commits/${sha}" --jq '.commit.committer.date')"
-  pushed="$(gh api "repos/${REPO}/activity?ref=refs/heads/$(encode_ref "${name}")&per_page=1" \
+  pushed="$(gh api "repos/${REPO}/activity?ref=refs/heads/${ref}&per_page=1" \
     --jq '.[0].timestamp // empty')"
   latest="$(date -d "${committed}" +%s)"
-  if [[ -n "${pushed}" && "$(date -d "${pushed}" +%s)" -gt "${latest}" ]]; then
-    latest="$(date -d "${pushed}" +%s)"
+  if [[ -n "${pushed}" ]]; then
+    pushed_at="$(date -d "${pushed}" +%s)"
+    if ((pushed_at > latest)); then
+      latest="${pushed_at}"
+    fi
   fi
   echo "${latest}"
 }
@@ -78,10 +84,12 @@ last_activity() {
 still_leftover() {
   local name="$1"
   local sha="$2"
+  local ref
   local current
   local open
 
-  current="$(gh api "repos/${REPO}/branches/$(encode_ref "${name}")" --jq '.commit.sha')"
+  ref="$(encode_ref "${name}")"
+  current="$(gh api "repos/${REPO}/branches/${ref}" --jq '.commit.sha')"
   [[ "${current}" == "${sha}" ]] || return 1
   open="$(BRANCH="${name}" gh api "repos/${REPO}/pulls?state=open&per_page=100" \
     --paginate \
@@ -106,6 +114,7 @@ delete_branch() {
   local name="$1"
   local sha="$2"
   local reason="$3"
+  local ref
 
   if ! still_leftover "${name}" "${sha}"; then
     echo "Kept ${name}: it moved or an open pull request uses it now."
@@ -116,7 +125,8 @@ delete_branch() {
     echo "- would delete \`${name}\` at \`${sha}\`: ${reason}" >> "${SUMMARY}"
     return 0
   fi
-  gh api -X DELETE "repos/${REPO}/git/refs/heads/$(encode_ref "${name}")" > /dev/null
+  ref="$(encode_ref "${name}")"
+  gh api -X DELETE "repos/${REPO}/git/refs/heads/${ref}" > /dev/null
   echo "Deleted ${name} at ${sha}: ${reason}."
   echo "- deleted \`${name}\` at \`${sha}\`: ${reason}" >> "${SUMMARY}"
 }
@@ -131,6 +141,7 @@ main() {
   local sha
   local protected
   local pr
+  local last
   local idle_hours
 
   default_branch="$(gh api "repos/${REPO}" --jq '.default_branch')"
@@ -162,7 +173,8 @@ main() {
       delete_branch "${name}" "${sha}" "pull request #${pr} is closed or merged"
       continue
     fi
-    idle_hours="$(((now - $(last_activity "${name}" "${sha}")) / 3600))"
+    last="$(last_activity "${name}" "${sha}")"
+    idle_hours="$(((now - last) / 3600))"
     if ((idle_hours >= MIN_IDLE_HOURS)); then
       delete_branch "${name}" "${sha}" "no push or commit for ${idle_hours} hours"
     else
