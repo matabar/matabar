@@ -1,6 +1,6 @@
 # infrastructure
 
-OpenTofu and Terragrunt configuration for the `matabar.online` stack. Terragrunt runs through Nx (`nx run infra:tg`, from the repository root, with `--working-dir live/...`, or `infra:bootstrap-plan|apply` for the three bootstrap units) or, in CI, through `infra:plan` and `infra:apply`; paths below that start with `infra/` are relative to the repository root.
+OpenTofu and Terragrunt configuration for the `matabar.online` stack. Terragrunt runs through Nx (`nx run infra:tg`, from the repository root, with `--working-dir live/...` relative to `infra/`, or `infra:bootstrap-plan|apply` for the three bootstrap units) or, in CI, through `infra:plan` and `infra:apply`; paths below that start with `infra/` are relative to the repository root.
 
 This directory creates the GCP project, the remote state
 bucket, Cloud DNS for `matabar.online`, the Cloud Run service and domain mappings,
