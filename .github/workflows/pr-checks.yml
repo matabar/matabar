@@ -1,13 +1,12 @@
 name: PR checks
 
+# Pull requests only: a branch push would run every check a second time on
+# the same commit. Open a pull request (a draft is fine) to get checks.
 on:
   pull_request:
     # `edited` re-runs the checks when the title changes, so fixing a title
     # turns the title check green without a new commit.
     types: [opened, synchronize, reopened, edited]
-  push:
-    branches-ignore:
-      - main
 
 permissions:
   contents: read
@@ -19,8 +18,11 @@ env:
   # Commands also pass `bun --bun`, which this variable does not replace.
   BUN_OPTIONS: "--bun"
 
+# A new commit cancels the run for the old one. Edits (title or body) get
+# their own group, so editing the body never cancels and restarts a run that
+# is checking a commit; a later edit cancels an earlier edit's run.
 concurrency:
-  group: pr-checks-${{ github.ref }}
+  group: pr-checks-${{ github.ref }}-${{ github.event.action == 'edited' && 'edit' || 'code' }}
   cancel-in-progress: true
 
 jobs:
@@ -263,10 +265,13 @@ jobs:
 
   plan:
     name: plan
-    needs: [changes, nx-config, fmt, validate, tflint, trivy]
+    # Starts beside the checks, not after them: the plan is read-only and the
+    # infra checks guard quality, not credentials, while waiting for them put
+    # about 35 seconds on every run. A failing check still fails `ci`.
+    needs: [changes, nx-config]
     # nx-config gates this job: nx.json must be checked before Nx runs with credentials.
     # The called workflow skips its job when infra is not affected, so the
-    # "plan / terragrunt" check still reports. Skipped lint jobs must not block it.
+    # "plan / terragrunt" check still reports.
     if: >-
       !cancelled() && !contains(needs.*.result, 'failure') &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -279,7 +284,7 @@ jobs:
       mode: plan
       affected: true
       lock: false
-      # Used on branch pushes; pull requests diff against their base SHA.
+      # Fallback only: pull requests diff against their base SHA.
       base_revision: origin/main
       workload_identity_provider: ${{ vars.WIF_PLAN_PROVIDER }}
       service_account: ${{ vars.WIF_PLAN_SERVICE_ACCOUNT }}
