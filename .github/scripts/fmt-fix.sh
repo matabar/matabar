@@ -7,26 +7,30 @@
 set -euo pipefail
 
 repo_root="$(git rev-parse --show-toplevel)"
-cd "$repo_root/infra"
+readonly repo_root
+cd "${repo_root}/infra"
 
 files="${1:-}"
-if [ -z "$files" ]; then
+if [[ -z "${files}" ]]; then
   tofu fmt -recursive .
   terragrunt hcl format
   exit 0
 fi
 
-IFS=, read -r -a list <<< "$files"
+IFS=, read -r -a list <<< "${files}"
 for f in "${list[@]}"; do
-  case "$f" in
-    *[!A-Za-z0-9._/-]*) echo "fmt-fix: refusing path with characters outside [A-Za-z0-9._/-]: $f" >&2; exit 1 ;;
+  case "${f}" in
+    *[!A-Za-z0-9._/-]*)
+      echo "fmt-fix: refusing path with characters outside [A-Za-z0-9._/-]: ${f}" >&2
+      exit 1
+      ;;
   esac
 done
 for f in "${list[@]}"; do
   rel="${f#infra/}"
-  [ -f "$rel" ] || continue
-  case "$rel" in
-    *.tf) tofu fmt "$rel" ;;
-    *.hcl) terragrunt hcl format --file "$rel" ;;
+  [[ -f "${rel}" ]] || continue
+  case "${rel}" in
+    *.tf) tofu fmt "${rel}" ;;
+    *.hcl) terragrunt hcl format --file "${rel}" ;;
   esac
 done
