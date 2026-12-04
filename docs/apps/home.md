@@ -12,17 +12,19 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
 
 ## Layout
 
-- `app/`: the App Router routes and `globals.css` (the shadcn theme tokens set
-  to the page's terminal colours; where they move, and how the planned docs
-  share them, is this app's decision in
-  [Docs theme and navigation](docs-theme.md)). Routes: `/` (landing page:
-  Register and Log in when signed out, the name and an Account link when signed
-  in, and links to the two text pages below; rendered per request), `/login`,
-  `/logout` and `/account`, the API routes under `app/api/` (see
-  [Sign-in](#sign-in)), `/privacy` (what sign-in stores, the one session cookie,
-  self-service deletion, no contact address by design), `/terms` (terms of use).
-  The two text pages share `app/_components/document.tsx`; they are the privacy
-  and terms links of the Google OAuth consent screen
+- `app/`: the App Router routes and `globals.css` (Tailwind and the theme from
+  `@workspace/ui`, plus the page's own animation and font stack). The root
+  layout wraps the pages in `next-themes`' `ThemeProvider`, which sets the
+  `dark` class on `<html>` from the system preference; the colour tokens live in
+  [`packages/ui`](../packages/ui.md), and how the planned docs share them is
+  this app's decision in [Docs theme and navigation](docs-theme.md). Routes: `/`
+  (landing page: Register and Log in when signed out, the name and an Account
+  link when signed in, and links to the two text pages below; rendered per
+  request), `/login`, `/logout` and `/account`, the API routes under `app/api/`
+  (see [Sign-in](#sign-in)), `/privacy` (what sign-in stores, the one session
+  cookie, self-service deletion, no contact address by design), `/terms` (terms
+  of use). The two text pages share `app/_components/document.tsx`; they are the
+  privacy and terms links of the Google OAuth consent screen
   ([#67](https://github.com/matabar/matabar/issues/67)).
   `/.well-known/security.txt` and `/api/csp-report` are described under
   [Security headers](#security-headers).
@@ -155,10 +157,11 @@ headers ([#194](https://github.com/matabar/matabar/issues/194)), set in
   and Secure Token APIs, and frames from `'self'` (the helper iframe at
   `/__/auth/iframe`). `script-src` keeps `'unsafe-inline'` because Next.js puts
   inline bootstrap scripts in prerendered pages, which cannot carry a
-  per-request nonce. Browsers block nothing in report-only mode and post what
-  the policy would block to `/api/csp-report`, named by `report-uri` and by
-  `report-to csp` with `Reporting-Endpoints: csp="/api/csp-report"`; enforcing
-  it is [#200](https://github.com/matabar/matabar/issues/200).
+  per-request nonce (and the theme script below). Browsers block nothing in
+  report-only mode and post what the policy would block to `/api/csp-report`,
+  named by `report-uri` and by `report-to csp` with
+  `Reporting-Endpoints: csp="/api/csp-report"`; enforcing it is
+  [#200](https://github.com/matabar/matabar/issues/200).
 - `Content-Security-Policy` with only `frame-ancestors 'none'`,
   `object-src 'none'` and `base-uri 'self'`, and `X-Frame-Options: DENY`:
   enforced, because report-only mode ignores `frame-ancestors` (so the
@@ -183,12 +186,19 @@ Logging with `jsonPayload.message="csp-violation"` or a text search for
 
 **Adding a section.** A future section such as a Fumadocs `/docs`
 ([#189](https://github.com/matabar/matabar/issues/189)) fits the policy as it is
-(inline theme script, styles and search under `'self'`; see
-[Docs theme and navigation](docs-theme.md), whose `next-themes` script can be
-allowed by hash once the policy is enforced). If it needs more, add a second
+(styles and search under `'self'`; see
+[Docs theme and navigation](docs-theme.md)). If it needs more, add a second
 `headers` entry for its paths after the general one, with
 `securityHeaders({extra: {...}})`: the extra sources are appended to the site
 policy, and the later entry's headers replace the general ones on those paths.
+
+**The theme script.** The root layout's `next-themes` script is one more inline
+script that `'unsafe-inline'` covers today: it sets the `dark` class before the
+first paint. Enforcing the policy
+([#200](https://github.com/matabar/matabar/issues/200)) must include it in the
+choice between hashes and a nonce: `next-themes` takes a `nonce` prop, and a
+hash alone would make browsers ignore `'unsafe-inline'` and block Next.js's own
+inline scripts.
 
 **security.txt.** `/.well-known/security.txt` (`lib/security-txt.ts`, RFC 9116)
 names GitHub's private vulnerability reporting for this repository as the
