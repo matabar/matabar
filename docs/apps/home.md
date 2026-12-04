@@ -403,7 +403,7 @@ steps 2 and 4 change production; the others are read-only.
 2. **Roll back.**
    `gh workflow run deploy-home.yml --ref main -f image_tag=PREVIOUS`, then
    `gh run watch` on that run. Expected: the run succeeds in about a minute;
-   "Checkout", "Sign in to Artifact Registry", "Set up Docker Buildx" and "Build
+   "Checkout", "Log in to Artifact Registry", "Set up Docker Buildx" and "Build
    and push the image" are skipped.
 3. **Check the rollback.** The `describe` command from step 1 shows the image
    `…/home/home:PREVIOUS`, the label `commit-sha` = `PREVIOUS`, and all traffic

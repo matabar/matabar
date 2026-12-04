@@ -6,6 +6,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 
 import {Landing} from '../app/_components/landing';
 import {SiteFooter, SiteHeader} from '../app/_components/site-chrome';
+import {ThemeSwitch} from '../app/_components/theme-switch';
 
 const user: User = {
   uid: 'u',
@@ -37,6 +38,26 @@ test('signed out, the header offers Sign in and Docs; signed in, the name and th
   expect(inn).toContain('Ada Lovelace');
   expect(inn).toContain('href="/account"');
   expect(inn).not.toContain('>Sign in<');
+});
+
+test('the theme switch is a labelled button naming both themes', () => {
+  const html = renderToStaticMarkup(<ThemeSwitch />);
+  expect(html).toContain('aria-label="Switch colour theme"');
+  expect(html).toContain('>Dark<');
+  expect(html).toContain('>Light<');
+});
+
+test('every header and footer control is at least 44px high', () => {
+  const html = renderToStaticMarkup(
+    <>
+      <SiteHeader user={null} />
+      <SiteFooter />
+    </>,
+  );
+  const controls = html.match(/<(a|button)\b[^>]*>/g) ?? [];
+  const interactive = controls.filter(c => !c.includes('href="#main"'));
+  expect(interactive.length).toBeGreaterThan(4);
+  for (const c of interactive) expect(c).toContain('min-h-11');
 });
 
 test('the footer links to the privacy and terms pages', () => {

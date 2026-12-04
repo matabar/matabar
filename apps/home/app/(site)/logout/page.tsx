@@ -32,7 +32,7 @@ export default async function LogoutPage({
     <main id="main" className="mx-auto max-w-2xl px-4 py-10 leading-relaxed">
       <h1 className="mb-4 text-2xl font-bold">Sign out</h1>
       <p className="mb-8">
-        Signed in as {user.name ?? user.email ?? 'you'}. Logging out removes the
+        Signed in as {user.name ?? user.email ?? 'you'}. Signing out removes the
         session cookie from this browser and revokes your sessions in other
         browsers: they can no longer delete the account, and they expire within
         14 days.
