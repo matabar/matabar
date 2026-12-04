@@ -1,9 +1,9 @@
 <!--
 Title: Conventional Commits with an allowed scope, at most 72 characters, an
 imperative lowercase description with no final period (see AGENTS.md,
-"Commits"); it becomes the squash commit subject on main. Branch: a short
-lowercase kebab-case name, no prefix (claude/<name> for Claude Code cloud
-sessions).
+"Commits"); it becomes the squash commit subject on main. Branch: a Conventional
+Branch name, <type>/<description> (https://conventionalbranch.org/), such as
+feature/add-login-page.
 This body is where the plan lives. Keep it in sync with the diff: when the work
 departs from the plan, update the plan here in the same pull request.
 Write it so someone who never saw the conversation could carry it out. No
