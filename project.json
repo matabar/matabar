@@ -1,0 +1,40 @@
+{
+  "$schema": "./node_modules/nx/schemas/project-schema.json",
+  "name": "repo",
+  "tags": ["type:repo", "scope:repo"],
+  "targets": {
+    "fmt": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{workspaceRoot}/**/*.sh",
+        "{workspaceRoot}/.editorconfig",
+        { "runtime": "shfmt --version" }
+      ],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "git ls-files -z -- '*.sh' | xargs -0 shfmt --diff"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{workspaceRoot}/**/*.sh",
+        "{workspaceRoot}/.shellcheckrc",
+        { "runtime": "shellcheck --version" }
+      ],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "git ls-files -z -- '*.sh' | xargs -0 shellcheck"
+      }
+    },
+    "fmt-fix": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "git ls-files -z -- '*.sh' | xargs -0 shfmt --write"
+      }
+    }
+  }
+}

@@ -66,7 +66,7 @@ jobs:
   fmt:
     name: fmt
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'infra')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'infra') || contains(fromJSON(needs.changes.outputs.projects), 'repo')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -226,7 +226,7 @@ jobs:
   lint:
     name: lint
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home') || contains(fromJSON(needs.changes.outputs.projects), 'auth')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'repo') || contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home') || contains(fromJSON(needs.changes.outputs.projects), 'auth')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
