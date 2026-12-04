@@ -48,10 +48,10 @@ edit, commit, push, merge, approve on GitHub, or change cloud or GitHub state.
    that links the closed one. If none covers it, file one with
    `gh api -X POST repos/matabar/matabar/issues -f title='<title>' -f body='<body>'`
    (the title, and an inline body, short and quoted, naming the finding, the
-   file and the rule, and that it came from the review of this pull request;
-   you cannot write a body file, so keep it inline). Put the issue number and
-   link in your verdict. You file issues only for Out-of-scope findings, and
-   nothing else: no comments on the pull request, no edits, no labels.
+   file and the rule, and that it came from the review of this pull request; you
+   cannot write a body file, so keep it inline). Put the issue number and link
+   in your verdict. You file issues only for Out-of-scope findings, and nothing
+   else: no comments on the pull request, no edits, no labels.
 7. If the author's reply disputes a finding, decide it in this round and say why
    in the verdict.
 
