@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Build the apps/home image and prove it: it serves the landing page with its
-# security headers and /.well-known/security.txt, and the image holds no Node
-# (the only `node` is the symlink to bun that the official Bun image ships for
-# scripts with a node shebang). Run from the repo root.
+# security headers (and the /__/auth/ Firebase helper without them) and
+# /.well-known/security.txt, and the image holds no Node (the only `node` is
+# the symlink to bun that the official Bun image ships for scripts with a node
+# shebang). Run from the repo root.
 set -euo pipefail
 
 readonly tag="home-smoke:$$"
@@ -84,7 +85,7 @@ main() {
     done
     [ -z "$(find / -xdev -name "libnode*" 2>/dev/null)" ] || { echo "libnode found" >&2; exit 1; }
   '
-  echo "image ok: served the landing page with its security headers, no Node in the image"
+  echo "image ok: security headers on the page (not on /__/auth/), security.txt, no Node"
 }
 
 main "$@"
