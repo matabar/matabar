@@ -4,8 +4,8 @@ The shadcn/ui components shared by the apps, imported as `@workspace/ui`. It
 follows shadcn's [monorepo layout](https://ui.shadcn.com/docs/monorepo):
 components in `src/components`, helpers in `src/lib`, the theme and Tailwind
 setup in `src/styles/globals.css`, and a `components.json` so the shadcn CLI can
-add components here. Commit scope: `ui`. The theme file is the one home of the
-site's colour tokens and font stacks, which the planned docs read too; see
+add components here. Commit scope: `ui`. The theme file becomes the one home of
+the site's colour tokens and font stacks, which the planned docs read too; see
 [Docs theme and navigation](../apps/docs-theme.md).
 
 ## Use it
