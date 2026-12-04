@@ -86,12 +86,12 @@ recreate those repositories or reuse their resource addresses.
 App permissions (repository permissions; Metadata read comes with every App).
 Each line is what the unit manages and the endpoints it calls:
 
-| Permission     | Plan App | Apply App | Used for                                                                                                                                                                                        |
-| -------------- | -------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Administration | write    | write     | repository settings (including `security_and_analysis`), vulnerability alerts, Dependabot security updates, the ruleset, Actions and workflow permissions, creating or updating the environment |
-| Actions        | read     | read      | reading the environment and its branch policy                                                                                                                                                   |
-| Variables      | read     | write     | the Actions variables ([#107](https://github.com/matabar/matabar/pull/107))                                                                                                                     |
-| Issues         | read     | write     | the labels ([#108](https://github.com/matabar/matabar/pull/108))                                                                                                                                |
+| Permission     | Plan App | Apply App | Used for                                                                                                                                                                                                                         |
+| -------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Administration | write    | write     | repository settings (including `security_and_analysis`), vulnerability alerts, private vulnerability reporting, Dependabot security updates, the ruleset, Actions and workflow permissions, creating or updating the environment |
+| Actions        | read     | read      | reading the environment and its branch policy                                                                                                                                                                                    |
+| Variables      | read     | write     | the Actions variables ([#107](https://github.com/matabar/matabar/pull/107))                                                                                                                                                      |
+| Issues         | read     | write     | the labels ([#108](https://github.com/matabar/matabar/pull/108))                                                                                                                                                                 |
 
 Nothing else: no Contents, Environments, Secrets or Workflows permission, and no
 webhook. The plan App needs Administration **write** although it never writes:
