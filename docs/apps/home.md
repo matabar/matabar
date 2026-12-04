@@ -13,14 +13,15 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
 ## Layout
 
 - `app/`: the App Router routes and `globals.css` (the shadcn theme tokens set
-  to the page's terminal colours). Routes: `/` (landing page: Register and Log
-  in when signed out, the name and an Account link when signed in, and links to
-  the two text pages below; rendered per request), `/login`, `/logout` and
-  `/account`, the API routes under `app/api/` (see [Sign-in](#sign-in)),
-  `/privacy` (what sign-in stores, the one session cookie, self-service
-  deletion, no contact address by design), `/terms` (terms of use). The two text
-  pages share `app/_components/document.tsx`; they are the privacy and terms
-  links of the Google OAuth consent screen
+  to the page's terminal colours; where they move, and how the planned docs
+  share them, is decided in [Docs theme and navigation](docs-theme.md)). Routes:
+  `/` (landing page: Register and Log in when signed out, the name and an
+  Account link when signed in, and links to the two text pages below; rendered
+  per request), `/login`, `/logout` and `/account`, the API routes under
+  `app/api/` (see [Sign-in](#sign-in)), `/privacy` (what sign-in stores, the one
+  session cookie, self-service deletion, no contact address by design), `/terms`
+  (terms of use). The two text pages share `app/_components/document.tsx`; they
+  are the privacy and terms links of the Google OAuth consent screen
   ([#67](https://github.com/matabar/matabar/issues/67)).
 - `lib/`: server code for sign-in (`session.ts`: the session, logout, account
   deletion, revocation check and "who am I" logic, independent of Next.js;
