@@ -5,7 +5,7 @@ the `GITHUB_TOKEN` environment variable. In CI it is an installation token of
 one of two GitHub Apps, minted for this repository only: the plan App
 for the drift and Deploy plans (pull request and branch plans get no GitHub
 token and leave this unit out), the apply App for the approved
-apply (see "GitHub Apps" under "Outside code"). An App token cannot create a
+apply (see GitHub Apps in [Outside code](outside-code.md)). An App token cannot create a
 repository under a personal account; none is needed, since the unit imports the
 one that holds this code. The token is not a Terraform variable and is not
 written to state.
@@ -53,8 +53,8 @@ environment requires the GitHub user `matabar` to approve a deployment.
 `prevent_self_review` is false so the only maintainer can approve an apply
 they started. Deployments are limited to the protected default branch.
 
-The `github-plan` environment holds the plan App's key (see "GitHub Apps"
-under "Outside code"). It has no reviewers, and only protected branches (that
+The `github-plan` environment holds the plan App's key (see GitHub Apps
+in [Outside code](outside-code.md)). It has no reviewers, and only protected branches (that
 is `main`) may use it, so the drift and Deploy plans can read the key and a
 pull request branch cannot.
 
@@ -95,4 +95,4 @@ the providers `github-plan`, `github-apply` and `github-deploy`, and the
 service account addresses. The module checks their shape (a full provider
 name, a service account email). They are CI's own credentials: a wrong value
 makes every plan and apply fail to authenticate, and CI cannot then repair
-it. Fix such a value with a local apply of this unit (see "Bootstrap and cutover").
+it. Fix such a value with a local apply of this unit (see [Bootstrap and cutover](bootstrap.md)).

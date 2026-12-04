@@ -5,7 +5,7 @@ except the permission prompt, and a permission rule or a permissive mode can
 skip that. The `approval-gate.ts` hook (`.claude/hooks/`, registered for the
 `Bash` tool in `.claude/settings.json`) puts the commands below behind the
 owner's explicit approval. In CI the gate stays the `production` environment
-approval (see "Plan, deploy and drift").
+approval (see [Plan, deploy and drift](plan-deploy-drift.md)).
 
 **Approval route.** The hook pauses the command and Claude Code shows its
 permission prompt (marked `[settings]`) with the reason. The owner reads the

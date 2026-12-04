@@ -1,8 +1,11 @@
 # Bootstrap and cutover
 
-Nothing in this repository has been applied. Merge this stack before the first
-apply. Branch protection is not active until the GitHub unit is applied, so
-the merge is not blocked by the new required checks. The deploy workflow on
+The stack is live: the bootstrap units are applied, and CI applies the rest
+(see [Plan, deploy and drift](plan-deploy-drift.md)). This page is the owner's
+runbook for the bootstrap tier, which only the owner applies, from the machine
+that holds its state, and for rebuilding the stack from nothing. The sections
+that start from `gcloud auth login` describe a rebuild; on the live project use
+the manual Terragrunt commands below. On a rebuild, the Deploy workflow on
 `main` fails until the steps below are done; re-run it at the end.
 
 Get OpenTofu, Terragrunt, TFLint and Trivy from the dev shell (`nix develop` at the repository root, or direnv with nix-direnv; `flake.nix` defines them and `flake.lock` pins the versions; any other install that puts them on the `PATH` works too). Install the Git hooks (see [Git hooks](../development/git-hook.md)). Then:
@@ -40,7 +43,7 @@ units one after the other in apply order (`.github/scripts/terragrunt-bootstrap.
 each with its own confirmation, and refuse to run in CI like `infra:tg`.
 When an agent session runs `infra:bootstrap-apply`, or `infra:tg` with a
 changing command, the approval gate stops it and asks the owner first (see
-"Approval gate" below); plans pass without a prompt.
+[Approval gate](approval-gate.md)); plans pass without a prompt.
 Arguments after `--` go to every unit (for example
 `bun --bun nx run infra:bootstrap-plan -- -refresh-only`). One unit on its own:
 
@@ -64,7 +67,7 @@ login` account, not the Application Default Credentials OpenTofu uses: both
 logins are needed. `state` commands do not trigger it (it would also fire on
 read-only `state list`); after a `state rm` or `state mv`, run
 `apply -refresh-only` on the unit to refresh the copy. The bucket keeps older
-versions (see "State Backend"), so a bad copy can be rolled back, but only
+versions (see [State Backend](state-backend.md)), so a bad copy can be rolled back, but only
 while fewer than 10 newer versions exist and for 90 days: restore promptly.
 Two consequences:
 
@@ -85,7 +88,7 @@ Two consequences:
 If these files predate the `infra/` layout, move them by hand from the old `live/...` unit directories to the matching `infra/live/...` directories. Git does not move untracked files.
 
 The CI units' remote state needs no seeding: their first plan creates it (see
-"State Backend").
+[State Backend](state-backend.md)).
 
 The repository variables CI authenticates with (`WIF_PLAN_*`, `WIF_APPLY_*`,
 `WIF_DEPLOY_*`) and the GitHub Apps' client IDs (`GH_PLAN_APP_CLIENT_ID`,
@@ -99,7 +102,7 @@ that. In order:
 
 1. Put the new project's number in `project_number` in `env.hcl` (a new
    project gets a new number).
-2. Create the two GitHub Apps (see "GitHub Apps" under "Outside code") and put
+2. Create the two GitHub Apps (see GitHub Apps in [Outside code](outside-code.md)) and put
    their client IDs in the unit (`GH_PLAN_APP_CLIENT_ID`,
    `GH_APPLY_APP_CLIENT_ID`). Commit both edits on a branch; CI cannot plan
    them yet.
@@ -116,7 +119,7 @@ that. In order:
    exist and set their values; if only some exist, delete the rest with `gh variable delete` first. This apply also creates the `production` and
    `github-plan` environments.
 4. Store the two Apps' keys in the `github-plan` and `production`
-   environments (see "GitHub Apps"), then merge the branch from steps 1 and 2
+   environments (see GitHub Apps in [Outside code](outside-code.md)), then merge the branch from steps 1 and 2
    through a pull request. Until the keys are stored, the drift and Deploy
    plans fail at the token step, and so does an apply.
 
@@ -133,7 +136,7 @@ bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/m
 
 In Namecheap, open the domain, set Nameservers to **Custom DNS**, and enter
 the name servers from that output. This is manual (the registrar is outside
-code; see "Outside code"). Switching nameservers turns
+code; see [Outside code](outside-code.md)). Switching nameservers turns
 off Namecheap BasicDNS, including the leftover email forwarding
 (`eforward1-5.registrar-servers.com` and
 `v=spf1 include:spf.efwd.registrar-servers.com ~all`). Mail for the domain
@@ -168,8 +171,8 @@ its `apply` job in the `production` environment after reading the `plan` job.
 - `gcloud auth login` and Application Default Credentials
 - Granting `roles/billing.user` on the billing account
 - Choosing an organization or folder parent, if the Google account requires one
-- Creating the two GitHub Apps and storing their keys (see "GitHub Apps" under "Outside code")
-- The Namecheap nameserver change and DS record (see "Outside code")
+- Creating the two GitHub Apps and storing their keys (see GitHub Apps in [Outside code](outside-code.md))
+- The Namecheap nameserver change and DS record (see [Outside code](outside-code.md))
 - Approving the `production` deployment
 - An ImprovMX account, if email forwarding is wanted
 - Deleting the old `matabar/personal-infra` and `matabar/matabar.online` repositories (done 2026-11-27)

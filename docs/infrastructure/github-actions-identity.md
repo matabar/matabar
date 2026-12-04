@@ -6,12 +6,12 @@ a Workload Identity pool and three CI service accounts (plus the app's runtime a
 
 - `github-tf-plan` can read the project and the state bucket. Pull-request
   plans use it and do not lock state. It may also create the empty state of a
-  new CI unit (see "State Backend").
+  new CI unit (see [State Backend](state-backend.md)).
 - `github-tf-apply` can write state and lock it. Only a token minted for
   `refs/heads/main` in the `production` GitHub environment can impersonate it.
 - `github-deploy-home` pushes the app image and deploys Cloud Run
   revisions. Only a token from the deploy workflow on `refs/heads/main` can
-  impersonate it (see "Cloud Run foundation").
+  impersonate it (see [Cloud Run foundation](cloud-run-foundation.md)).
 
 Each identity has its own pool provider (`github-plan`, `github-apply`,
 `github-deploy`). The service accounts are bound to a mapped attribute, never
@@ -32,14 +32,14 @@ bytes. Changing a provider's `google.subject` changes no access, as long as no
 binding uses `principal://.../subject/...`; do not add one.
 
 It also keeps the project roles of the deleted `firebase-adminsdk-fbsvc@`
-removed (see "Firebase service account and Hosting permissions").
+removed (see [Firebase service account and Hosting permissions](firebase-service-account.md)).
 
 CI never plans or applies this unit. There are no JSON service-account keys.
 The GitHub repository variables that point CI at these identities
 (`WIF_PLAN_*`, `WIF_APPLY_*`, `WIF_DEPLOY_*`) are managed by the GitHub unit
-from `env.hcl` (see "GitHub repositories"). A change of a pool, provider or
+from `env.hcl` (see [GitHub repositories](github-repositories.md)). A change of a pool, provider or
 service account id here must be matched there.
 
 `bootstrap/github-wif/terraform.tfstate` is gitignored and copied to
-`bootstrap-backup/` by the unit's `after_hook` (see "Bootstrap and cutover").
+`bootstrap-backup/` by the unit's `after_hook` (see [Bootstrap and cutover](bootstrap.md)).
 Losing both copies means importing the pool and service accounts.

@@ -8,7 +8,7 @@ cutover of [#66](https://github.com/matabar/matabar/issues/66) both names are se
 
 The apex TXT record set (`apex_txt`, TTL 300) holds the
 `google-site-verification=` token that makes the apply service account a
-verified owner of `matabar.online` (see "Cloud Run foundation"). It was
+verified owner of `matabar.online` (see [Cloud Run foundation](cloud-run-foundation.md)). It was
 created by hand on 2026-12-02 and adopted by an `import` block that the unit
 generates into `imports.tf`, so the generic `dns-zone` module has no
 `matabar.online`-specific code. The token belongs to the apply identity: do

@@ -20,7 +20,9 @@ Adding or changing a workflow, job or CI script: the Claude Code skill [`ci-work
 
 The infra jobs (and `plan / terragrunt`) are described in [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md), the site jobs in [home docs](../apps/home.md#checks).
 
-Run the checks locally, before pushing:
+## Run the checks locally
+
+This page is the one place that lists the commands; [New machine](../getting-started/new-machine.md) covers the install, and the other pages link here. Run them before pushing:
 
 ```bash
 bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image   # affected projects, with the tools on the PATH however installed
@@ -32,7 +34,7 @@ bun run check                                  # short form of the first command
 bun run check:all                              # short form of the second command (every project)
 bun --bun nx run infra:fmt                           # one target
 bun --bun nx run infra:fmt-fix                       # format HCL and Terraform in place (--files=a,b for some)
-bun --bun nx run repo:fmt-fix                        # format every shell script in place (shfmt)
+bun --bun nx run repo:fmt-fix                        # format shell scripts (shfmt) and the Prettier files of the root project in place
 bun --bun nx graph --file=graph.html                 # project graph
 ```
 
