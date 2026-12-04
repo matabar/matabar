@@ -6,8 +6,9 @@ one, in the order a change goes.
 - **Intent**: a non-trivial change starts from a GitHub issue opened with the
   **Change request (intent)** form. The pull request closes it with
   `Closes #<n>`. See "Intent lives in GitHub issues" under Planning & Strategy.
-- **Branch**: a short lowercase kebab-case name, one concern per pull request,
-  never `main`. See "Branching" under Workflow & Git.
+- **Branch**: a [Conventional Branch](https://conventionalbranch.org/) name
+  (`<type>/<description>`, for example `feature/add-login-page`), one concern
+  per pull request, never `main`. See "Branching" under Workflow & Git.
 - **Commits and title**: Conventional Commits with one stable scope per project;
   the pull request title becomes the commit subject, because pull requests are
   squash-merged only. See "Commits" and "Commit scopes".

@@ -29,11 +29,13 @@ merge flow"). Keep it to review instructions; project context stays in
   Support). A `bun.lock` change must match a `package.json` or dependency
   change.
 - Skip what the `ci` jobs already enforce: formatting, lint, typecheck, tests,
-  `validate`, `tflint`, `trivy`, the title form and scope, the branch name, the
-  `nx.json` check. Do not repeat a failing job as a finding; say `ci` is red.
-  While `ci` is still running (its check runs:
-  `gh api 'repos/matabar/matabar/commits/<sha>/check-runs?per_page=100'`), wait
-  for it before approving.
+  `validate`, `tflint`, `trivy`, the title form and scope, the branch name's
+  form (Conventional Branch), the `nx.json` check. Do not repeat a failing job
+  as a finding; say `ci` is red. Do check that the branch's type fits the change
+  (`feature/` for new behaviour, `bugfix/` or `fix/` for fixes, `chore/` for
+  upkeep): `ci` checks only the form. While `ci` is still running (its check
+  runs: `gh api 'repos/matabar/matabar/commits/<sha>/check-runs?per_page=100'`),
+  wait for it before approving.
 
 ## What to check
 

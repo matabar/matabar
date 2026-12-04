@@ -62,8 +62,9 @@ mistake made twice is added here in the same pull request that fixes it):
   an OpenTofu unit, and what exists is adopted with an `import` block
   (Infrastructure Conventions, "Infrastructure as code, one exception").
 - Work started on `main` in the main checkout: work on a branch named by the
-  convention (a short lowercase kebab-case name, no prefix), from `main` or from
-  the pull request it stacks on (Workflow & Git, "Branching").
+  convention (`<type>/<description>`, for example `feature/add-login-page`),
+  from `main` or from the pull request it stacks on (Workflow & Git,
+  "Branching").
 - Sessions ended their turn "waiting for CI": watch the checks to the end, fix
   failures, and finish the task in the same turn.
 - A stale Terragrunt-generated file in `.terragrunt-cache` broke a plan: delete
@@ -517,17 +518,25 @@ mistake made twice is added here in the same pull request that fixes it):
 ## Workflow & Git
 
 - **Branching**:
-  - **Branch names**: a short lowercase kebab-case name that says what the
-    change does, with no prefix and no slash, at most 50 characters (for example
-    `branch-name-check`). Every branch is a work branch, so a shared prefix such
-    as `feature/` would say nothing, and the kind of change is in the pull
-    request title. Never `main`. The only prefixes belong to bots: Claude Code
-    cloud sessions, which may push only to `claude/...` branches, use
-    `claude/<name>` with the same name rule (for example
-    `claude/branch-name-check`), and only Dependabot uses `dependabot/...`. An
-    open pull request on an older name (`feature/...`) is moved to a convention
-    name before its next push (`git branch -m <name>`, push, open a new pull
-    request, close the old one).
+  - **Branch names**: [Conventional Branch](https://conventionalbranch.org/)
+    1.1.0, exactly: `<type>/<description>`. The type is one of `feature` (or
+    `feat`), `bugfix` (or `fix`), `hotfix`, `release` or `chore`. The spec's
+    optional AI agent source prefixes (`ai/`, `claude/`, `codex/`, `copilot/`,
+    `cursor/`) are never used here, by the owner's decision, and the check
+    rejects them. The description uses only lowercase letters, digits, hyphens
+    and dots; hyphens and dots never appear consecutively, and it neither starts
+    nor ends with one. Include the ticket or issue number when there is one, in
+    lowercase (`feature/issue-123-new-login`); `release/` branches carry the
+    version (`release/v1.2.0`). Keep names short. The spec's trunk names
+    (`master`, `develop`) are not used, and `main` is never a work branch.
+    Agents name their branches by purpose like everyone else (`feature/<name>`,
+    `fix/<name>` and so on): a Claude Code cloud session can push them, so there
+    is no `claude/` exception. Only Dependabot uses `dependabot/...`, because it
+    names its own branches that way and cannot be configured otherwise; the
+    check lets them pass only when Dependabot is the author. An open pull
+    request on a name that breaks the rule is moved to a valid name before its
+    next push (`git branch -m <name>`, push, open a new pull request, close the
+    old one).
   - **One concern per pull request**. Do not mix unrelated changes. A PR must be
     reviewable on its own.
   - **Pull request body**: Fill in the pull request template (plan, issue link,
@@ -539,6 +548,10 @@ mistake made twice is added here in the same pull request that fixes it):
     approves its own work. Change what reviews check there, not in a reviewer's
     brief; the rules for findings and out-of-scope issues are in `REVIEW.md`,
     "Severity" and "What you return".
+  - **Update the branch first**: before running the PR checks, the `verifier` or
+    the `reviewer`, bring the branch up to date with the latest `main` (merge
+    `main` into it, or rebase your own branch), so every check and review runs
+    on what would merge.
   - **Review and merge flow**: implement, then run the checked-in `verifier`
     subagent (it re-runs the checks named in the Verification section and
     reports whether the real output matches; it never fixes), then the
@@ -572,12 +585,13 @@ mistake made twice is added here in the same pull request that fixes it):
     `branch` job in `pr-checks.yml` (part of `ci`, never skipped) fails a pull
     request whose branch name breaks the convention above, and the `title` job
     checks the pull request title (Commits below);
-    `.github/scripts/check-branch-name.sh` holds the rule, and `dependabot/`
-    branches pass only when Dependabot is the author. Local hooks give early
-    feedback: Lefthook (pinned in `bun.lock`, configured in `lefthook.yml`)
-    refuses commits on `main`, formats staged HCL and Terraform files, checks
-    each commit message (`commit-msg`, Commits below) and checks the branch name
-    before a push (`pre-push`); install it once per clone with
+    `.github/scripts/check-branch-name.sh` holds the rule (the one regular
+    expression, used by the `branch` job and the `pre-push` hook), and
+    `dependabot/` branches pass only when Dependabot is the author. Local hooks
+    give early feedback: Lefthook (pinned in `bun.lock`, configured in
+    `lefthook.yml`) refuses commits on `main`, formats staged HCL and Terraform
+    files, checks each commit message (`commit-msg`, Commits below) and checks
+    the branch name before a push (`pre-push`); install it once per clone with
     `bun --bun lefthook install` (`bun install --ignore-scripts` skips the
     install step Lefthook would otherwise run itself). All changes must be
     merged via pull requests or internal branch merges following a successful
@@ -634,10 +648,11 @@ mistake made twice is added here in the same pull request that fixes it):
 - **Atomicity**: One logical change per commit.
 - **Worktrees**: When creating git worktrees (`/worktree`, split-to-PRs,
   parallel feature work):
-  - Use the **git branch name** as the worktree directory name.
+  - Use the **git branch name** as the worktree directory name (the slash in
+    `<type>/<description>` nests the directory: `feature/dns-zone`).
   - Do **not** prefix with PR numbers (`pr1-`, `pr2-`, etc.).
   - Path pattern: `~/.cursor/worktrees/<WORKTREE_ID>/<branch-name>/` (e.g.
-    `dns-zone`, not `pr1-dns-zone`).
+    `feature/dns-zone`, not `pr1-dns-zone`).
   - For multi-repo batches under one `WORKTREE_ID`, keep the branch-name leaf;
     do not insert numeric PR ordinals.
 
