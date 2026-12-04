@@ -13,7 +13,7 @@ The service ran from the placeholder until the first deploy (the deploy workflow
 
 Phase 2 of [#64](https://github.com/matabar/matabar/issues/64) ([#66](https://github.com/matabar/matabar/issues/66)). `cloud-run/apex-domain` and `cloud-run/www-domain` map the apex and `www` to the service `home`. The apply service account is already a verified owner of `matabar.online`, so they need no owner step. (Their remote state was seeded by hand with `init` before the plan identity could create a new unit's state; see "State Backend".)
 
-The mappings were created before the cutover, while DNS still pointed at the old host. Their `resource_records` list the records the DNS unit publishes; the cutover copied them. Google issues each managed certificate only after DNS points at it, so HTTPS on the apex fails for roughly 15 to 40 minutes after the cutover apply (plus resolver caching of the old records, TTL 3600). `www` is served by the same app, which redirects it to the apex (see `apps/home/README.md`).
+The mappings were created before the cutover, while DNS still pointed at the old host. Their `resource_records` list the records the DNS unit publishes; the cutover copied them. Google issues each managed certificate only after DNS points at it, so HTTPS on the apex fails for roughly 15 to 40 minutes after the cutover apply (plus resolver caching of the old records, TTL 3600). `www` is served by the same app, which redirects it to the apex (see [home docs](../apps/home.md)).
 
 ## Retired: the static host and the preview address
 
