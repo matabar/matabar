@@ -132,6 +132,28 @@ resource "github_repository_vulnerability_alerts" "this" {
   }
 }
 
+# Private vulnerability reporting (#202): the Contact of the site's
+# security.txt (#194). No integrations/github release manages it (6.13.0 has no
+# argument or resource; github_repository_private_vulnerability_reporting is
+# proposed in integrations/terraform-provider-github#2969), so it is set
+# through the REST endpoint. PUT turns it on, GET reads {"enabled": ...} (a
+# drift back to false shows as an update), DELETE turns it off. Replace this
+# with the official resource once a provider release ships it (#222).
+locals {
+  private_vulnerability_reporting_path = "/repos/${github_repository.this.full_name}/private-vulnerability-reporting"
+}
+
+resource "restapi_object" "private_vulnerability_reporting" {
+  path          = local.private_vulnerability_reporting_path
+  object_id     = "private-vulnerability-reporting"
+  create_method = "PUT"
+  create_path   = local.private_vulnerability_reporting_path
+  read_path     = local.private_vulnerability_reporting_path
+  update_path   = local.private_vulnerability_reporting_path
+  destroy_path  = local.private_vulnerability_reporting_path
+  data          = jsonencode({ enabled = true })
+}
+
 resource "github_repository_ruleset" "main" {
   name        = "protect-main"
   repository  = github_repository.this.name
