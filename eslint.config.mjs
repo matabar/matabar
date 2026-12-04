@@ -82,6 +82,8 @@ export default tseslint.config(
     files: ['**/*.{ts,tsx,js,jsx,mjs}'],
     ignores: [
       'apps/home/app/**/{page,layout,loading,error,not-found,template,default}.tsx',
+      'apps/home/app/**/{robots,sitemap}.ts',
+      'apps/home/app/**/opengraph-image.tsx',
       'apps/home/next.config.ts',
       'apps/home/source.config.ts',
       '**/postcss.config.mjs',
