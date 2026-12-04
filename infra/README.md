@@ -434,8 +434,10 @@ mistake, not a sandbox. It does not see:
 - input fed to a shell through another file descriptor (`exec 3< <(...)`
   then `bash <&3`);
 - a wrapper the hook does not know (a tool manager's `exec`, a task runner):
-  it is not parsed, so the line asks only because it names a gated tool, and a
-  wrapper that hides the tool's name (a task defined in a file) passes;
+  it is not parsed, so the line asks only because it names a gated tool (also
+  when xargs feeds the wrapper, as in `echo 'terragrunt apply' | xargs
+  unknownwrapper exec --`), and a wrapper that hides the tool's name (a task
+  defined in a file) passes;
 - a `gcloud`, `gsutil` or `bq` verb missing from its lists, when the command
   also holds a read-only verb (such as a resource named `list`);
 - changes made through an API with another client (`curl` with a token).
