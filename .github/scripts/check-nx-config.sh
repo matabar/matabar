@@ -4,6 +4,8 @@
 # a custom task runner or Nx Cloud id adds a cache or service outside the
 # repo. This check does not call Nx, because it guards Nx's own configuration.
 set -euo pipefail
+# Keep `set -e` inside command substitutions (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 readonly file="${1:-nx.json}"
 bad=$(jq -r 'keys | map(select(IN("plugins", "tasksRunnerOptions", "nxCloudId", "nxCloudAccessToken", "nxCloudUrl", "nxCloudEncryptionKey", "extends", "cacheDirectory", "sync"))) | join(", ")' "${file}")

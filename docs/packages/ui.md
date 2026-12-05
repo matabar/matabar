@@ -15,12 +15,14 @@ dark set applies when an ancestor carries the `dark` class (the `home` layout
 sets it on `<html>` from the system preference), and so do Tailwind's `dark:`
 variants. The values are the site's terminal palette: green on paper in light
 mode, green on near-black in dark mode. Text pairs reach WCAG 2.2 AA (4.5:1) and
-the input boundary 3:1 in both schemes, including the Button's primary and
-destructive variants at rest and on hover. `tests/contrast.test.ts` computes
-those ratios from the theme file and fails when a token change drops one below
-its minimum; add a pair there when a component draws text on a new token. The
-`--ring` tokens and the focus styles belong to
-[#184](https://github.com/matabar/matabar/issues/184), the font stacks to
+the input boundary and the focus ring 3:1 in both schemes, including the
+Button's primary and destructive variants at rest and on hover.
+`tests/contrast.test.ts` computes those ratios from the theme file and fails
+when a token change drops one below its minimum; add a pair there when a
+component draws text on a new token. Keyboard focus is one global rule:
+`:focus-visible` draws a 2px `--ring` outline (the brand green) offset 2px, for
+links, buttons and form controls alike, and shows only for keyboard focus. The
+Button adds no ring of its own. The font stacks belong to
 [#190](https://github.com/matabar/matabar/issues/190), and the chart tokens are
 stock shadcn (no chart is drawn).
 
