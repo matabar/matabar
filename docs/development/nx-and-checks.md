@@ -7,13 +7,13 @@ inputs; `nx.json` holds the shared named inputs (`flake.nix` and `flake.lock`,
 CI config, `nx.json`). Nx Cloud is never connected (`neverConnectToCloud`);
 caching is local only (`.nx/`, gitignored).
 
-| Project                      | Targets                                                                                                                                                                                                   | Tags                           |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `infra`                      | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only); `bootstrap-plan`, `bootstrap-apply` (the bootstrap units in order, local only) | `type:infra`, `scope:platform` |
-| `home`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network)                                 | `type:app`, `scope:home`       |
-| `ui`                         | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test` (theme contrast guard)                                                                                                                           | `type:package`, `scope:ui`     |
-| `auth`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`                                                                                                                                                  | `type:package`, `scope:auth`   |
-| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2); `fmt-fix` (all in place)            | `type:repo`, `scope:repo`      |
+| Project                      | Targets                                                                                                                                                                                                                                              | Tags                           |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `infra`                      | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only, refuses `CI=true`); `bootstrap-plan`, `bootstrap-apply` (the bootstrap units in apply order, local only, refuse `CI=true`) | `type:infra`, `scope:platform` |
+| `home`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network)                                                                            | `type:app`, `scope:home`       |
+| `ui`                         | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test` (theme contrast guard)                                                                                                                                                                      | `type:package`, `scope:ui`     |
+| `auth`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`                                                                                                                                                                                             | `type:package`, `scope:auth`   |
+| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2); `fmt-fix` (all in place)                                                       | `type:repo`, `scope:repo`      |
 
 **Affected detection.** A project is affected when a changed file is in its
 root, or is a shared input: `flake.nix`, `flake.lock`, `.github/workflows`,
@@ -52,14 +52,8 @@ credentials, so those jobs follow the rules in
 [AGENTS.md](../../AGENTS.md#ci-workflows) ("Nx in credentialed jobs"): install
 Nx before authentication, run one `nx run infra:<mode>` after it, no
 `affected`/`show`/`graph`, no Nx Cloud, daemon, cache or dotenv loading, and an
-`nx-config` job that rejects `plugins` in `nx.json`. Outside Nx stay only
-published actions, toolchain install/bootstrap, the glue scripts
-`nx-affected-projects.sh`, `find-open-issue.sh`, `render-drift-issue.sh` and
-`delete-leftover-branches.sh` ([Branch cleanup](branch-cleanup.md)), the
-`nx.json` check, the convention scripts `check-branch-name.sh` (the `branch`
-job) and `check-commit-message.sh` (the `title` job), and the Lefthook hooks
-(the `main` guard, `format-staged.sh`, and the commit message and branch name
-checks).
+`nx-config` job that rejects `plugins` in `nx.json`. The few tasks that stay
+outside Nx are listed under [Outside Nx](#outside-nx).
 
 Adding or changing a workflow, job or CI script: the Claude Code skill
 [`ci-workflow`](../../.agents/skills/ci-workflow/SKILL.md) walks the rules in
@@ -70,11 +64,50 @@ The infra jobs (and `plan / terragrunt`) are described in
 [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md), the site jobs
 in [home docs](../apps/home.md#checks).
 
+## Outside Nx
+
+Every task on the repository's own files is an Nx target, so CI and the local
+checks share one definition. This is the complete list of what stays outside Nx,
+with the reason for each; a new script or step outside Nx is added here.
+
+- Published actions, including `plan-comment`, the drift issue steps, `title`
+  and `ci`.
+- Install and bootstrap of the toolchain (`cachix/install-nix-action`,
+  `nicknovitski/nix-develop`, `bun install`, the `setup-nx` composite), since Nx
+  is installed by it.
+- The glue scripts `nx-affected-projects.sh`, `find-open-issue.sh`,
+  `render-drift-issue.sh` and `deploy-blocked-issue.sh`: they write workflow
+  outputs, call `gh`, or render the drift issue body in the `issue` job of
+  `drift.yml` and the blocked deploy issue in the `report` job of `deploy.yml`,
+  neither of which installs Nx.
+- The glue script `delete-leftover-branches.sh`: the `cleanup` job of
+  `branch-cleanup.yml` deletes leftover branches with the job token and installs
+  no Nx ([Branch cleanup](branch-cleanup.md)).
+- The glue script `nix-drop-access-token.sh`: it removes the job token that
+  `cachix/install-nix-action` writes into the Nix configuration, once the dev
+  shell is realised, and fails if the configuration is missing.
+- The `nx.json` config check `check-nx-config.sh` (the `nx-config` job): it
+  guards Nx's own configuration, so it must not run Nx.
+- The Lefthook hooks (`lefthook.yml`): in `pre-commit` the
+  refuse-commits-on-`main` guard and `format-staged.sh`, which skips unsafe
+  paths and then calls `infra:fmt-fix`; in `commit-msg`
+  `check-commit-message.sh`; in `pre-push` `check-branch-name.sh`.
+- The convention scripts `check-branch-name.sh` (also the `branch` job) and
+  `check-commit-message.sh` (also the `title` job): plain bash, so they run
+  before any install.
+- The hook launcher `dev-shell.sh`: it runs the pre-commit formatter and the
+  Claude Code hooks with the dev shell's tools when they start outside it,
+  through `nix develop`, so it must not run Nx itself.
+- The Claude Code hook scripts under `.claude/hooks/`: agent glue that must
+  answer in milliseconds; the formatting hook still formats through
+  `infra:fmt-fix`.
+
 ## Run the checks locally
 
-This page is the one place that lists the commands;
-[New machine](../getting-started/new-machine.md) covers the install, and the
-other pages link here. Run them before pushing:
+[AGENTS.md](../../AGENTS.md#start-here), "Start here", holds the short list of
+commands every task needs; this page holds the full one, and the targets of each
+project are in the table above. [New machine](../getting-started/new-machine.md)
+covers the install, and the other pages link here. Run them before pushing:
 
 ```bash
 bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image   # affected projects, with the tools on the PATH however installed
@@ -126,8 +159,8 @@ CI installs Nix with `cachix/install-nix-action`, loads the dev shell with
 `nicknovitski/nix-develop` (no cache) and Nx with
 `bun install --frozen-lockfile --ignore-scripts`. Nx and the JavaScript
 dependencies are pinned by `bun.lock`, and Dependabot (`bun` ecosystem) bumps
-them. Node is still used only by GitHub's runtime for JavaScript actions and by
-the generated Nx agent files (see `AGENTS.md`).
+them. Node is still used only by GitHub's runtime for JavaScript actions (see
+`AGENTS.md`, Nx Agent Support).
 
 Provider lock files: the tracked `.terraform.lock.hcl` is the one in the module
 (for example `infra/modules/github/repos/`). Terragrunt copies the unit's
