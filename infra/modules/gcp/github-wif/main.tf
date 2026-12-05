@@ -35,7 +35,9 @@ resource "google_project_iam_member" "apply" {
 # Plan refreshes state but does not lock it, so object view is enough (plus
 # the seeding grants below for a unit with no state yet).
 resource "google_storage_bucket_iam_member" "plan_state" {
-  bucket = var.state_bucket
+  for_each = toset(var.state_buckets)
+
+  bucket = each.value
   role   = "roles/storage.objectViewer"
   member = "serviceAccount:${google_service_account.plan.email}"
 }
@@ -79,44 +81,54 @@ resource "time_sleep" "state_roles_propagation" {
 }
 
 resource "google_storage_bucket_iam_member" "plan_state_seed" {
-  bucket = var.state_bucket
+  for_each = toset(var.state_buckets)
+
+  bucket = each.value
   role   = time_sleep.state_roles_propagation.triggers["state_seed_creator"]
   member = "serviceAccount:${google_service_account.plan.email}"
 
   condition {
     title       = "new-unit-state-and-lock"
     description = "Only live/**/default.tfstate and live/**/default.tflock."
-    expression  = "resource.name.startsWith(\"projects/_/buckets/${var.state_bucket}/objects/live/\") && (resource.name.endsWith(\"/default.tfstate\") || resource.name.endsWith(\"/default.tflock\"))"
+    expression  = "resource.name.startsWith(\"projects/_/buckets/${each.value}/objects/live/\") && (resource.name.endsWith(\"/default.tfstate\") || resource.name.endsWith(\"/default.tflock\"))"
   }
 }
 
 resource "google_storage_bucket_iam_member" "plan_state_unlock" {
-  bucket = var.state_bucket
+  for_each = toset(var.state_buckets)
+
+  bucket = each.value
   role   = time_sleep.state_roles_propagation.triggers["state_lock_remover"]
   member = "serviceAccount:${google_service_account.plan.email}"
 
   condition {
     title       = "lock-objects-only"
     description = "Only live/**/default.tflock."
-    expression  = "resource.name.startsWith(\"projects/_/buckets/${var.state_bucket}/objects/live/\") && resource.name.endsWith(\"/default.tflock\")"
+    expression  = "resource.name.startsWith(\"projects/_/buckets/${each.value}/objects/live/\") && resource.name.endsWith(\"/default.tflock\")"
   }
 }
 
 resource "google_storage_bucket_iam_member" "plan_bucket" {
-  bucket = var.state_bucket
+  for_each = toset(var.state_buckets)
+
+  bucket = each.value
   role   = "roles/storage.legacyBucketReader"
   member = "serviceAccount:${google_service_account.plan.email}"
 }
 
 # Apply writes state and takes the GCS lock, which is an object write.
 resource "google_storage_bucket_iam_member" "apply_state" {
-  bucket = var.state_bucket
+  for_each = toset(var.state_buckets)
+
+  bucket = each.value
   role   = "roles/storage.objectAdmin"
   member = "serviceAccount:${google_service_account.apply.email}"
 }
 
 resource "google_storage_bucket_iam_member" "apply_bucket" {
-  bucket = var.state_bucket
+  for_each = toset(var.state_buckets)
+
+  bucket = each.value
   role   = "roles/storage.legacyBucketReader"
   member = "serviceAccount:${google_service_account.apply.email}"
 }

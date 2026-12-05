@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Plan or apply the three bootstrap-tier units in apply order, for the owner
+# Plan or apply the bootstrap-tier units in apply order, for the owner
 # (`nx run infra:bootstrap-plan` / `infra:bootstrap-apply`, from infra/). They
 # keep local state that exists only on the owner's machine, and CI never runs
 # them, so this refuses CI like infra:tg. Extra arguments go to every unit's
@@ -22,10 +22,12 @@ case "${mode}" in
     ;;
 esac
 
-# Apply order (AGENTS.md, "Apply Order"): project, state bucket, Workload Identity.
+# Apply order (AGENTS.md, "Apply Order"): project, state buckets, Workload
+# Identity. Two state buckets while the state moves to europe-west4 (#253).
 units=(
   live/prod/gcp/europe-west3/projects/matabar-prod/project
   live/prod/gcp/europe-west3/bootstrap/tfstate
+  live/prod/gcp/europe-west4/bootstrap/tfstate
   live/prod/gcp/europe-west3/bootstrap/github-wif
 )
 

@@ -3,9 +3,14 @@ variable "project_id" {
   description = "GCP project that owns the pool and the CI service accounts."
 }
 
-variable "state_bucket" {
-  type        = string
-  description = "Terraform state bucket. Plan gets read access; apply gets object admin."
+variable "state_buckets" {
+  type        = list(string)
+  description = "State buckets (more than one only while state moves between buckets, #253). Plan gets read access and the seeding grants on each; apply gets object admin."
+
+  validation {
+    condition     = length(var.state_buckets) > 0
+    error_message = "state_buckets must name at least one bucket."
+  }
 }
 
 variable "github_repository" {

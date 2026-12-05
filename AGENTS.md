@@ -105,12 +105,6 @@ mistake made twice is added here in the same pull request that fixes it):
   `gh api -X GET repos/matabar/matabar/pulls/<n>` (the reviewer's step 2, #181,
   and the verifier, #211).
 
-## Core Principles
-
-- **Agent-First**: This file is the primary source of truth for AI agent
-  behavior in this repo.
-- **Strict Compliance**: All instructions here are mandatory.
-
 ## Planning & Strategy
 
 - **Intent lives in GitHub issues**: The GitHub issue is the source of truth for
@@ -150,7 +144,8 @@ mistake made twice is added here in the same pull request that fixes it):
 ## Code Style & Conventions
 
 - **Tooling**: Use `opentofu` and `terragrunt`.
-- **Formatting**: Mandatory `terragrunt hclfmt`.
+- **Formatting**: `bun --bun nx run infra:fmt-fix` (the `format-hcl` and
+  pre-commit hooks already run it); never `terragrunt hclfmt` directly.
 - **Naming**: kebab-case for resources, underscores for variables.
 - **Local checks**: Run <!-- markdownlint-disable-next-line MD013 -->
   `bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image`
@@ -172,7 +167,7 @@ mistake made twice is added here in the same pull request that fixes it):
   every other task that works on the repo's own files: `infra:plan`,
   `infra:apply`, `infra:fmt-fix`, `repo:fmt-fix` (shfmt in place), `infra:tg`
   (manual Terragrunt, refuses `CI=true`), `infra:bootstrap-plan` and
-  `infra:bootstrap-apply` (the three bootstrap units in apply order, local only,
+  `infra:bootstrap-apply` (the bootstrap units in apply order, local only,
   refuse `CI=true`). These targets are the only definition of the commands:
   change them there and keep the workflow a thin caller. **What stays outside
   Nx** (the complete list): published actions (including `plan-comment`, the
@@ -257,7 +252,6 @@ mistake made twice is added here in the same pull request that fixes it):
     `docs/apps/home.md`, "Docs"): each page starts with its `#` title and no
     frontmatter, links are relative to the file as GitHub reads them, and
     `docs/meta.json` orders the top level of the sidebar.
-  - Plan documentation updates as first-class citizens in every task.
 
 ## Infrastructure Conventions
 
@@ -286,20 +280,27 @@ mistake made twice is added here in the same pull request that fixes it):
 - **Cloud Providers**: GCP under `infra/live/prod/gcp/`. The provider block is
   generated via `provider.hcl`.
 - **State Backend**: All units use the GCS backend (`matabar-prod-tfstate`)
-  defined in `infra/root.hcl`.
-- **Bootstrap Tier**: `projects/matabar-prod/project`, `bootstrap/tfstate`, and
-  `bootstrap/github-wif` intentionally override `remote_state` to a **local**
-  backend. Do NOT remove these overrides. Their `backup_state` `after_hook`
-  copies the local state to `bootstrap-backup/` in the state bucket after every
-  `apply`, `destroy` and `import`; keep it. The project and the state bucket
-  must exist before GCS-backed state is usable, and CI must not rewrite its own
-  Workload Identity trust.
-- **Apply Order**: project -> tfstate bucket -> github-wif -> dns/matabar-online
-  and github/repos. The first three are bootstrap-tier (local state).
-  `github-wif` is excluded from CI `plan` and `apply`. DNS and GitHub use the
-  GCS backend and are applied by the Deploy workflow after merge. The owner
-  applies the bootstrap tier locally (`nx run infra:bootstrap-apply`, or
-  `infra:tg` for one unit); never from a cloud agent.
+  defined in `infra/root.hcl`. The state is moving to `next_state_bucket` in
+  `europe-west4` (#253, `docs/infrastructure/state-backend.md`, "Moving to
+  europe-west4"); until the switch, no CI unit's remote state is there, and only
+  the new bucket's own unit backs its local state up into it.
+- **Bootstrap Tier**: `projects/matabar-prod/project`, `bootstrap/tfstate` (one
+  unit per state bucket while the state moves: `europe-west3` and
+  `europe-west4`), and `bootstrap/github-wif` intentionally override
+  `remote_state` to a **local** backend. Do NOT remove these overrides. Their
+  `backup_state` `after_hook` copies the local state to `bootstrap-backup/` in
+  the state bucket (the `europe-west4` tfstate unit: its own bucket, until the
+  switch of #253) after every `apply`, `destroy` and `import`; keep it. The
+  project and the state bucket must exist before GCS-backed state is usable, and
+  CI must not rewrite its own Workload Identity trust.
+- **Apply Order**: The bootstrap units come first, in this order: project,
+  tfstate buckets, github-wif (local state, applied by the owner). Every other
+  unit uses GCS state, takes its order from its `dependencies` block (add one
+  where a unit needs another), and is applied by the Deploy workflow after
+  merge. `github-wif` is excluded from CI `plan` and `apply`. The owner applies
+  the bootstrap tier locally (`bun --bun nx run infra:bootstrap-apply`, or
+  `infra:tg` for one unit); never from a cloud agent. Details:
+  `docs/infrastructure/bootstrap.md`.
 - **Approval gate**: An agent never applies, destroys, imports or changes state,
   cloud settings or GitHub settings on its own. Locally those commands go
   through the owner's explicit approval: the `approval-gate.ts` Claude Code hook
@@ -342,13 +343,10 @@ mistake made twice is added here in the same pull request that fixes it):
   for ordering.
 - **Monorepo**: `matabar/matabar` holds infrastructure (`infra/`) and the site
   (`apps/home/`, a Next.js app on Bun; its image goes to Cloud Run).
-  `matabar.online` and `www` (which redirects to the apex) are served by that
-  Cloud Run service through domain mappings in `europe-west4`; there is no other
-  host (the former static hosting and the `home.matabar.online` preview address
-  were retired in phase 2 of #64). The former `personal-infra` and
-  `matabar.online` repositories are retired; do not recreate them. Their
-  resources were forgotten from the GitHub unit's state (`removed` blocks, since
-  dropped); never reuse those addresses.
+  `matabar.online` and `www` (which redirects to the apex) are served only by
+  that Cloud Run service through domain mappings in `europe-west4`. The retired
+  `personal-infra` and `matabar.online` repositories are not recreated, and
+  their resource addresses are never reused.
 - **Repository Layout**: The root holds only repo-wide files (`.github/`,
   `AGENTS.md`, `CLAUDE.md`, `README.md`, `REVIEW.md`, `docs/`, `CODEOWNERS`,
   `flake.nix`, `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`,
@@ -372,24 +370,27 @@ mistake made twice is added here in the same pull request that fixes it):
   TypeScript and ESLint configuration for every JavaScript project. Every
   project has a `project.json` with tags (`type:app|package|infra|repo`,
   `scope:<name>`) and check targets. A new project adds a directory and a
-  `project.json`; nothing existing moves (see the root README, "Adding a
-  project"). Boundaries between tags are enforced by the
-  `@nx/enforce-module-boundaries` ESLint rule in the root `eslint.config.mjs`
-  (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no `nx.json` plugin), so
-  the existing `lint` targets and the `lint` job fail on a violation: `type:app`
-  may depend on `type:package`; `type:package` only on `type:package`;
-  `type:infra` and `type:repo` on none. The rule covers JS/TS imports only (the
-  licensed Conformance plugin is not used). Inside a project, import its own
-  files relatively, never through its package name. Terragrunt runs from
-  `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
+  `project.json`; nothing existing moves (see
+  `docs/development/adding-a-project.md`). Boundaries between tags are enforced
+  by the `@nx/enforce-module-boundaries` ESLint rule in the root
+  `eslint.config.mjs` (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no
+  `nx.json` plugin), so the existing `lint` targets and the `lint` job fail on a
+  violation: `type:app` may depend on `type:package`; `type:package` only on
+  `type:package`; `type:infra` and `type:repo` on none. The rule covers JS/TS
+  imports only (the licensed Conformance plugin is not used). Inside a project,
+  import its own files relatively, never through its package name. Terragrunt
+  runs from `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
 - **Live Layout**: Units live under `infra/live/prod/gcp/europe-west3/`
   (`projects/matabar-prod/` and `bootstrap/`) and, for Cloud Run (Cloud Run
   domain mappings are not offered in `europe-west3`), under
   `infra/live/prod/gcp/europe-west4/projects/matabar-prod/` with its own
-  `region.hcl`. Nothing under `europe-west3/` moves. Cloud Run units list the
-  bootstrap units in `dependencies` and take the runtime and deploy service
-  account addresses from `env.hcl`. OpenTofu owns the Cloud Run service and
-  ignores its image; the deploy workflow owns the running image.
+  `region.hcl`. The state bucket that replaces the `europe-west3` one is the
+  bootstrap unit `infra/live/prod/gcp/europe-west4/bootstrap/tfstate` (#253).
+  Nothing under `europe-west3/` moves until the switch pull request of #253.
+  Cloud Run units list the bootstrap units in `dependencies` and take the
+  runtime and deploy service account addresses from `env.hcl`. OpenTofu owns the
+  Cloud Run service and ignores its image; the deploy workflow owns the running
+  image.
 - **Unit selection**: Terragrunt's native Git filter picks the units to plan and
   apply, set as `TG_FILTER=...[<base>...HEAD]` in
   `.github/workflows/terragrunt-run.yml` (pull request base SHA; on `main`, the

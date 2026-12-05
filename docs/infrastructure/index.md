@@ -3,9 +3,8 @@
 OpenTofu and Terragrunt configuration for the `matabar.online` stack. Terragrunt
 runs through Nx (`nx run infra:tg`, from the repository root, with
 `--working-dir live/...` relative to `infra/`, or `infra:bootstrap-plan|apply`
-for the three bootstrap units) or, in CI, through `infra:plan` and
-`infra:apply`; paths below that start with `infra/` are relative to the
-repository root.
+for the bootstrap units) or, in CI, through `infra:plan` and `infra:apply`;
+paths below that start with `infra/` are relative to the repository root.
 
 This directory creates the GCP project, the remote state bucket, Cloud DNS for
 `matabar.online`, the Cloud Run service and domain mappings, sign-in (Identity
@@ -58,6 +57,9 @@ repositories, including the private archive, have been deleted.
     units
   - `infra/live/prod/gcp/europe-west3/bootstrap/tfstate/`: GCS state bucket
     (local backend)
+  - `infra/live/prod/gcp/europe-west4/bootstrap/tfstate/`: the state bucket in
+    `europe-west4` that replaces it (local backend; see
+    [State Backend](state-backend.md#moving-to-europe-west4))
   - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/project/`: GCP
     project (local backend, bootstrap tier)
   - `infra/live/prod/gcp/europe-west3/bootstrap/github-wif/`: GitHub Actions
@@ -70,7 +72,8 @@ repositories, including the private archive, have been deleted.
     sign-in for `matabar.online` (Identity Platform is global; the unit sits
     with the other project-wide units)
   - `infra/live/prod/gcp/europe-west4/region.hcl`: region of the Cloud Run units
-    (Cloud Run domain mappings are not offered in `europe-west3`)
+    (Cloud Run domain mappings are not offered in `europe-west3`) and of the new
+    state bucket unit
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/artifact-registry/`:
     Docker repository `home`
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home/`:

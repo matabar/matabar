@@ -14,6 +14,10 @@ account):
   Only a token from the deploy workflow on `refs/heads/main` can impersonate it
   (see [Cloud Run foundation](cloud-run-foundation.md)).
 
+`github-tf-plan` and `github-tf-apply` get their state grants on every bucket in
+`state_buckets` (two while the state moves to `europe-west4`, see
+[State Backend](state-backend.md#moving-to-europe-west4)).
+
 Each identity has its own pool provider (`github-plan`, `github-apply`,
 `github-deploy`). The service accounts are bound to a mapped attribute, never to
 `google.subject`: plan to `attribute.repository`, apply to
