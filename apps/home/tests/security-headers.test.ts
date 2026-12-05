@@ -75,6 +75,10 @@ describe('security headers', () => {
     expect(sources(policy, 'default-src')).toEqual(["'self'"]);
   });
 
+  test('HSTS max-age is one week', () => {
+    expect(header('Strict-Transport-Security')).toBe('max-age=604800');
+  });
+
   test('HSTS, Referrer-Policy, Permissions-Policy and nosniff are set', () => {
     expect(header('Strict-Transport-Security')).toBe(
       `max-age=${HSTS_MAX_AGE_SECONDS}`,
