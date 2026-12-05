@@ -313,7 +313,12 @@ mistake made twice is added here in the same pull request that fixes it):
 - **Dependency mocks**: Every `dependency` block that feeds `inputs` must define
   `mock_outputs` for each referenced output and
   `mock_outputs_allowed_terraform_commands = ["init", "validate", "plan"]`.
-  Mocks are never used on `apply`.
+  Mocks are never used on `apply`. Today no unit has a `dependency` block.
+  Deploy's destroy guard reads the `plan` job's plan, which sees a dependency's
+  outputs as they were before the apply, so a new `dependency` block whose
+  outputs can change in the same run first needs a destroy check inside the
+  apply itself (`docs/infrastructure/plan-deploy-drift.md`, "No human approval;
+  the plan is the guard").
 - **Bootstrap outputs**: Never read `dependency.*.outputs` from a local-backend
   (bootstrap-tier) unit. Their state exists only on the owner's machine, so CI
   and `validate -backend=false` cannot read it. Take shared values (project id,

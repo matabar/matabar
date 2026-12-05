@@ -58,11 +58,11 @@ there exactly as in a normal checkout.
   `TG_FILTER=... PROVIDER=x SERVICE_ACCOUNT=y bun --bun nx run infra:plan` (it
   writes `.github/ci-out/plan.md`; a failing unit exits non-zero).
 - `terragrunt-ci.sh` is the only custom code that runs Terragrunt. It runs
-  `terragrunt run --all`, sets the `changes` output by searching the log for
-  `Plan: N to ...`, and renders `plan.md`. The run report has per-unit results
-  but no "has changes" field, and `-detailed-exitcode` cannot be used: the
-  aggregate exit code is 2 even when another unit failed with 1, which would
-  hide the failure.
+  `terragrunt run --all`, sets the `changes` and `destroys` outputs by searching
+  the log for `Plan: N to ...` (and `N to destroy`), and renders `plan.md`. The
+  run report has per-unit results but no "has changes" field, and
+  `-detailed-exitcode` cannot be used: the aggregate exit code is 2 even when
+  another unit failed with 1, which would hide the failure.
 
 A separate `plan-comment` job, which has no cloud credentials, posts the log on
 the pull request with `marocchino/sticky-pull-request-comment`, updating one
@@ -118,11 +118,18 @@ or the owner runs Deploy by hand with `allow_destroy` ticked (Actions tab, or
 `gh workflow run deploy.yml --ref main -f allow_destroy=true`). That manual run
 plans every unit: read its `plan` job, since `allow_destroy` lets every destroy
 in that plan through. The next run that applies, or has nothing to apply, closes
-the issue. Limits: the apply plans again rather than applying a saved plan
-(saved plans would bake in dependency mocks for a new unit), so a destroy that
-appears between the two jobs (a change made outside code in those minutes) would
-still apply; a unit whose plan used dependency mocks can show a different plan
-at apply time. The daily drift plan reports both kinds of change.
+the issue. Limits: the guard reads the `plan` job's plan, and the `apply` job
+plans again before it applies (a saved plan is not used). So the guard holds
+only while the apply sees the same inputs as the plan job. Two cases break that.
+A resource changed outside code in the minutes between the two jobs can turn an
+update into a replacement, and once it has applied nothing reports it (state
+then matches the code again). And a unit that reads another unit's outputs (a
+`dependency` block) is planned with the old outputs, so if an upstream change
+alters them, the downstream replacement appears only in the apply and applies.
+Today no unit has a `dependency` block (units order themselves with
+`dependencies` and take shared values from `env.hcl`), so only the first case
+applies; adding a `dependency` block whose outputs can change needs a guard in
+the apply itself first (AGENTS.md, "Dependency mocks").
 
 **Project checks.** The CI unit
 `europe-west3/projects/matabar-prod/project-checks` has no resources, only a
