@@ -107,15 +107,16 @@ inside the dev shell. A missing tool fails its target with "command not found".
 `tflint --init` downloads a ruleset from the GitHub API; set `GITHUB_TOKEN` if
 you hit its rate limit.
 
+CI installs Nix with `cachix/install-nix-action`, loads the dev shell with
+`nicknovitski/nix-develop` (no cache) and Nx with
+`bun install --frozen-lockfile --ignore-scripts`. Nx and the JavaScript
+dependencies are pinned by `bun.lock`, and Dependabot (`bun` ecosystem) bumps
+them. Node is still used only by GitHub's runtime for JavaScript actions and by
+the generated Nx agent files (see `AGENTS.md`).
+
 Provider lock files: the tracked `.terraform.lock.hcl` is the one in the module
 (for example `infra/modules/github/repos/`). Units under `infra/live/` copy it
 on `init` and their own copies are gitignored. A unit-level lock file left in a
 clone from before a provider was added lists only the old providers, so `init`
 stops with "Provider dependency changes detected" even after a fresh
 `.terragrunt-cache`. Delete the stale unit-level `.terraform.lock.hcl` (and the
-unit's `.terragrunt-cache`) and run again; never edit it. CI installs Nix with
-`cachix/install-nix-action`, loads the dev shell with `nicknovitski/nix-develop`
-(no cache) and Nx with `bun install --frozen-lockfile --ignore-scripts`. Nx and
-the JavaScript dependencies are pinned by `bun.lock`, and Dependabot (`bun`
-ecosystem) bumps them. Node is still used only by GitHub's runtime for
-JavaScript actions and by the generated Nx agent files (see `AGENTS.md`).
