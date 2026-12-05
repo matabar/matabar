@@ -58,8 +58,15 @@ locals {
     "storage-component.googleapis.com",
   ]
 
-  # Must match the bucket created by bootstrap/tfstate. root.hcl reads this.
+  # Must match the bucket created by europe-west3/bootstrap/tfstate. root.hcl
+  # reads this.
   state_bucket = "matabar-prod-tfstate"
+
+  # The state is moving to one region (#253): europe-west4/bootstrap/tfstate
+  # creates this bucket, and github-wif grants CI the same access on both. A
+  # later pull request copies the state and makes it state_bucket; a last one
+  # deletes the old bucket. The name follows the project id, not a region.
+  next_state_bucket = "${local.project_id}-tfstate"
 
   github_owner = "matabar"
   domain       = "matabar.online"
