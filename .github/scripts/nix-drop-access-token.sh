@@ -6,6 +6,8 @@
 # can read a token from the Nix configuration
 # (docs/infrastructure/plan-deploy-drift.md, "Nx in credentialed jobs", rule 6).
 set -euo pipefail
+# Keep `set -e` inside command substitutions (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 readonly conf=/etc/nix/nix.conf
 if [[ ! -f "${conf}" ]]; then
