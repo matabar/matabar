@@ -420,9 +420,9 @@ mistake made twice is added here in the same pull request that fixes it):
   2. A credentialed job runs only `nx run <project>:<target>`; never
      `nx affected`, `show`, `graph` or `import`, and no `nrwl/nx-set-shas`
      (`setup-nx` input `set_shas: "false"`; Deploy's base revision comes from
-     `nrwl/nx-set-shas` in its own `base` job, which has no credentials and runs
-     no Nx). Unit selection stays Terragrunt's Git filter; the "is infra
-     affected" gate stays in the unprivileged `changes` job.
+     `nrwl/nx-set-shas` in its own `base` job, which has no cloud credentials
+     and runs no Nx). Unit selection stays Terragrunt's Git filter; the "is
+     infra affected" gate stays in the unprivileged `changes` job.
   3. `bun install --frozen-lockfile --ignore-scripts` (inside `setup-nx`) runs
      before authentication; nothing installs or updates Nx afterwards.
   4. Authentication comes last: Google auth and the App token run after the
