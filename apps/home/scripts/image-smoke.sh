@@ -5,6 +5,8 @@
 # no Node (the only `node` is the symlink to bun that the official Bun image
 # ships for scripts with a node shebang). Run from the repo root.
 set -euo pipefail
+# Keep `set -e` inside command substitutions (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 readonly tag="home-smoke:$$"
 readonly name="home-smoke-$$"
