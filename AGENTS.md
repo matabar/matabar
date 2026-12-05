@@ -861,8 +861,6 @@ mistake made twice is added here in the same pull request that fixes it):
   and picks up a new or changed definition without a restart. They point to
   `REVIEW.md` and this file instead of copying rules; change a rule there, not
   in a definition.
-- **Nx Cloud**: The generated skills mention Nx Cloud features. They do not
-  apply: this repo never connects to it.
 
 In the generated block below, "the workspace's package manager" means
 `bun --bun nx`; never `pnpm`, `npm exec`, `npx` or `bunx`.
