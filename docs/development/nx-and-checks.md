@@ -62,7 +62,7 @@ job) and `check-commit-message.sh` (the `title` job), and the Lefthook hooks
 checks).
 
 Adding or changing a workflow, job or CI script: the Claude Code skill
-[`ci-workflow`](../../.claude/skills/ci-workflow/SKILL.md) walks the rules in
+[`ci-workflow`](../../.agents/skills/ci-workflow/SKILL.md) walks the rules in
 [AGENTS.md](../../AGENTS.md#ci-workflows) and ends with the checks that cover
 `.github/`. It only points there; the rules stay in `AGENTS.md`.
 

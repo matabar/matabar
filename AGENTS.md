@@ -220,8 +220,8 @@ mistake made twice is added here in the same pull request that fixes it):
   `$(...)` stops it (a script that Git hooks run, possibly on a bash older than
   4.4, tolerates the option missing). A `# shellcheck disable=SC<n>` directive
   carries its reason on the same line. Markdown (hand-written `*.md`, not the
-  generated `.agents/` skills or the Nx block of `CLAUDE.md` and `AGENTS.md`):
-  the
+  generated Nx skills under `.agents/skills` or the Nx block of `CLAUDE.md` and
+  `AGENTS.md`): the
   [Markdown Style Guide](https://google.github.io/styleguide/docguide/style.html),
   checked by `repo:lint` (markdownlint-cli2, rules in
   `.markdownlint-cli2.jsonc`) and `repo:fmt` (Prettier with the 80-column wrap
@@ -270,7 +270,7 @@ mistake made twice is added here in the same pull request that fixes it):
   current. Items that cannot be code change only by their documented steps;
   everything else is brought into code (with an `import` block where something
   exists), never fixed by hand.
-- **Unit skill**: `.claude/skills/terragrunt-unit/SKILL.md` is a checklist for
+- **Unit skill**: `.agents/skills/terragrunt-unit/SKILL.md` is a checklist for
   adding or changing a Terragrunt unit or module. It points to the rules in this
   section and in the pages under `docs/infrastructure/` and never restates them.
   If the skill and these files disagree, the files win. Change a rule here or
@@ -361,28 +361,28 @@ mistake made twice is added here in the same pull request that fixes it):
   file no other project owns and holds the repo-wide checks;
   `nx.includedScripts: []` in the root `package.json` keeps the `check` scripts
   from becoming its targets, so Nx never runs Nx), and the Nx agent files below,
-  plus repository-owned skills under `.claude/skills/`, subagents under
-  `.claude/agents/` and Claude Code hook scripts under `.claude/hooks/`, see Nx
-  Agent Support). Deployables live under `apps/<name>` (today `apps/home`).
-  Infrastructure lives under `infra/` (`root.hcl`, `live/`, `modules/`,
-  `.tflint.hcl`, `trivy.yaml`). Shared code goes under `packages/<name>` (today
-  `packages/ui`, shadcn components, imported as `@workspace/ui`, and
-  `packages/auth`, session cookie verification, imported as `@workspace/auth`).
-  Bun workspaces (`apps/*`, `packages/*` in the root `package.json`) resolve it;
-  `tsconfig.common.json` and `eslint.config.mjs` at the root are the shared
-  TypeScript and ESLint configuration for every JavaScript project. Every
-  project has a `project.json` with tags (`type:app|package|infra|repo`,
-  `scope:<name>`) and check targets. A new project adds a directory and a
-  `project.json`; nothing existing moves (see the root README, "Adding a
-  project"). Boundaries between tags are enforced by the
-  `@nx/enforce-module-boundaries` ESLint rule in the root `eslint.config.mjs`
-  (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no `nx.json` plugin), so
-  the existing `lint` targets and the `lint` job fail on a violation: `type:app`
-  may depend on `type:package`; `type:package` only on `type:package`;
-  `type:infra` and `type:repo` on none. The rule covers JS/TS imports only (the
-  licensed Conformance plugin is not used). Inside a project, import its own
-  files relatively, never through its package name. Terragrunt runs from
-  `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
+  plus repository-owned skills under `.agents/skills/` (read by Claude Code
+  through the `.claude/skills` symlink), subagents under `.claude/agents/` and
+  Claude Code hook scripts under `.claude/hooks/`, see Nx Agent Support).
+  Deployables live under `apps/<name>` (today `apps/home`). Infrastructure lives
+  under `infra/` (`root.hcl`, `live/`, `modules/`, `.tflint.hcl`, `trivy.yaml`).
+  Shared code goes under `packages/<name>` (today `packages/ui`, shadcn
+  components, imported as `@workspace/ui`, and `packages/auth`, session cookie
+  verification, imported as `@workspace/auth`). Bun workspaces (`apps/*`,
+  `packages/*` in the root `package.json`) resolve it; `tsconfig.common.json`
+  and `eslint.config.mjs` at the root are the shared TypeScript and ESLint
+  configuration for every JavaScript project. Every project has a `project.json`
+  with tags (`type:app|package|infra|repo`, `scope:<name>`) and check targets. A
+  new project adds a directory and a `project.json`; nothing existing moves (see
+  the root README, "Adding a project"). Boundaries between tags are enforced by
+  the `@nx/enforce-module-boundaries` ESLint rule in the root
+  `eslint.config.mjs` (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no
+  `nx.json` plugin), so the existing `lint` targets and the `lint` job fail on a
+  violation: `type:app` may depend on `type:package`; `type:package` only on
+  `type:package`; `type:infra` and `type:repo` on none. The rule covers JS/TS
+  imports only (the licensed Conformance plugin is not used). Inside a project,
+  import its own files relatively, never through its package name. Terragrunt
+  runs from `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
 - **Live Layout**: Units live under `infra/live/prod/gcp/europe-west3/`
   (`projects/matabar-prod/` and `bootstrap/`) and, for Cloud Run (Cloud Run
   domain mappings are not offered in `europe-west3`), under
@@ -563,7 +563,7 @@ mistake made twice is added here in the same pull request that fixes it):
   `bun run check`) share one definition. The `.github/actions/setup-nx`
   composite installs Nix and the dev shell and Nx and, unless `set_shas` is
   `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`.
-- **CI skill**: `.claude/skills/ci-workflow/SKILL.md` is a checklist for adding
+- **CI skill**: `.agents/skills/ci-workflow/SKILL.md` is a checklist for adding
   or changing a workflow, job, step, composite action or CI script. It points to
   the rules in this section, in "PR Checks", "Nx in credentialed jobs" and "Unit
   selection" and in the `docs/` pages, and never restates them. If the skill and
@@ -811,29 +811,31 @@ mistake made twice is added here in the same pull request that fixes it):
   not affected. Today: `protect-files.ts` (`PreToolUse` on `Edit`, `MultiEdit`,
   `Write`, `NotebookEdit`) denies, with a reason, edits to the secret-file list
   under Secrets (anywhere on disk), to the generated Nx skills
-  (`.agents/skills/`) and to the block between the `nx configuration` markers in
-  the root `AGENTS.md` and `CLAUDE.md`; edits elsewhere in those two files,
-  `.claude/settings.json`, `.claude/skills/` and every other file pass.
-  `format-hcl.ts` (`PostToolUse` on `Edit`, `MultiEdit`, `Write`) formats an
-  edited `infra/**/*.tf` or `*.hcl` file through
-  `nx run infra:fmt-fix --files=<file>` (from the repository root, with the
-  tools on the `PATH`), so only that file changes (a path with characters
-  outside letters, digits, `.`, `_`, `-` and `/` is skipped, because the target
-  single-quotes the path for the shell and a quote in a name would end that
-  quoting before the target's own refusal runs; the pre-commit hook skips such
-  paths for the same reason); a formatting error goes back to Claude and never
-  undoes the edit. `approval-gate.ts` (`PreToolUse` on `Bash`) parses the
-  command as shell (chains, pipes, subshells, `$(...)`, quoting,
-  `env`/`sudo`/`xargs`-style wrappers, `bun --bun`, `sh -c`, `eval`; for `nix`,
-  `nix-shell` and `direnv`, whose forms are too many to parse, it checks every
-  command the line could run instead and asks when the line names a gated tool
-  and a changing verb, see `docs/infrastructure/approval-gate.md`) and answers
-  `ask` for a gated command (see Approval gate under Infrastructure
-  Conventions), `deny` in `bypassPermissions` and `dontAsk` mode, and `allow` in
-  every mode for one exact command only, the reviewer's issue filing, checked on
-  the raw line before the parse and only inside the `reviewer` subagent; when
-  part of a command cannot be parsed or the program is computed, it asks if the
-  command mentions a gated tool. Apart from the three repository scripts
+  (`.agents/skills/nx-workspace/` and `.agents/skills/link-workspace-packages/`,
+  also when reached through the `.claude/skills` symlink) and to the block
+  between the `nx configuration` markers in the root `AGENTS.md` and
+  `CLAUDE.md`; edits elsewhere in those two files, `.claude/settings.json`, the
+  repository-owned skills and every other file pass. `format-hcl.ts`
+  (`PostToolUse` on `Edit`, `MultiEdit`, `Write`) formats an edited
+  `infra/**/*.tf` or `*.hcl` file through `nx run infra:fmt-fix --files=<file>`
+  (from the repository root, with the tools on the `PATH`), so only that file
+  changes (a path with characters outside letters, digits, `.`, `_`, `-` and `/`
+  is skipped, because the target single-quotes the path for the shell and a
+  quote in a name would end that quoting before the target's own refusal runs;
+  the pre-commit hook skips such paths for the same reason); a formatting error
+  goes back to Claude and never undoes the edit. `approval-gate.ts`
+  (`PreToolUse` on `Bash`) parses the command as shell (chains, pipes,
+  subshells, `$(...)`, quoting, `env`/`sudo`/`xargs`-style wrappers,
+  `bun --bun`, `sh -c`, `eval`; for `nix`, `nix-shell` and `direnv`, whose forms
+  are too many to parse, it checks every command the line could run instead and
+  asks when the line names a gated tool and a changing verb, see
+  `docs/infrastructure/approval-gate.md`) and answers `ask` for a gated command
+  (see Approval gate under Infrastructure Conventions), `deny` in
+  `bypassPermissions` and `dontAsk` mode, and `allow` in every mode for one
+  exact command only, the reviewer's issue filing, checked on the raw line
+  before the parse and only inside the `reviewer` subagent; when part of a
+  command cannot be parsed or the program is computed, it asks if the command
+  mentions a gated tool. Apart from the three repository scripts
   (`terragrunt-bootstrap.sh`, `terragrunt-local.sh`, `terragrunt-ci.sh`) and
   aliases or functions defined in the same line, it does not follow scripts,
   aliases or programs the command runs. The other hooks see only Claude Code's
@@ -847,11 +849,21 @@ mistake made twice is added here in the same pull request that fixes it):
   `bun test ./.claude/hooks/approval-gate.test.ts` on every change to it) into
   the script; the `repo` project's `fmt` target formats them with Prettier, and
   nothing else checks them (no `lint` or test target).
-- **Repository-owned skills**: Skills written for this repository live under
-  `.claude/skills/<name>/SKILL.md` (today `terragrunt-unit` and `ci-workflow`),
-  never under `.agents/skills` or another generated directory, so
-  `nx configure-ai-agents` never overwrites them. A skill points to the rule's
-  source (`AGENTS.md`, a `docs/` page) instead of copying it.
+- **Repository-owned skills**: Every skill lives under
+  `.agents/skills/<name>/SKILL.md`, the shared skills directory that other
+  agents read: the repository's own (today `terragrunt-unit` and `ci-workflow`)
+  beside the Nx ones. Claude Code reads skills only from `.claude/skills`, so
+  `.claude/skills` is a committed symlink to `../.agents/skills` (Claude Code
+  loads a project skills symlink that points inside the project) and holds
+  nothing else; add a skill under `.agents/skills`, never in place of the link.
+  `nx configure-ai-agents` cannot overwrite them: the Claude refresh never
+  writes `.agents/skills`, and the Codex, Cursor or Gemini copy (never run here)
+  writes only Nx's own skill names, so a repository skill never takes an Nx
+  skill's name. Only the two Nx skills are treated as generated (by the
+  `protect-files` hook, the Prettier, markdownlint and ESLint ignores and
+  review); the repository's own skills are hand-written and checked like any
+  other Markdown. A skill points to the rule's source (`AGENTS.md`, a `docs/`
+  page) instead of copying it.
 - **Repository-owned subagents**: Claude Code subagents for this repository live
   under `.claude/agents/<name>.md` (today `reviewer` and `verifier`). Each has a
   `name`, a `description` that says when to use it, and a `tools` list limited
