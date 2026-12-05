@@ -165,7 +165,7 @@ mistake made twice is added here in the same pull request that fixes it):
   every other task that works on the repo's own files: `infra:plan`,
   `infra:apply`, `infra:fmt-fix`, `repo:fmt-fix` (shfmt in place), `infra:tg`
   (manual Terragrunt, refuses `CI=true`), `infra:bootstrap-plan` and
-  `infra:bootstrap-apply` (the three bootstrap units in apply order, local only,
+  `infra:bootstrap-apply` (the bootstrap units in apply order, local only,
   refuse `CI=true`). These targets are the only definition of the commands:
   change them there and keep the workflow a thin caller. **What stays outside
   Nx** (the complete list): published actions (including `plan-comment`, the
@@ -278,20 +278,24 @@ mistake made twice is added here in the same pull request that fixes it):
 - **Cloud Providers**: GCP under `infra/live/prod/gcp/`. The provider block is
   generated via `provider.hcl`.
 - **State Backend**: All units use the GCS backend (`matabar-prod-tfstate`)
-  defined in `infra/root.hcl`.
-- **Bootstrap Tier**: `projects/matabar-prod/project`, `bootstrap/tfstate`, and
-  `bootstrap/github-wif` intentionally override `remote_state` to a **local**
-  backend. Do NOT remove these overrides. Their `backup_state` `after_hook`
-  copies the local state to `bootstrap-backup/` in the state bucket after every
-  `apply`, `destroy` and `import`; keep it. The project and the state bucket
-  must exist before GCS-backed state is usable, and CI must not rewrite its own
-  Workload Identity trust.
-- **Apply Order**: project -> tfstate bucket -> github-wif -> dns/matabar-online
-  and github/repos. The first three are bootstrap-tier (local state).
-  `github-wif` is excluded from CI `plan` and `apply`. DNS and GitHub use the
-  GCS backend and are applied by the Deploy workflow after merge. The owner
-  applies the bootstrap tier locally (`nx run infra:bootstrap-apply`, or
-  `infra:tg` for one unit); never from a cloud agent.
+  defined in `infra/root.hcl`. The state is moving to `next_state_bucket` in
+  `europe-west4` (#253, `docs/infrastructure/state-backend.md`, "Moving to
+  europe-west4"); until the switch, nothing reads or writes state there.
+- **Bootstrap Tier**: `projects/matabar-prod/project`, `bootstrap/tfstate` (one
+  unit per state bucket while the state moves: `europe-west3` and
+  `europe-west4`), and `bootstrap/github-wif` intentionally override
+  `remote_state` to a **local** backend. Do NOT remove these overrides. Their
+  `backup_state` `after_hook` copies the local state to `bootstrap-backup/` in
+  the state bucket after every `apply`, `destroy` and `import`; keep it. The
+  project and the state bucket must exist before GCS-backed state is usable, and
+  CI must not rewrite its own Workload Identity trust.
+- **Apply Order**: project -> tfstate buckets -> github-wif ->
+  dns/matabar-online and github/repos. The project, tfstate and github-wif units
+  are bootstrap-tier (local state). `github-wif` is excluded from CI `plan` and
+  `apply`. DNS and GitHub use the GCS backend and are applied by the Deploy
+  workflow after merge. The owner applies the bootstrap tier locally
+  (`nx run infra:bootstrap-apply`, or `infra:tg` for one unit); never from a
+  cloud agent.
 - **Approval gate**: An agent never applies, destroys, imports or changes state,
   cloud settings or GitHub settings on its own. Locally those commands go
   through the owner's explicit approval: the `approval-gate.ts` Claude Code hook

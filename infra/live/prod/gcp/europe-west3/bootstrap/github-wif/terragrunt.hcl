@@ -52,12 +52,30 @@ dependencies {
   paths = [
     "../../projects/matabar-prod/project",
     "../tfstate",
+    "../../../europe-west4/bootstrap/tfstate",
   ]
 }
 
+# The bucket grants became one per state bucket (#253). These moves keep the
+# existing grants on the old bucket instead of replacing them; the pull
+# request that deletes the old bucket removes them.
+generate "moved" {
+  path      = "moved.tf"
+  if_exists = "overwrite_terragrunt"
+  contents  = <<-EOF
+    %{for name in ["plan_state", "plan_state_seed", "plan_state_unlock", "plan_bucket", "apply_state", "apply_bucket"]~}
+    moved {
+      from = google_storage_bucket_iam_member.${name}
+      to   = google_storage_bucket_iam_member.${name}["${local.env.state_bucket}"]
+    }
+    %{endfor~}
+  EOF
+}
+
 inputs = {
-  project_id        = local.env.project_id
-  state_bucket      = local.env.state_bucket
+  project_id = local.env.project_id
+  # Both buckets while the state moves to europe-west4 (#253).
+  state_buckets     = [local.env.state_bucket, local.env.next_state_bucket]
   github_repository = "matabar/matabar"
   github_owner      = "matabar"
 

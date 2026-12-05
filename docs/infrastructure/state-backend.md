@@ -12,7 +12,8 @@ bootstrap-tier units keep their state **local** to avoid a chicken-and-egg
 dependency on the bucket:
 
 - `projects/matabar-prod/project` (the project must exist before the bucket)
-- `bootstrap/tfstate` (creates the bucket itself)
+- `bootstrap/tfstate` (creates the bucket itself; two units while the state
+  moves, see below)
 
 **A new CI unit needs no hand step for its state.** On the first `init` of a
 unit with no state, the gcs backend writes an empty `default.tfstate`: it
@@ -40,3 +41,31 @@ bucket has. A new custom role takes a moment before a binding accepts it (the
 first apply failed with "Role ... does not exist in the resource's hierarchy"),
 so the module waits 60 seconds (`time_sleep`, `hashicorp/time`) between creating
 the two roles and binding them; a rebuild converges in one apply.
+
+## Moving to europe-west4
+
+Everything else runs in `europe-west4`, so the state moves there too
+([#253](https://github.com/matabar/matabar/issues/253)). A bucket's location
+cannot change, and Cloud Storage's in-place bucket relocation needs a paid
+Storage Intelligence configuration and is a one-off command, so the state moves
+to a new bucket made in code: `next_state_bucket` in `infra/live/prod/env.hcl`
+(`matabar-online-prod-tfstate`, named after the project id rather than a
+region), created by the bootstrap unit
+`infra/live/prod/gcp/europe-west4/bootstrap/tfstate` with the same module and
+settings as the old one. It takes three pull requests:
+
+1. **New bucket (this step).** The unit creates the bucket, and
+   `bootstrap/github-wif` gives the plan and apply identities the same grants on
+   it as on the old bucket (`state_buckets`; `moved` blocks keep the existing
+   grants). Nothing reads or writes state there yet; until the switch, the new
+   unit backs its own local state up into the new bucket. After the merge, the
+   owner runs `bun --bun nx run infra:bootstrap-apply` once
+   ([Bootstrap](bootstrap.md)).
+2. **Switch.** `state_bucket` becomes the new bucket, the units under
+   `europe-west3/` move under `europe-west4/` (a unit's state key is its path),
+   and the provider default region becomes `europe-west4`. A local target copies
+   every state object to its new key and moves the local bootstrap state files;
+   the pull request's own plan must show no changes for every unit before it
+   merges.
+3. **Retire.** The old bucket's unit, its grants and the `europe-west3/` tree
+   go, and the owner's bootstrap apply deletes the old bucket.

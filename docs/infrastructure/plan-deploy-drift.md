@@ -35,7 +35,7 @@ there exactly as in a normal checkout.
 - A unit deleted in the range is **not** planned or applied: Terragrunt excludes
   it unless `--filter-allow-destroy` is given, and CI never passes that flag.
   Destroying a removed unit stays a deliberate manual step.
-- The three bootstrap units exclude themselves when `CI=true` (local state). The
+- The bootstrap units exclude themselves when `CI=true` (local state). The
   GitHub unit excludes itself when `GITHUB_TOKEN` is empty. The workflow sets it
   to a token of the plan App (plan) or the apply App (apply); a plan gets the
   plan App's key only in the `github-plan` environment (drift and Deploy plans

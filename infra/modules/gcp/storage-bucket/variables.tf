@@ -10,7 +10,7 @@ variable "project_id" {
 
 variable "location" {
   type        = string
-  description = "Bucket location. Use a region such as europe-west3."
+  description = "Bucket location. Use a region such as europe-west4."
 }
 
 variable "force_destroy" {
