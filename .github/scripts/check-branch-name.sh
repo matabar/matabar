@@ -22,6 +22,10 @@
 # Run by the `branch` job in pr-checks.yml and the Lefthook pre-push hook.
 
 set -euo pipefail
+# Keep `set -e` inside command substitutions (ShellCheck SC2311). These run from
+# Git hooks, possibly on a system bash older than 4.4 that lacks the option, so
+# a missing option is tolerated; CI always has it.
+shopt -s inherit_errexit 2> /dev/null || true
 
 readonly TYPES='feature|feat|bugfix|fix|hotfix|release|chore'
 readonly AI_PREFIXES='ai|claude|codex|copilot|cursor'

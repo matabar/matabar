@@ -5,6 +5,8 @@
 # (the pre-commit hook passes the staged ones; an entry with characters outside
 # [A-Za-z0-9._/-] is refused, nothing is formatted); other extensions are ignored.
 set -euo pipefail
+# Keep `set -e` inside command substitutions (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 repo_root="$(git rev-parse --show-toplevel)"
 readonly repo_root
