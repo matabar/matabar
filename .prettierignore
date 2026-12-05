@@ -3,7 +3,10 @@
 **/.next/
 **/.source/
 **/dist/
-.agents/
+.agents/skills/link-workspace-packages/
+.agents/skills/nx-workspace/
+# A symlink to .agents/skills: its files are checked at their real path.
+.claude/skills/
 .opencode/
 .nx/
 apps/home/next-env.d.ts

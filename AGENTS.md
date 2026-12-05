@@ -97,6 +97,12 @@ mistake made twice is added here in the same pull request that fixes it):
   by parsing its usual forms and missed bypasses in review: parse its options as
   its own getopt does and test each form
   (`docs/infrastructure/approval-gate.md`, "Lessons").
+- `gh pr view`, `gh pr checks` and `gh issue` fail with GraphQL 403 in Claude
+  Code sessions, so a subagent or session that reads a pull request with them
+  stops early: read the pull request and its head through REST,
+  `gh api -X GET repos/matabar/matabar/pulls/<n>` (the reviewer's step 2, #181,
+  and the verifier, #211).
+
 
 ## Planning & Strategy
 
@@ -166,8 +172,8 @@ mistake made twice is added here in the same pull request that fixes it):
   `$(...)` stops it (a script that Git hooks run, possibly on a bash older than
   4.4, tolerates the option missing). A `# shellcheck disable=SC<n>` directive
   carries its reason on the same line. Markdown (hand-written `*.md`, not the
-  generated `.agents/` skills or the Nx block of `CLAUDE.md` and `AGENTS.md`):
-  the
+  generated Nx skills under `.agents/skills` or the Nx block of `CLAUDE.md` and
+  `AGENTS.md`): the
   [Markdown Style Guide](https://google.github.io/styleguide/docguide/style.html),
   checked by `repo:lint` (markdownlint-cli2, rules in
   `.markdownlint-cli2.jsonc`) and `repo:fmt` (Prettier with the 80-column wrap
@@ -215,7 +221,7 @@ mistake made twice is added here in the same pull request that fixes it):
   current. Items that cannot be code change only by their documented steps;
   everything else is brought into code (with an `import` block where something
   exists), never fixed by hand.
-- **Unit skill**: `.claude/skills/terragrunt-unit/SKILL.md` is a checklist for
+- **Unit skill**: `.agents/skills/terragrunt-unit/SKILL.md` is a checklist for
   adding or changing a Terragrunt unit or module. It points to the rules in this
   section and in the pages under `docs/infrastructure/` and never restates them.
   If the skill and these files disagree, the files win. Change a rule here or
@@ -225,20 +231,21 @@ mistake made twice is added here in the same pull request that fixes it):
   skills read it as a plain checklist.
 - **Cloud Providers**: GCP under `infra/live/prod/gcp/`. The provider block is
   generated via `provider.hcl`.
-- **State Backend**: All units use the GCS backend (`matabar-prod-tfstate`)
-  defined in `infra/root.hcl`. The state is moving to `next_state_bucket` in
-  `europe-west4` (#253, `docs/infrastructure/state-backend.md`, "Moving to
-  europe-west4"); until the switch, no CI unit's remote state is there, and only
-  the new bucket's own unit backs its local state up into it.
+- **State Backend**: All units use the GCS backend
+  (`matabar-online-prod-tfstate`, `state_bucket` in `env.hcl`, in
+  `europe-west4`) defined in `infra/root.hcl`. The old `europe-west3` bucket
+  (`old_state_bucket`) holds no live state since the switch of #253 and is
+  retired by its last pull request (`docs/infrastructure/state-backend.md`,
+  "Moving to europe-west4").
 - **Bootstrap Tier**: `projects/matabar-prod/project`, `bootstrap/tfstate` (one
-  unit per state bucket while the state moves: `europe-west3` and
-  `europe-west4`), and `bootstrap/github-wif` intentionally override
+  unit per state bucket until the old one is retired: `europe-west4`, and the
+  old `europe-west3` one), and `bootstrap/github-wif` intentionally override
   `remote_state` to a **local** backend. Do NOT remove these overrides. Their
   `backup_state` `after_hook` copies the local state to `bootstrap-backup/` in
-  the state bucket (the `europe-west4` tfstate unit: its own bucket, until the
-  switch of #253) after every `apply`, `destroy` and `import`; keep it. The
-  project and the state bucket must exist before GCS-backed state is usable, and
-  CI must not rewrite its own Workload Identity trust.
+  the state bucket (the old `europe-west3` tfstate unit: its own bucket) after
+  every `apply`, `destroy` and `import`; keep it. The project and the state
+  bucket must exist before GCS-backed state is usable, and CI must not rewrite
+  its own Workload Identity trust.
 - **Apply Order**: The bootstrap units come first, in this order: project,
   tfstate buckets, github-wif (local state, applied by the owner). Every other
   unit uses GCS state, takes its order from its `dependencies` block (add one
@@ -304,19 +311,19 @@ mistake made twice is added here in the same pull request that fixes it):
   file no other project owns and holds the repo-wide checks;
   `nx.includedScripts: []` in the root `package.json` keeps the `check` scripts
   from becoming its targets, so Nx never runs Nx), and the Nx agent files below,
-  plus repository-owned skills under `.claude/skills/`, subagents under
-  `.claude/agents/` and Claude Code hook scripts under `.claude/hooks/`, see Nx
-  Agent Support). Deployables live under `apps/<name>` (today `apps/home`).
-  Infrastructure lives under `infra/` (`root.hcl`, `live/`, `modules/`,
-  `.tflint.hcl`, `trivy.yaml`). Shared code goes under `packages/<name>` (today
-  `packages/ui`, shadcn components, imported as `@workspace/ui`, and
-  `packages/auth`, session cookie verification, imported as `@workspace/auth`).
-  Bun workspaces (`apps/*`, `packages/*` in the root `package.json`) resolve it;
-  `tsconfig.common.json` and `eslint.config.mjs` at the root are the shared
-  TypeScript and ESLint configuration for every JavaScript project. Every
-  project has a `project.json` with tags (`type:app|package|infra|repo`,
-  `scope:<name>`) and check targets. A new project adds a directory and a
-  `project.json`; nothing existing moves (see
+  plus repository-owned skills under `.agents/skills/` (read by Claude Code
+  through the `.claude/skills` symlink), subagents under `.claude/agents/` and
+  Claude Code hook scripts under `.claude/hooks/`, see Nx Agent Support).
+  Deployables live under `apps/<name>` (today `apps/home`). Infrastructure lives
+  under `infra/` (`root.hcl`, `live/`, `modules/`, `.tflint.hcl`, `trivy.yaml`).
+  Shared code goes under `packages/<name>` (today `packages/ui`, shadcn
+  components, imported as `@workspace/ui`, and `packages/auth`, session cookie
+  verification, imported as `@workspace/auth`). Bun workspaces (`apps/*`,
+  `packages/*` in the root `package.json`) resolve it; `tsconfig.common.json`
+  and `eslint.config.mjs` at the root are the shared TypeScript and ESLint
+  configuration for every JavaScript project. Every project has a `project.json`
+  with tags (`type:app|package|infra|repo`, `scope:<name>`) and check targets. A
+  new project adds a directory and a `project.json`; nothing existing moves (see
   `docs/development/adding-a-project.md`). Boundaries between tags are enforced
   by the `@nx/enforce-module-boundaries` ESLint rule in the root
   `eslint.config.mjs` (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no
@@ -326,17 +333,18 @@ mistake made twice is added here in the same pull request that fixes it):
   imports only (the licensed Conformance plugin is not used). Inside a project,
   import its own files relatively, never through its package name. Terragrunt
   runs from `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
-- **Live Layout**: Units live under `infra/live/prod/gcp/europe-west3/`
-  (`projects/matabar-prod/` and `bootstrap/`) and, for Cloud Run (Cloud Run
-  domain mappings are not offered in `europe-west3`), under
-  `infra/live/prod/gcp/europe-west4/projects/matabar-prod/` with its own
-  `region.hcl`. The state bucket that replaces the `europe-west3` one is the
-  bootstrap unit `infra/live/prod/gcp/europe-west4/bootstrap/tfstate` (#253).
-  Nothing under `europe-west3/` moves until the switch pull request of #253.
-  Cloud Run units list the bootstrap units in `dependencies` and take the
-  runtime and deploy service account addresses from `env.hcl`. OpenTofu owns the
-  Cloud Run service and ignores its image; the deploy workflow owns the running
-  image.
+- **Live Layout**: Every GCP unit lives under
+  `infra/live/prod/gcp/europe-west4/` (`projects/matabar-prod/` and
+  `bootstrap/`), the one region (#253; Cloud Run domain mappings are not offered
+  in `europe-west3`), with its `region.hcl`; `provider.hcl` defaults to
+  `europe-west4`. A unit's state key is its path, so moving a unit moves its
+  state (`docs/infrastructure/state-backend.md`). The only exception is the old
+  state bucket's unit, `infra/live/prod/gcp/europe-west3/bootstrap/tfstate`,
+  which stays where its bucket is until the last pull request of #253 retires
+  it; nothing new goes under `europe-west3/`. Cloud Run units list the bootstrap
+  units in `dependencies` and take the runtime and deploy service account
+  addresses from `env.hcl`. OpenTofu owns the Cloud Run service and ignores its
+  image; the deploy workflow owns the running image.
 - **Secrets**: Never commit `*.tfstate`, `*.tfvars`, `.env`, PEM files, or
   credential JSON. There is no VM and no SSH key in this repo. Agents must not
   read or edit them either: the `permissions.deny` rules in
@@ -366,7 +374,7 @@ mistake made twice is added here in the same pull request that fixes it):
 
 Before changing anything under `.github/` (a workflow, job, step, composite
 action or CI script), load the `ci-workflow` skill
-(`.claude/skills/ci-workflow/SKILL.md`): it lists the pages that hold the full
+(`.agents/skills/ci-workflow/SKILL.md`): it lists the pages that hold the full
 rules, which are `docs/development/nx-and-checks.md` (pull request checks,
 "Workflow rules"), `docs/infrastructure/plan-deploy-drift.md` (unit selection,
 Deploy, "Nx in credentialed jobs") and `docs/apps/home.md` ("Deploy", "Roll
@@ -630,69 +638,81 @@ because a change elsewhere can break them too:
   not affected. Today: `protect-files.ts` (`PreToolUse` on `Edit`, `MultiEdit`,
   `Write`, `NotebookEdit`) denies, with a reason, edits to the secret-file list
   under Secrets (anywhere on disk), to the generated Nx skills
-  (`.agents/skills/`) and to the block between the `nx configuration` markers in
-  the root `AGENTS.md` and `CLAUDE.md`; edits elsewhere in those two files,
-  `.claude/settings.json`, `.claude/skills/` and every other file pass.
-  `format-hcl.ts` (`PostToolUse` on `Edit`, `MultiEdit`, `Write`) formats an
-  edited `infra/**/*.tf` or `*.hcl` file through
-  `nx run infra:fmt-fix --files=<file>` (from the repository root, with the
-  tools on the `PATH`), so only that file changes (a path with characters
-  outside letters, digits, `.`, `_`, `-` and `/` is skipped, because the target
-  single-quotes the path for the shell and a quote in a name would end that
-  quoting before the target's own refusal runs; the pre-commit hook skips such
-  paths for the same reason); a formatting error goes back to Claude and never
-  undoes the edit. `approval-gate.ts` (`PreToolUse` on `Bash`) parses the
-  command as shell (chains, pipes, subshells, `$(...)`, quoting,
-  `env`/`sudo`/`xargs`-style wrappers, `bun --bun`, `sh -c`, `eval`; for `nix`,
-  `nix-shell` and `direnv`, whose forms are too many to parse, it checks every
-  command the line could run instead and asks when the line names a gated tool
-  and a changing verb, see `docs/infrastructure/approval-gate.md`) and answers
-  `ask` for a gated command (see Approval gate under Infrastructure
-  Conventions), `deny` in `bypassPermissions` and `dontAsk` mode, and `allow` in
-  every mode for one exact command only, the reviewer's issue filing, checked on
-  the raw line before the parse and only inside the `reviewer` subagent; when
-  part of a command cannot be parsed or the program is computed, it asks if the
-  command mentions a gated tool. Apart from the three repository scripts
-  (`terragrunt-bootstrap.sh`, `terragrunt-local.sh`, `terragrunt-ci.sh`) and
-  aliases or functions defined in the same line, it does not follow scripts,
-  aliases or programs the command runs. The other hooks see only Claude Code's
-  file tools: a file written through `Bash` is not checked, and no hook sees
-  commands run outside the `Bash` tool (the user's own terminal, MCP tools). A
-  hook is not a permission rule: the formatting hook runs the scoped `fmt-fix`
-  target even though `permissions.allow` does not list it. A new hook adds a
-  script and a `hooks` entry, and is tested by piping sample hook input (one
-  allowed and one blocked case at least; the approval gate keeps at least 15 of
-  each in `.claude/hooks/approval-gate.test.ts`, run with
-  `bun test ./.claude/hooks/approval-gate.test.ts` on every change to it) into
-  the script; the `repo` project's `fmt` target formats them with Prettier, and
-  nothing else checks them (no `lint` or test target).
-- **Repository-owned skills**: Skills written for this repository live under
-  `.claude/skills/<name>/SKILL.md` (today `terragrunt-unit` and `ci-workflow`),
-  never under `.agents/skills` or another generated directory, so
-  `nx configure-ai-agents` never overwrites them. A skill points to the rule's
-  source (`AGENTS.md`, a `docs/` page) instead of copying it.
+  (`.agents/skills/nx-workspace/` and `.agents/skills/link-workspace-packages/`,
+  also when reached through the `.claude/skills` symlink) and to the block
+  between the `nx configuration` markers in the root `AGENTS.md` and
+  `CLAUDE.md`; edits elsewhere in those two files, `.claude/settings.json`, the
+  repository-owned skills and every other file pass. `format-hcl.ts`
+  (`PostToolUse` on `Edit`, `MultiEdit`, `Write`) formats an edited
+  `infra/**/*.tf` or `*.hcl` file through `nx run infra:fmt-fix --files=<file>`
+  (from the repository root, with the tools on the `PATH`), so only that file
+  changes (a path with characters outside letters, digits, `.`, `_`, `-` and `/`
+  is skipped, because the target single-quotes the path for the shell and a
+  quote in a name would end that quoting before the target's own refusal runs;
+  the pre-commit hook skips such paths for the same reason); a formatting error
+  goes back to Claude and never undoes the edit. `approval-gate.ts`
+  (`PreToolUse` on `Bash`) parses the command as shell (chains, pipes,
+  subshells, `$(...)`, quoting, `env`/`sudo`/`xargs`-style wrappers,
+  `bun --bun`, `sh -c`, `eval`; for `nix`, `nix-shell` and `direnv`, whose forms
+  are too many to parse, it checks every command the line could run instead and
+  asks when the line names a gated tool and a changing verb, see
+  `docs/infrastructure/approval-gate.md`) and answers `ask` for a gated command
+  (see Approval gate under Infrastructure Conventions), `deny` in
+  `bypassPermissions` and `dontAsk` mode, and `allow` in every mode for one
+  exact command only, the reviewer's issue filing, checked on the raw line
+  before the parse and only inside the `reviewer` subagent; when part of a
+  command cannot be parsed or the program is computed, it asks if the command
+  mentions a gated tool. Apart from the four repository scripts
+  (`terragrunt-bootstrap.sh`, `terragrunt-local.sh`, `terragrunt-ci.sh`,
+  `state-move.sh`) and aliases or functions defined in the same line, it does
+  not follow scripts, aliases or programs the command runs. The other hooks see
+  only Claude Code's file tools: a file written through `Bash` is not checked,
+  and no hook sees commands run outside the `Bash` tool (the user's own
+  terminal, MCP tools). A hook is not a permission rule: the formatting hook
+  runs the scoped `fmt-fix` target even though `permissions.allow` does not list
+  it. A new hook adds a script and a `hooks` entry, and is tested by piping
+  sample hook input (one allowed and one blocked case at least; the approval
+  gate keeps at least 15 of each in `.claude/hooks/approval-gate.test.ts`, run
+  with `bun test ./.claude/hooks/approval-gate.test.ts` on every change to it)
+  into the script; the `repo` project's `fmt` target formats them with Prettier,
+  and nothing else checks them (no `lint` or test target).
+- **Repository-owned skills**: Every skill lives under
+  `.agents/skills/<name>/SKILL.md`, the shared skills directory that other
+  agents read: the repository's own (today `terragrunt-unit` and `ci-workflow`)
+  beside the Nx ones. Claude Code reads skills only from `.claude/skills`, so
+  `.claude/skills` is a committed symlink to `../.agents/skills` (Claude Code
+  loads a project skills symlink that points inside the project) and holds
+  nothing else; add a skill under `.agents/skills`, never in place of the link.
+  `nx configure-ai-agents` cannot overwrite them: the Claude refresh never
+  writes `.agents/skills`, and the Codex, Cursor or Gemini copy (never run here)
+  writes only Nx's own skill names, so a repository skill never takes an Nx
+  skill's name. Only the two Nx skills are treated as generated (by the
+  `protect-files` hook, the Prettier, markdownlint and ESLint ignores and
+  review); the repository's own skills are hand-written and checked like any
+  other Markdown. A skill points to the rule's source (`AGENTS.md`, a `docs/`
+  page) instead of copying it.
 - **Repository-owned subagents**: Claude Code subagents for this repository live
   under `.claude/agents/<name>.md` (today `reviewer` and `verifier`). Each has a
   `name`, a `description` that says when to use it, and a `tools` list limited
   to what the job needs: `reviewer` reads the pull request and the repository
   (the read-only `gh` and `git` commands that `permissions.allow` lists, plus
   the REST reads its definition names); `verifier` runs only the check commands
-  that `permissions.allow` lists, plus reads. Neither edits, commits, pushes,
-  merges, comments on a pull request or changes cloud or GitHub state; the
-  reviewer's one write is the out-of-scope issue (a REST `POST` to
-  `repos/matabar/matabar/issues`, only for an Out-of-scope finding, as
-  `REVIEW.md` and its definition say). `tools` cannot limit Bash to some
-  commands, so both keep `Bash` and rely on the project `permissions` (subagents
-  inherit them: in default mode anything outside `allow` prompts, and a deny
-  wins) and on their instructions, which are the only limit when the parent
-  session runs in auto, `acceptEdits` or `bypassPermissions` mode (the subagent
-  takes the parent's mode); `Edit`, `Write` and `NotebookEdit` are in
-  `disallowedTools`. A session invokes one by name (for example "use the
-  reviewer subagent on pull request 151", `@agent-reviewer`, or the Agent tool
-  with `subagent_type` set to the name); Claude Code watches `.claude/agents/`
-  and picks up a new or changed definition without a restart. They point to
-  `REVIEW.md` and this file instead of copying rules; change a rule there, not
-  in a definition.
+  that `permissions.allow` lists, plus the REST pull request reads its
+  definition names. Neither edits, commits, pushes, merges, comments on a pull
+  request or changes cloud or GitHub state; the reviewer's one write is the
+  out-of-scope issue (a REST `POST` to `repos/matabar/matabar/issues`, only for
+  an Out-of-scope finding, as `REVIEW.md` and its definition say). `tools`
+  cannot limit Bash to some commands, so both keep `Bash` and rely on the
+  project `permissions` (subagents inherit them: in default mode anything
+  outside `allow` prompts, and a deny wins) and on their instructions, which are
+  the only limit when the parent session runs in auto, `acceptEdits` or
+  `bypassPermissions` mode (the subagent takes the parent's mode); `Edit`,
+  `Write` and `NotebookEdit` are in `disallowedTools`. A session invokes one by
+  name (for example "use the reviewer subagent on pull request 151",
+  `@agent-reviewer`, or the Agent tool with `subagent_type` set to the name);
+  Claude Code watches `.claude/agents/` and picks up a new or changed definition
+  without a restart. They point to `REVIEW.md` and this file instead of copying
+  rules; change a rule there, not in a definition.
 
 In the generated block below, "the workspace's package manager" means
 `bun --bun nx`; never `pnpm`, `npm exec`, `npx` or `bunx`.

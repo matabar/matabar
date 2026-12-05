@@ -53,27 +53,24 @@ repositories, including the private archive, have been deleted.
   - `infra/live/prod/env.hcl`: Project id, billing account, and organization
     parent
   - `infra/live/prod/gcp/provider.hcl`: Generated Google provider block
-  - `infra/live/prod/gcp/europe-west3/region.hcl`: Region setting consumed by
-    units
-  - `infra/live/prod/gcp/europe-west3/bootstrap/tfstate/`: GCS state bucket
+  - `infra/live/prod/gcp/europe-west4/region.hcl`: the one region of every unit
+    (Cloud Run domain mappings are not offered in `europe-west3`)
+  - `infra/live/prod/gcp/europe-west4/bootstrap/tfstate/`: GCS state bucket
     (local backend)
-  - `infra/live/prod/gcp/europe-west4/bootstrap/tfstate/`: the state bucket in
-    `europe-west4` that replaces it (local backend; see
+  - `infra/live/prod/gcp/europe-west3/`: only the old state bucket's unit and
+    its `region.hcl`, until it is retired (local backend; see
     [State Backend](state-backend.md#moving-to-europe-west4))
-  - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/project/`: GCP
+  - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/project/`: GCP
     project (local backend, bootstrap tier)
-  - `infra/live/prod/gcp/europe-west3/bootstrap/github-wif/`: GitHub Actions
+  - `infra/live/prod/gcp/europe-west4/bootstrap/github-wif/`: GitHub Actions
     identities (plan, apply, app deploy; local backend)
-  - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online/`:
+  - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/dns/matabar-online/`:
     `matabar.online` zone
-  - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/project-checks/`:
+  - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/project-checks/`:
     drift check of the enabled APIs (no resources)
-  - `infra/live/prod/gcp/europe-west3/projects/matabar-prod/identity-platform/`:
+  - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/identity-platform/`:
     sign-in for `matabar.online` (Identity Platform is global; the unit sits
     with the other project-wide units)
-  - `infra/live/prod/gcp/europe-west4/region.hcl`: region of the Cloud Run units
-    (Cloud Run domain mappings are not offered in `europe-west3`) and of the new
-    state bucket unit
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/artifact-registry/`:
     Docker repository `home`
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home/`:

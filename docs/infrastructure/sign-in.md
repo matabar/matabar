@@ -2,7 +2,7 @@
 
 Phase 3 of [#64](https://github.com/matabar/matabar/issues/64)
 ([#67](https://github.com/matabar/matabar/issues/67)). The CI-applied unit
-`europe-west3/projects/matabar-prod/identity-platform` manages:
+`europe-west4/projects/matabar-prod/identity-platform` manages:
 
 - **Identity Platform** (`google_identity_platform_config`). The owner
   initializes it once (owner step 2 below) and the unit imports it with an

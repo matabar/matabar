@@ -44,7 +44,7 @@ type Seg = {
 
 // Any of these in a command that cannot be fully parsed makes the hook ask.
 const GATED_NAME =
-  /terragrunt|\btofu\b|terraform|gcloud|gsutil|\bbq\b|infra:(apply|bootstrap-apply|tg)\b|bootstrap-apply|\bgh\s+(api|workflow|secret|variable|repo)\b|git\s+push|push\s+(-f|--force|--mirror|--delete)/;
+  /terragrunt|\btofu\b|terraform|gcloud|gsutil|\bbq\b|infra:(apply|bootstrap-apply|tg|state-move)\b|bootstrap-apply|state-move|\bgh\s+(api|workflow|secret|variable|repo)\b|git\s+push|push\s+(-f|--force|--mirror|--delete)/;
 // GATED_NAME plus the Nix attribute names of the same tools.
 const GATED_NIX = new RegExp(`${GATED_NAME.source}|opentofu|google-cloud-sdk`);
 // Verbs that, after a computed program name, make the hook ask.
@@ -66,6 +66,8 @@ const DANGEROUS_VERBS = new Set([
   'infra:apply',
   'infra:bootstrap-apply',
   'infra:tg',
+  'state-move',
+  'infra:state-move',
 ]);
 // Whether a sed script can run a shell command: the `e` command, or the `e`
 // flag of `s`. It walks the script command by command (addresses, `/regex/`
@@ -810,6 +812,9 @@ class Analyser {
         if (rest.some(x => x.text === 'apply' || x.dynamic))
           this.gate(words, 'applies the bootstrap units');
         return;
+      case 'state-move.sh':
+        this.gate(words, 'copies and moves the state (#253)');
+        return;
       case 'terragrunt-ci.sh':
         if ((assigns.get('MODE') ?? '') !== 'plan')
           this.gate(words, 'the CI plan/apply script, apply unless MODE=plan');
@@ -1355,6 +1360,8 @@ class Analyser {
     for (const t of targets) {
       if (t.name === 'apply' || t.name === 'bootstrap-apply')
         return this.gate(words, `the ${t.name} target applies infrastructure`);
+      if (t.name === 'state-move')
+        return this.gate(words, 'the state-move target copies and moves state');
       if (t.name === 'tg') {
         const args = rest
           .slice(t.at + 1)
@@ -1667,6 +1674,7 @@ const KNOWN_PROGRAMS = new Set([
   'terragrunt-local.sh',
   'terragrunt-bootstrap.sh',
   'terragrunt-ci.sh',
+  'state-move.sh',
   'env',
   'nix',
   'nix-shell',
@@ -1977,7 +1985,7 @@ function xargsRisk(prog: Word[], repl: string | null): string | null {
       const m = verb === 'run' ? pos[1]?.match(/^[^:]+:([^:]+)/) : null;
       if (
         m &&
-        !['apply', 'bootstrap-apply', 'tg'].includes(m[1]) &&
+        !['apply', 'bootstrap-apply', 'tg', 'state-move'].includes(m[1]) &&
         pos[1] !== repl
       )
         return null;
@@ -2011,6 +2019,8 @@ function xargsRisk(prog: Word[], repl: string | null): string | null {
     case 'terragrunt-bootstrap.sh':
     case 'terragrunt-ci.sh':
       return `arguments to ${b}`;
+    case 'state-move.sh':
+      return 'the state move script';
   }
   return null;
 }

@@ -55,21 +55,23 @@ command, the approval gate stops it and asks the owner first (see
 `bun --bun nx run infra:bootstrap-plan -- -refresh-only`). One unit on its own:
 
 ```bash
-bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/bootstrap/github-wif apply
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west4/bootstrap/github-wif apply
 ```
 
 The bootstrap units keep **local** state in these gitignored files:
 
-- <!-- markdownlint-disable-next-line MD013 --> `infra/live/prod/gcp/europe-west3/projects/matabar-prod/project/terraform.tfstate`
-- `infra/live/prod/gcp/europe-west3/bootstrap/tfstate/terraform.tfstate`
+- <!-- markdownlint-disable-next-line MD013 --> `infra/live/prod/gcp/europe-west4/projects/matabar-prod/project/terraform.tfstate`
 - `infra/live/prod/gcp/europe-west4/bootstrap/tfstate/terraform.tfstate`
-- `infra/live/prod/gcp/europe-west3/bootstrap/github-wif/terraform.tfstate`
+- `infra/live/prod/gcp/europe-west3/bootstrap/tfstate/terraform.tfstate` (the
+  old state bucket, until it is retired)
+- `infra/live/prod/gcp/europe-west4/bootstrap/github-wif/terraform.tfstate`
 
 **The backup is automatic.** Each of these units has a Terragrunt `after_hook`
 (`backup_state`) that copies its `terraform.tfstate` to the same path under the
-`bootstrap-backup/` prefix of `gs://matabar-prod-tfstate` (for example
-`bootstrap-backup/bootstrap/github-wif/terraform.tfstate`; the `europe-west4`
-state bucket unit backs up into its own bucket until the state moves there, see
+`bootstrap-backup/` prefix of the state bucket,
+`gs://matabar-online-prod-tfstate` (for example
+`bootstrap-backup/bootstrap/github-wif/terraform.tfstate`; the old
+`europe-west3` state bucket unit backs up into its own bucket, see
 [State Backend](state-backend.md#moving-to-europe-west4)) after every `apply`,
 `destroy` and `import`, also when the command failed part-way (`run_on_error`).
 It runs `gcloud storage cp`, which uses the `gcloud auth login` account, not the
@@ -83,13 +85,14 @@ exist and for 90 days: restore promptly. Two consequences:
 - On a rebuild from nothing, the project unit's first apply runs before the
   bucket exists, so its hook fails after a good apply. Once `bootstrap/tfstate`
   is applied, run <!-- markdownlint-disable-next-line MD013 -->
-  `bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/project apply -refresh-only`;
+  `bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west4/projects/matabar-prod/project apply -refresh-only`;
   its hook then backs the state up. `infra:bootstrap-apply` stops at that first
   failure, so on a rebuild from nothing apply the units one by one with
-  `infra:tg` (project, then `europe-west3/bootstrap/tfstate`, then
-  `europe-west4/bootstrap/tfstate`, then `bootstrap/github-wif`, which grants on
-  both buckets), then the project unit's `apply -refresh-only`; use
-  `infra:bootstrap-apply` once the bucket exists.
+  `infra:tg` (project, then `europe-west4/bootstrap/tfstate`, then
+  `bootstrap/github-wif`, which grants on both buckets; the old
+  `europe-west3/bootstrap/tfstate` only while it is still in code), then the
+  project unit's `apply -refresh-only`; use `infra:bootstrap-apply` once the
+  bucket exists.
 - Run these units only from the machine that holds their state. An apply from a
   fresh clone without the state file would try to create everything, fail, and
   overwrite the backup with a near-empty state (restore the previous object
@@ -144,8 +147,8 @@ environment.
 Then publish the zone:
 
 ```bash
-bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online apply
-bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online output name_servers
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west4/projects/matabar-prod/dns/matabar-online apply
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west4/projects/matabar-prod/dns/matabar-online output name_servers
 ```
 
 In Namecheap, open the domain, set Nameservers to **Custom DNS**, and enter the
@@ -168,7 +171,7 @@ dig SOA matabar.online @1.1.1.1
 The NS answers should be the Google name servers. Then:
 
 ```bash
-bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online output dnssec_ds_records
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west4/projects/matabar-prod/dns/matabar-online output dnssec_ds_records
 ```
 
 At Namecheap, add one DS record using the `sha256` digest: key tag, algorithm
@@ -196,7 +199,7 @@ job runs after the `plan` job unless the plan destroys or replaces anything.
 ## Terragrunt dependencies
 
 Adding or changing a unit: the Claude Code skill
-[`terragrunt-unit`](../../.claude/skills/terragrunt-unit/SKILL.md) walks the
+[`terragrunt-unit`](../../.agents/skills/terragrunt-unit/SKILL.md) walks the
 rules in this file and in `AGENTS.md` (Infrastructure Conventions) and ends with
 the `infra` checks. It only points here; the rules stay in these two files.
 
