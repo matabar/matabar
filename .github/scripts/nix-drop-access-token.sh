@@ -3,8 +3,8 @@
 # /etc/nix/nix.conf as an access token (it has no switch to turn that off).
 # The dev shell is realised by then, so nothing needs it: remove the line, so
 # no later step (above all the credentialed `nx run` step in terragrunt-run.yml)
-# can read a token from the Nix configuration (AGENTS.md, "Nx in credentialed
-# jobs", rule 6).
+# can read a token from the Nix configuration
+# (docs/infrastructure/plan-deploy-drift.md, "Nx in credentialed jobs", rule 6).
 set -euo pipefail
 
 readonly conf=/etc/nix/nix.conf

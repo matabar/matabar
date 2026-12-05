@@ -61,8 +61,8 @@ Owner steps, in order (done for the live project; repeat them on a rebuild):
    [Bootstrap and cutover](bootstrap.md):
 
    ```bash
-   terragrunt --working-dir infra/live/prod/gcp/europe-west3/projects/matabar-prod/project apply
-   terragrunt --working-dir infra/live/prod/gcp/europe-west3/bootstrap/github-wif apply
+   terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/project apply
+   terragrunt --working-dir infra/live/prod/gcp/europe-west4/bootstrap/github-wif apply
    ```
 
    Read the plan first. For the first apply, the project unit should only add

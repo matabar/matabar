@@ -16,10 +16,12 @@ branch pushes run no checks). A unit counts as changed when its own files change
 or a file it reads changes (Terragrunt tracks reads: `root.hcl`, `env.hcl`,
 `region.hcl`, `provider.hcl`, and the files of a local module it sources).
 Nothing script-side computes this. An unknown base revision fails the run
-instead of silently planning nothing. Because the filter is Git-based,
-Terragrunt runs each selected unit once, in a temporary Git worktree of `HEAD`;
-state prefixes (`path_relative_to_include()`) and `get_repo_root()` resolve
-there exactly as in a normal checkout.
+instead of silently planning nothing. The base on `main` is never
+`github.event.before`, so the units of a cancelled, failed or blocked run are
+not lost (#239). Because the filter is Git-based, Terragrunt runs each selected
+unit once, in a temporary Git worktree of `HEAD`; state prefixes
+(`path_relative_to_include()`) and `get_repo_root()` resolve there exactly as in
+a normal checkout.
 
 - A change under `infra/` that no unit reads selects no unit, and the plan is
   empty.
@@ -35,17 +37,21 @@ there exactly as in a normal checkout.
 - A unit deleted in the range is **not** planned or applied: Terragrunt excludes
   it unless `--filter-allow-destroy` is given, and CI never passes that flag.
   Destroying a removed unit stays a deliberate manual step.
-- The bootstrap units exclude themselves when `CI=true` (local state). The
-  GitHub unit excludes itself from `plan` and `apply` when `GITHUB_TOKEN` is
-  empty; `validate` still covers it, since it needs no token. The workflow sets
-  it to a token of the plan App (plan) or the apply App (apply); a plan gets the
-  plan App's key only in the `github-plan` environment (drift and Deploy plans
-  on `main`), so pull request plans run with it empty and leave the GitHub unit
-  out; a GitHub change is first planned by the Deploy plan, before the Deploy
-  apply. A drift or Deploy plan without the key fails at the token step instead
-  of leaving the unit out. An apply without the apply App's key fails at the
-  token step instead of skipping the unit after a clean plan; that blocks every
-  apply, also one that touches no GitHub resource, until the key is stored.
+- Selection stays Terragrunt's: never reintroduce hand-written selection logic,
+  and never mix the Git filter with path filters (a unit could then run twice).
+- Units skip themselves in CI with an `exclude` block keyed on an environment
+  variable, on `plan` and `apply` only, so `validate` still covers every unit:
+  the bootstrap units exclude themselves when `CI=true` (local state), and the
+  GitHub unit when `GITHUB_TOKEN` is empty, since `validate` needs no token. The
+  workflow sets `GITHUB_TOKEN` to a token of the plan App (plan) or the apply
+  App (apply); a plan gets the plan App's key only in the `github-plan`
+  environment (drift and Deploy plans on `main`), so pull request plans run with
+  it empty and leave the GitHub unit out; a GitHub change is first planned by
+  the Deploy plan, before the Deploy apply. A drift or Deploy plan without the
+  key fails at the token step instead of leaving the unit out. An apply without
+  the apply App's key fails at the token step instead of skipping the unit after
+  a clean plan; that blocks every apply, also one that touches no GitHub
+  resource, until the key is stored.
 - `plan` and `apply` are Nx targets (`infra:plan`, `infra:apply`, uncached).
   Each checks the Workload Identity settings (`require-workload-identity.sh`),
   then runs `terragrunt-ci.sh`. The reusable workflow `terragrunt-run.yml`
@@ -54,16 +60,16 @@ there exactly as in a normal checkout.
   `bun --bun nx run infra:<mode> --skip-nx-cache --loadDotEnvFiles=false`, with
   `NX_NO_CLOUD`, `NX_DAEMON=false` and `NX_LOAD_DOT_ENV_FILES=false`. Order of
   its steps: checkout, fetch main, setup tools and Nx, Google auth, App token,
-  `nx run`, upload log. The rules for Nx in a credentialed job are in
-  [AGENTS.md](../../AGENTS.md#ci-workflows). Run locally with
+  `nx run`, upload log. The rules for Nx in a credentialed job are under
+  [Nx in credentialed jobs](#nx-in-credentialed-jobs) below. Run locally with
   `TG_FILTER=... PROVIDER=x SERVICE_ACCOUNT=y bun --bun nx run infra:plan` (it
   writes `.github/ci-out/plan.md`; a failing unit exits non-zero).
 - `terragrunt-ci.sh` is the only custom code that runs Terragrunt. It runs
   `terragrunt run --all`, sets the `changes` and `destroys` outputs by searching
-  the log for `Plan: N to ...` (and `N to destroy`), and renders `plan.md`. The
-  run report has per-unit results but no "has changes" field, and
-  `-detailed-exitcode` cannot be used: the aggregate exit code is 2 even when
-  another unit failed with 1, which would hide the failure.
+  the log for `Plan: N to ...` (and `N to destroy`), and renders `plan.md`; keep
+  it that small. The run report has per-unit results but no "has changes" field,
+  and `-detailed-exitcode` cannot be used: the aggregate exit code is 2 even
+  when another unit failed with 1, which would hide the failure.
 
 A separate `plan-comment` job, which has no cloud credentials, posts the log on
 the pull request with `marocchino/sticky-pull-request-comment`, updating one
@@ -133,7 +139,7 @@ applies; adding a `dependency` block whose outputs can change needs a guard in
 the apply itself first (AGENTS.md, "Dependency mocks").
 
 **Project checks.** The CI unit
-`europe-west3/projects/matabar-prod/project-checks` has no resources, only a
+`europe-west4/projects/matabar-prod/project-checks` has no resources, only a
 `check` block: it lists the project's enabled APIs through the Service Usage API
 (`data "http"` with the plan identity's token, which is sensitive and redacted
 in plan output; `serviceusage.services.list` comes from `planRunReader`) and
@@ -179,3 +185,46 @@ provider bumps across modules arrive as one grouped pull request. Dependabot
 only applies labels that already exist; the GitHub unit manages them
 (`issue_labels`, see [GitHub repositories](github-repositories.md)).
 `CODEOWNERS` requests review from `@matabar`.
+
+## Nx in credentialed jobs
+
+`terragrunt-run.yml` (plan and apply) runs Nx with cloud credentials. These
+rules are mandatory for it and for any other job that would run Nx with cloud
+credentials or a GitHub App token (the `ci-workflow` skill walks them). The
+site's deploy job holds credentials but runs no Nx; its rules are in
+[home docs](../apps/home.md#deploy).
+
+1. No Nx in jobs that run untrusted code: fork pull requests get no credentials
+   (the `plan` job condition in `pr-checks.yml` stays).
+2. A credentialed job runs only `nx run <project>:<target>`; never
+   `nx affected`, `show`, `graph` or `import`, and no `nrwl/nx-set-shas`
+   (`setup-nx` input `set_shas: "false"`; Deploy's base revision comes from
+   `nrwl/nx-set-shas` in its own `base` job, which has no cloud credentials and
+   runs no Nx). Unit selection stays Terragrunt's Git filter; the "is infra
+   affected" gate stays in the unprivileged `changes` job.
+3. `bun install --frozen-lockfile --ignore-scripts` (inside `setup-nx`) runs
+   before authentication; nothing installs or updates Nx afterwards.
+4. Authentication comes last: Google auth and the App token run after the
+   install and right before the single `nx run` step.
+5. No Nx side state: `NX_NO_CLOUD=true`, `NX_DAEMON=false`,
+   `NX_LOAD_DOT_ENV_FILES=false`, `--skip-nx-cache`, `--loadDotEnvFiles=false`,
+   no cache restore step. `nx.json` has no `plugins`, `tasksRunnerOptions`,
+   `nxCloudId`, `nxCloudAccessToken`, `nxCloudUrl`, `nxCloudEncryptionKey`,
+   `extends`, `cacheDirectory` or `sync` (the `nx-config` job enforces it with
+   `check-nx-config.sh`, and the credentialed `plan` job needs it).
+6. Permissions stay `contents: read`, `id-token: write`; the step gets no token
+   beyond the GitHub App token: the plan App for plan (its key a `github-plan`
+   environment secret, so only `main` reads it; pull request plans get no GitHub
+   token), the apply App, whose key is a `production` environment secret, for
+   apply ([Outside code](outside-code.md), "GitHub Apps"). No personal access
+   token, and no job token left in the Nix configuration
+   (`nix-drop-access-token.sh`).
+7. Apply runs only on `main` (push or manual dispatch), in the `production`
+   environment, from the code that merged, and only when the plan job's plan
+   destroys and replaces nothing, unless a manual run sets `allow_destroy` (see
+   "No human approval; the plan is the guard" above). Never add a step that
+   applies without that guard.
+8. The workflow step is `bun --bun nx run infra:<mode>` plus `env`; logic lives
+   in the target and `terragrunt-ci.sh`. No Nx cache is shared between jobs
+   (`.nx/` stays on the runner). Never connect Nx Cloud (`neverConnectToCloud`
+   in `nx.json`).
