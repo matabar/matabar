@@ -330,8 +330,9 @@ job holds credentials but runs no repository code beyond the Docker build.
   `.github/workflows/deploy-home.yml`; renaming the file means applying
   `infra/modules/gcp/github-wif` again. The service account can push to one
   repository and deploy one service, nothing else.
-- **No approval gate.** Unlike infrastructure applies, a deploy does not wait
-  for the `production` environment: a merge to `main` is the approval.
+- **No approval gate.** A deploy does not use the `production` environment: a
+  merge to `main` is the approval. (Infrastructure applies need no approval
+  either, but stop on a plan that destroys or replaces anything.)
 - **Who owns the image.** OpenTofu creates the service with a placeholder image
   and ignores later image changes; this workflow sets the image (see
   [infrastructure docs](../infrastructure/cloud-run-service.md)). To go back to

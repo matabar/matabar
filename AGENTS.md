@@ -174,12 +174,13 @@ mistake made twice is added here in the same pull request that fixes it):
   drift issue steps, `title`, `ci`); install and bootstrap of the toolchain
   (`cachix/install-nix-action`, `nicknovitski/nix-develop`, `bun install`, the
   `setup-nx` composite), since Nx is installed by it; the glue scripts
-  `nx-affected-projects.sh`, `find-open-issue.sh` and `render-drift-issue.sh`
-  (they write workflow outputs, call `gh`, or render the drift issue body in the
-  `issue` job of `drift.yml`, which installs no Nx); the glue script
-  `delete-leftover-branches.sh` (the `cleanup` job of `branch-cleanup.yml`,
-  which deletes leftover branches with the job token and installs no Nx, see
-  `docs/development/branch-cleanup.md`); the glue script
+  `nx-affected-projects.sh`, `find-open-issue.sh`, `render-drift-issue.sh` and
+  `deploy-blocked-issue.sh` (they write workflow outputs, call `gh`, or render
+  the drift issue body in the `issue` job of `drift.yml` and the blocked deploy
+  issue in the `report` job of `deploy.yml`, neither of which installs Nx); the
+  glue script `delete-leftover-branches.sh` (the `cleanup` job of
+  `branch-cleanup.yml`, which deletes leftover branches with the job token and
+  installs no Nx, see `docs/development/branch-cleanup.md`); the glue script
   `nix-drop-access-token.sh` (it removes the job token that
   `cachix/install-nix-action` writes into the Nix configuration, once the dev
   shell is realised, and fails if the configuration is missing); the `nx.json`
@@ -308,7 +309,9 @@ mistake made twice is added here in the same pull request that fixes it):
   to this repository's issues endpoint with only title and body fields, which
   the hook allows itself only inside the `reviewer` subagent (#232; the exact
   shape is on the page). The gate is a guardrail for honest mistakes, not a
-  sandbox; in CI the `production` environment approval stays the gate.
+  sandbox. CI has no human approval (#241): what merged after review applies,
+  and Deploy refuses a plan that destroys or replaces anything unless the owner
+  runs it with `allow_destroy` (`docs/infrastructure/plan-deploy-drift.md`).
 - **Workload Identity providers**: `bootstrap/github-wif` has one pool provider
   per CI identity (`github-plan`, `github-apply`, `github-deploy`). Each service
   account is bound to a mapped attribute (plan `attribute.repository`, apply
@@ -321,7 +324,12 @@ mistake made twice is added here in the same pull request that fixes it):
 - **Dependency mocks**: Every `dependency` block that feeds `inputs` must define
   `mock_outputs` for each referenced output and
   `mock_outputs_allowed_terraform_commands = ["init", "validate", "plan"]`.
-  Mocks are never used on `apply`.
+  Mocks are never used on `apply`. Today no unit has a `dependency` block.
+  Deploy's destroy guard reads the `plan` job's plan, which sees a dependency's
+  outputs as they were before the apply, so a new `dependency` block whose
+  outputs can change in the same run first needs a destroy check inside the
+  apply itself (`docs/infrastructure/plan-deploy-drift.md`, "No human approval;
+  the plan is the guard").
 - **Bootstrap outputs**: Never read `dependency.*.outputs` from a local-backend
   (bootstrap-tier) unit. Their state exists only on the owner's machine, so CI
   and `validate -backend=false` cannot read it. Take shared values (project id,
@@ -392,9 +400,9 @@ mistake made twice is added here in the same pull request that fixes it):
   Units skip themselves in CI with an `exclude` block keyed on an environment
   variable (`CI` for bootstrap units, `GITHUB_TOKEN` for the GitHub unit), on
   `plan` and `apply` only, so `validate` covers every unit.
-  `.github/scripts/terragrunt-ci.sh` only sets the `changes` output and renders
-  `plan.md`; keep it that small. It runs through `nx run infra:plan|apply`,
-  which first runs `require-workload-identity.sh`.
+  `.github/scripts/terragrunt-ci.sh` only sets the `changes` and `destroys`
+  outputs and renders `plan.md`; keep it that small. It runs through
+  `nx run infra:plan|apply`, which first runs `require-workload-identity.sh`.
 - **PR Checks**: `.github/workflows/pr-checks.yml` starts with a `changes` job
   that runs `nx show projects --affected` (script `nx-affected-projects.sh`) and
   outputs the affected projects as JSON; other jobs use it in `if:`. Affected
@@ -457,8 +465,10 @@ mistake made twice is added here in the same pull request that fixes it):
      plans get no GitHub token), the apply App, whose key is a `production`
      environment secret, for apply (`docs/infrastructure/outside-code.md`,
      "GitHub Apps"). No personal access token.
-  7. Apply runs only on `main` (push or manual dispatch), after the `production`
-     approval, from the code that merged.
+  7. Apply runs only on `main` (push or manual dispatch), in the `production`
+     environment, from the code that merged, and only when the plan job's plan
+     destroys and replaces nothing, unless a manual run sets `allow_destroy`. No
+     human approval: never add a step that applies without that guard.
   8. The workflow step is `bun --bun nx run infra:<mode>` plus `env`; logic
      lives in the target and `terragrunt-ci.sh`. No Nx cache is shared between
      jobs (`.nx/` stays on the runner). Never connect Nx Cloud
