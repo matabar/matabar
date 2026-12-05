@@ -105,5 +105,13 @@ export default tseslint.config(
     },
   },
   prettier,
-  {ignores: ['apps/home/next-env.d.ts', '.agents/**', '.opencode/**']},
+  {
+    ignores: [
+      'apps/home/next-env.d.ts',
+      '.agents/skills/link-workspace-packages/**',
+      '.agents/skills/nx-workspace/**',
+      '.claude/skills/**',
+      '.opencode/**',
+    ],
+  },
 );

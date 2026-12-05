@@ -25,12 +25,14 @@ links to.
   filing alone passes without a prompt). The set and its limits are in
   [Approval gate](../infrastructure/approval-gate.md) and in "Nx Agent Support"
   of [AGENTS.md](../../AGENTS.md).
-- **Skills** in [`.claude/skills/`](../../.claude/skills/):
-  [`terragrunt-unit`](../../.claude/skills/terragrunt-unit/SKILL.md) for
+- **Skills** in [`.agents/skills/`](../../.agents/skills/), which Claude Code
+  reads through the `.claude/skills` symlink:
+  [`terragrunt-unit`](../../.agents/skills/terragrunt-unit/SKILL.md) for
   Terragrunt units and OpenTofu modules (see the
   [infrastructure docs](../infrastructure/index.md)), and
-  [`ci-workflow`](../../.claude/skills/ci-workflow/SKILL.md) for workflows, jobs
-  and CI scripts (see [Nx and pull request checks](nx-and-checks.md)).
+  [`ci-workflow`](../../.agents/skills/ci-workflow/SKILL.md) for workflows, jobs
+  and CI scripts (see [Nx and pull request checks](nx-and-checks.md)), beside
+  the Nx skills `nx-workspace` and `link-workspace-packages`.
 - **Subagents** in [`.claude/agents/`](../../.claude/agents/):
   [`verifier`](../../.claude/agents/verifier.md) re-runs the checks in a pull
   request's Verification section, and

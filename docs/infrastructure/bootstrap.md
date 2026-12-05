@@ -199,7 +199,7 @@ job runs after the `plan` job unless the plan destroys or replaces anything.
 ## Terragrunt dependencies
 
 Adding or changing a unit: the Claude Code skill
-[`terragrunt-unit`](../../.claude/skills/terragrunt-unit/SKILL.md) walks the
+[`terragrunt-unit`](../../.agents/skills/terragrunt-unit/SKILL.md) walks the
 rules in this file and in `AGENTS.md` (Infrastructure Conventions) and ends with
 the `infra` checks. It only points here; the rules stay in these two files.
 
