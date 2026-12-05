@@ -9,8 +9,9 @@ export const siteName = 'matabar.online';
 export const siteDescription =
   'A personal site by matabar: apps and docs that share one sign-in with Google.';
 
-// Public pages, as paths from the root. The sitemap lists exactly these. To add
-// a section (for example the planned /docs pages), append its paths here.
+// Public pages, as paths from the root. The sitemap lists these and then every
+// /docs page, which lib/docs-markdown.ts reads from the docs/ folder. To add a
+// public page, append its path here.
 export const sitePages: readonly string[] = ['/', '/privacy', '/terms'];
 
 // Paths crawlers are asked to skip: signed-in or state-changing routes, which

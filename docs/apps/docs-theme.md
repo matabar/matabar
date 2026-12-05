@@ -113,7 +113,8 @@ of a copy under `apps/home/content/docs`), a `docs` layout with Fumadocs'
 `DocsLayout`, and its search route under `app/api/`. One Cloud Run service, one
 deploy, one set of security headers (#194) and one `robots.ts` and `sitemap.ts`
 ([#187](https://github.com/matabar/matabar/issues/187)), which lists the docs
-pages from Fumadocs' page source.
+pages read from the Markdown files under `docs/` (`docsPages` in
+`lib/docs-markdown.ts`).
 
 Costs: the `home` image grows by the Fumadocs and MDX dependencies, and a docs
 change redeploys the site.
