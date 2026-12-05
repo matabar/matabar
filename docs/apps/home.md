@@ -168,9 +168,9 @@ Every response except the Firebase helper under `/__/auth/` carries these
 headers ([#194](https://github.com/matabar/matabar/issues/194)), set in
 `next.config.ts` from `lib/security-headers.ts`:
 
-- `Strict-Transport-Security: max-age=86400`: one day to start, without
-  `includeSubDomains` or `preload`; raised once it has run without trouble
-  ([#201](https://github.com/matabar/matabar/issues/201)).
+- `Strict-Transport-Security: max-age=604800`: one week, without
+  `includeSubDomains` or `preload`; raised in steps once it has run without
+  trouble ([#201](https://github.com/matabar/matabar/issues/201)).
 - `Content-Security-Policy-Report-Only`: the policy the site is meant to
   enforce. Besides `'self'` it allows only what the Firebase sign-in on `/login`
   needs: scripts from `https://apis.google.com`, calls to the Identity Toolkit

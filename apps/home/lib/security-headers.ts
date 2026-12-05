@@ -94,10 +94,10 @@ export function reportOnlyPolicy(
 export type Header = {key: string; value: string};
 
 /**
- * HSTS starts at one day without includeSubDomains or preload; it is raised
- * once the site has served it without trouble (#201).
+ * HSTS is at one week without includeSubDomains or preload; it is raised in
+ * steps once the site has served it without trouble (#201).
  */
-export const HSTS_MAX_AGE_SECONDS = 86_400;
+export const HSTS_MAX_AGE_SECONDS = 604_800;
 
 /** Every security header of a page response. */
 export function securityHeaders(
