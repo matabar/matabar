@@ -69,7 +69,7 @@
   --destructive: #a8201a;
   --border: #d8dcd7;
   --input: #858f87;
-  --ring: oklch(0.708 0 0);
+  --ring: #0a7a3a;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -83,7 +83,7 @@
   --sidebar-accent: #e1ebe3;
   --sidebar-accent-foreground: #1a1f1b;
   --sidebar-border: #d8dcd7;
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-ring: #0a7a3a;
 }
 
 .dark {
@@ -105,7 +105,7 @@
   --destructive: #ff8178;
   --border: #252e27;
   --input: #5f6d63;
-  --ring: oklch(0.556 0 0);
+  --ring: #40d97a;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -118,12 +118,19 @@
   --sidebar-accent: #17271c;
   --sidebar-accent-foreground: #d7e2d9;
   --sidebar-border: #252e27;
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar-ring: #40d97a;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  /* One keyboard focus indicator for every element: the brand green, 2px,
+     offset so it clears the element's own background (3:1 against the page
+     and the green button). :focus-visible keeps it off mouse clicks. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   body {
     @apply bg-background text-foreground;
