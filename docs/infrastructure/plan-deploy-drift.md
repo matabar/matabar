@@ -11,14 +11,15 @@ lock. `plan` uses Workload Identity and does not lock state.
 **Unit selection** is Terragrunt's own Git filter, set by the workflow as
 `TG_FILTER=...[<base>...HEAD]`: the units that changed between the base revision
 and `HEAD`, plus the units that depend on them. The base is the pull request
-base SHA, and `github.event.before` on `main` (branch pushes run no checks). A
-unit counts as changed when its own files change or a file it reads changes
-(Terragrunt tracks reads: `root.hcl`, `env.hcl`, `region.hcl`, `provider.hcl`,
-and the files of a local module it sources). Nothing script-side computes this.
-An unknown base revision fails the run instead of silently planning nothing.
-Because the filter is Git-based, Terragrunt runs each selected unit once, in a
-temporary Git worktree of `HEAD`; state prefixes (`path_relative_to_include()`)
-and `get_repo_root()` resolve there exactly as in a normal checkout.
+base SHA, and on `main` the commit of the last successful Deploy run (see below;
+branch pushes run no checks). A unit counts as changed when its own files change
+or a file it reads changes (Terragrunt tracks reads: `root.hcl`, `env.hcl`,
+`region.hcl`, `provider.hcl`, and the files of a local module it sources).
+Nothing script-side computes this. An unknown base revision fails the run
+instead of silently planning nothing. Because the filter is Git-based,
+Terragrunt runs each selected unit once, in a temporary Git worktree of `HEAD`;
+state prefixes (`path_relative_to_include()`) and `get_repo_root()` resolve
+there exactly as in a normal checkout.
 
 - A change under `infra/` that no unit reads selects no unit, and the plan is
   empty.
@@ -83,15 +84,23 @@ Nix cache), so the step that runs after authentication downloads nothing. The
 `WIF_PLAN_SERVICE_ACCOUNT` repository variables exist (the GitHub unit manages
 them; on a rebuild its first apply is local).
 
-A push to `main` runs Deploy. The `plan` job plans the units changed since the
-previous `main` commit (`github.event.before`) with the read-only identity, so
-the plan is in the run before anyone approves. When it has changes, the `apply`
-job runs in the `production` environment, waits for the required reviewer, locks
-remote state, and applies the same units with `WIF_APPLY_PROVIDER` and
-`WIF_APPLY_SERVICE_ACCOUNT`. A plan with no changes skips the apply. A manual
-run from the Actions tab (`workflow_dispatch`) has no base revision and plans
-every unit. The concurrency group `production-apply` does not cancel an apply
-that is already running.
+A push to `main` runs Deploy. Its `base` job, which holds no cloud credentials
+and runs no Nx, finds the commit of the last successful Deploy run on a push to
+`main` among the latest 100 commits (`nrwl/nx-set-shas`, which needs
+`actions: read`). The `plan` job plans the units changed since that commit with
+the read-only identity, so the plan is in the run before anyone approves. When
+it has changes, the `apply` job runs in the `production` environment, waits for
+the required reviewer, locks remote state, and applies the same units with
+`WIF_APPLY_PROVIDER` and `WIF_APPLY_SERVICE_ACCOUNT`. A plan with no changes
+skips the apply. A manual run from the Actions tab (`workflow_dispatch`), or a
+push with no successful run among the latest 100 commits, has no base revision
+and plans every unit. The concurrency group `production-apply` runs one Deploy
+at a time and never cancels a run that is already planning, waiting for approval
+or applying. GitHub keeps only the newest pending run in the group and cancels
+the one pending before it. That is why the base is the last successful run and
+not the previous commit: the next run also covers the units of a cancelled run,
+and of a run whose plan failed or whose apply was rejected or failed (#239;
+before the fix, such units were never applied).
 
 **Project checks.** The CI unit
 `europe-west3/projects/matabar-prod/project-checks` has no resources, only a
