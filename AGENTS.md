@@ -74,7 +74,7 @@ mistake made twice is added here in the same pull request that fixes it):
   `--project=<id>` literally on every changing command.
 - Resources were made in the console or with one-off commands: every resource is
   an OpenTofu unit, and what exists is adopted with an `import` block
-  (Infrastructure Conventions, "Infrastructure as code, one exception").
+  (Infrastructure, "Infrastructure as code, one exception").
 - Work started on `main` in the main checkout: work on a branch named by the
   convention (`<type>/<description>`, for example `feature/add-login-page`),
   from `main` or from the pull request it stacks on (Workflow & Git,
@@ -89,7 +89,7 @@ mistake made twice is added here in the same pull request that fixes it):
   role ids, as in `infra/modules/gcp/github-wif`); do not just re-apply until it
   passes.
 - Reading `dependency.*.outputs` from a bootstrap-tier unit: take shared values
-  from `infra/live/prod/env.hcl` (Infrastructure Conventions, "Bootstrap
+  from `infra/live/prod/env.hcl` (Infrastructure, "Bootstrap
   outputs").
 - A file path passed unquoted to a shell target allowed command injection
   (#146): pass only validated plain paths to `nx:run-commands` targets.
@@ -102,6 +102,59 @@ mistake made twice is added here in the same pull request that fixes it):
   stops early: read the pull request and its head through REST,
   `gh api -X GET repos/matabar/matabar/pulls/<n>` (the reviewer's step 2, #181,
   and the verifier, #211).
+
+## Every task
+
+These rules apply to any change, whatever the project: where files live, which
+files are never read or committed, and what stays out of a public repository.
+
+- **Secrets**: Never commit or read Terraform state, `*.tfvars`, `.env` files,
+  keys or credential JSON; there is no VM and no SSH key in this repo. The
+  `permissions.deny` rules in `.claude/settings.json` and the `protect-files`
+  hook enforce the list for Claude Code's file tools only, so do not reach those
+  files through scripts or `grep -r` either. Keep service-account keys outside
+  the repository tree. The patterns and how they are anchored are in
+  `docs/development/ai-agents.md` ("Secret files").
+- **Public repository**: `matabar/matabar` is public. Never commit personal data
+  either: email addresses, home or office IPs, or anything identifying beyond
+  the GitHub login. Commit with the GitHub noreply address. Pull request
+  attribution names only the GitHub login, as `_Requested by **@<login>**_`,
+  with the HTML comment kept before it; a personal name in a pull request body
+  or commit message is a finding. The reviewer applies this (`REVIEW.md`,
+  "Before you start").
+- **Repository Layout**: The root holds only repo-wide files (`.github/`,
+  `AGENTS.md`, `CLAUDE.md`, `README.md`, `REVIEW.md`, `docs/`, `CODEOWNERS`,
+  `flake.nix`, `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`,
+  `bun.lock`, `nx.json`, `tsconfig.common.json`, `eslint.config.mjs`,
+  `.prettierrc.json`, `.prettierignore`, `.gitignore`, `.dockerignore`,
+  `.env.example`, `.editorconfig`, `.shellcheckrc` and
+  `.markdownlint-cli2.jsonc` (Style guides; nested ones sit under `.github/` and
+  `.claude/agents/`), `project.json` (the root `repo` project, which owns every
+  file no other project owns and holds the repo-wide checks;
+  `nx.includedScripts: []` in the root `package.json` keeps the `check` scripts
+  from becoming its targets, so Nx never runs Nx), and the Nx agent files below,
+  plus repository-owned skills under `.agents/skills/` (read by Claude Code
+  through the `.claude/skills` symlink), subagents under `.claude/agents/` and
+  Claude Code hook scripts under `.claude/hooks/`, see Agent tooling).
+  Deployables live under `apps/<name>` (today `apps/home`). Infrastructure lives
+  under `infra/` (`root.hcl`, `live/`, `modules/`, `.tflint.hcl`, `trivy.yaml`).
+  Shared code goes under `packages/<name>` (today `packages/ui`, shadcn
+  components, imported as `@workspace/ui`, and `packages/auth`, session cookie
+  verification, imported as `@workspace/auth`). Bun workspaces (`apps/*`,
+  `packages/*` in the root `package.json`) resolve it; `tsconfig.common.json`
+  and `eslint.config.mjs` at the root are the shared TypeScript and ESLint
+  configuration for every JavaScript project. Every project has a `project.json`
+  with tags (`type:app|package|infra|repo`, `scope:<name>`) and check targets. A
+  new project adds a directory and a `project.json`; nothing existing moves (see
+  `docs/development/adding-a-project.md`). Boundaries between tags are enforced
+  by the `@nx/enforce-module-boundaries` ESLint rule in the root
+  `eslint.config.mjs` (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no
+  `nx.json` plugin), so the existing `lint` targets and the `lint` job fail on a
+  violation: `type:app` may depend on `type:package`; `type:package` only on
+  `type:package`; `type:infra` and `type:repo` on none. The rule covers JS/TS
+  imports only (the licensed Conformance plugin is not used). Inside a project,
+  import its own files relatively, never through its package name. Terragrunt
+  runs from `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
 
 ## Planning & Strategy
 
@@ -183,7 +236,7 @@ mistake made twice is added here in the same pull request that fixes it):
     frontmatter, links are relative to the file as GitHub reads them, and
     `docs/meta.json` orders the top level of the sidebar.
 
-## Infrastructure Conventions
+## Infrastructure
 
 - **Infrastructure as code, one exception**: Every cloud resource and setting is
   managed by OpenTofu, and nothing is made or changed in the Google Cloud
@@ -235,7 +288,7 @@ mistake made twice is added here in the same pull request that fixes it):
 - **Approval gate**: An agent never applies, destroys, imports or changes state,
   cloud settings or GitHub settings on its own. Locally those commands go
   through the owner's explicit approval: the `approval-gate.ts` Claude Code hook
-  (Nx Agent Support) asks the owner in Claude Code's permission prompt before it
+  (Agent tooling) asks the owner in Claude Code's permission prompt before it
   runs one, and refuses it where no prompt can be shown. The gated set, the
   behaviour per permission mode, the known bypasses and the approval route are
   in `docs/infrastructure/approval-gate.md` ("Approval gate"); change the set
@@ -278,39 +331,6 @@ mistake made twice is added here in the same pull request that fixes it):
   that Cloud Run service through domain mappings in `europe-west4`. The retired
   `personal-infra` and `matabar.online` repositories are not recreated, and
   their resource addresses are never reused.
-- **Repository Layout**: The root holds only repo-wide files (`.github/`,
-  `AGENTS.md`, `CLAUDE.md`, `README.md`, `REVIEW.md`, `docs/`, `CODEOWNERS`,
-  `flake.nix`, `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`,
-  `bun.lock`, `nx.json`, `tsconfig.common.json`, `eslint.config.mjs`,
-  `.prettierrc.json`, `.prettierignore`, `.gitignore`, `.dockerignore`,
-  `.env.example`, `.editorconfig`, `.shellcheckrc` and
-  `.markdownlint-cli2.jsonc` (Style guides; nested ones sit under `.github/` and
-  `.claude/agents/`), `project.json` (the root `repo` project, which owns every
-  file no other project owns and holds the repo-wide checks;
-  `nx.includedScripts: []` in the root `package.json` keeps the `check` scripts
-  from becoming its targets, so Nx never runs Nx), and the Nx agent files below,
-  plus repository-owned skills under `.agents/skills/` (read by Claude Code
-  through the `.claude/skills` symlink), subagents under `.claude/agents/` and
-  Claude Code hook scripts under `.claude/hooks/`, see Nx Agent Support).
-  Deployables live under `apps/<name>` (today `apps/home`). Infrastructure lives
-  under `infra/` (`root.hcl`, `live/`, `modules/`, `.tflint.hcl`, `trivy.yaml`).
-  Shared code goes under `packages/<name>` (today `packages/ui`, shadcn
-  components, imported as `@workspace/ui`, and `packages/auth`, session cookie
-  verification, imported as `@workspace/auth`). Bun workspaces (`apps/*`,
-  `packages/*` in the root `package.json`) resolve it; `tsconfig.common.json`
-  and `eslint.config.mjs` at the root are the shared TypeScript and ESLint
-  configuration for every JavaScript project. Every project has a `project.json`
-  with tags (`type:app|package|infra|repo`, `scope:<name>`) and check targets. A
-  new project adds a directory and a `project.json`; nothing existing moves (see
-  `docs/development/adding-a-project.md`). Boundaries between tags are enforced
-  by the `@nx/enforce-module-boundaries` ESLint rule in the root
-  `eslint.config.mjs` (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no
-  `nx.json` plugin), so the existing `lint` targets and the `lint` job fail on a
-  violation: `type:app` may depend on `type:package`; `type:package` only on
-  `type:package`; `type:infra` and `type:repo` on none. The rule covers JS/TS
-  imports only (the licensed Conformance plugin is not used). Inside a project,
-  import its own files relatively, never through its package name. Terragrunt
-  runs from `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
 - **Live Layout**: Every GCP unit lives under
   `infra/live/prod/gcp/europe-west4/` (`projects/matabar-prod/` and
   `bootstrap/`), the one region (#253; Cloud Run domain mappings are not offered
@@ -323,22 +343,7 @@ mistake made twice is added here in the same pull request that fixes it):
   units in `dependencies` and take the runtime and deploy service account
   addresses from `env.hcl`. OpenTofu owns the Cloud Run service and ignores its
   image; the deploy workflow owns the running image.
-- **Secrets**: Never commit or read Terraform state, `*.tfvars`, `.env` files,
-  keys or credential JSON; there is no VM and no SSH key in this repo. The
-  `permissions.deny` rules in `.claude/settings.json` and the `protect-files`
-  hook enforce the list for Claude Code's file tools only, so do not reach those
-  files through scripts or `grep -r` either. Keep service-account keys outside
-  the repository tree. The patterns and how they are anchored are in
-  `docs/development/ai-agents.md` ("Secret files").
-- **Public repository**: `matabar/matabar` is public. Never commit personal data
-  either: email addresses, home or office IPs, or anything identifying beyond
-  the GitHub login. Commit with the GitHub noreply address. Pull request
-  attribution names only the GitHub login, as `_Requested by **@<login>**_`,
-  with the HTML comment kept before it; a personal name in a pull request body
-  or commit message is a finding. The reviewer applies this (`REVIEW.md`,
-  "Before you start").
-
-## CI Workflows
+## CI
 
 Before changing anything under `.github/` (a workflow, job, step, composite
 action or CI script), load the `ci-workflow` skill
@@ -518,7 +523,7 @@ because a change elsewhere can break them too:
   - Path pattern: `.claude/worktrees/<branch-name>/` (gitignored), e.g.
     `.claude/worktrees/feature/dns-zone`, not `pr1-dns-zone`.
 
-## Nx Agent Support
+## Agent tooling
 
 The setup of Claude Code here (the Nx plugin, the `permissions` and `hooks`
 blocks of `.claude/settings.json`, the skills and the subagents) is described in

@@ -70,7 +70,7 @@ Adding or changing a workflow, job or CI script: the Claude Code skill
 [`ci-workflow`](../../.agents/skills/ci-workflow/SKILL.md) walks the rules under
 [Workflow rules](#workflow-rules) below and the pull request checks above, in
 [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md), and in
-[AGENTS.md](../../AGENTS.md#ci-workflows), and ends with the checks that cover
+[AGENTS.md](../../AGENTS.md#ci), and ends with the checks that cover
 `.github/`. It only points there; the rules stay in those pages.
 
 The infra jobs (and `plan / terragrunt`) are described in
@@ -80,7 +80,7 @@ in [home docs](../apps/home.md#checks).
 ## Workflow rules
 
 These hold for every workflow, job, composite action and CI script under
-`.github/`; [AGENTS.md](../../AGENTS.md#ci-workflows) keeps a one-line summary
+`.github/`; [AGENTS.md](../../AGENTS.md#ci) keeps a one-line summary
 of each.
 
 - **Use published actions.** Workflows configure existing, well-maintained
@@ -213,7 +213,7 @@ CI installs Nix with `cachix/install-nix-action`, loads the dev shell with
 `bun install --frozen-lockfile --ignore-scripts`. Nx and the JavaScript
 dependencies are pinned by `bun.lock`, and Dependabot (`bun` ecosystem) bumps
 them. Node is still used only by GitHub's runtime for JavaScript actions (see
-`AGENTS.md`, Nx Agent Support).
+`AGENTS.md`, Agent tooling).
 
 Provider lock files: the tracked `.terraform.lock.hcl` is the one in the module
 (for example `infra/modules/github/repos/`). Terragrunt copies the unit's
