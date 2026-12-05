@@ -98,6 +98,13 @@ run locally and links the green `image` job of the `ci` run for the exact head.
 No CA goes into the Dockerfile or the published image (AGENTS.md, "Verifying
 your work").
 
+**Cloud sessions and `infra:tflint`.** `tflint --init` downloads the `google`
+ruleset plugin from the GitHub API at run time, and the same proxy refuses that
+call with 403, so the target fails before linting. Such a session runs every
+other target locally and, in the Verification section, says `tflint` was not run
+locally and links the green `tflint` job of the `ci` run for the exact head. The
+target is not weakened in CI (AGENTS.md, "Verifying your work").
+
 The Nx commands need bun, OpenTofu, Terragrunt, TFLint, Trivy, lychee,
 ShellCheck, shfmt and markdownlint-cli2 on the `PATH`: install
 [Nix](https://nixos.org/download/) with flakes enabled and run the commands

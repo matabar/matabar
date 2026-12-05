@@ -64,3 +64,20 @@ export function SiteFooter() {
     </footer>
   );
 }
+
+/** The page frame: header, content, footer. Shared by the (site) layout and the 404 page. */
+export function SiteShell({
+  user,
+  children,
+}: {
+  user: User | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-h-svh flex-col py-2">
+      <SiteHeader user={user} />
+      <div className="flex flex-1 flex-col">{children}</div>
+      <SiteFooter />
+    </div>
+  );
+}
