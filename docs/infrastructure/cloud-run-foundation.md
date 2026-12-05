@@ -52,8 +52,8 @@ What the bootstrap change contains:
     `pull_request_target` trigger, which runs on the default branch and would
     satisfy the condition. It has no project roles: the repository and service
     grants are made by the units that create those resources. It never runs
-    OpenTofu and has no `production` approval, so a merge to `main` that changes
-    the app deploys it.
+    OpenTofu and does not use the `production` environment, so a merge to `main`
+    that changes the app deploys it.
 
 Owner steps, in order (done for the live project; repeat them on a rebuild):
 
