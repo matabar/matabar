@@ -120,3 +120,4 @@ on `init` and their own copies are gitignored. A unit-level lock file left in a
 clone from before a provider was added lists only the old providers, so `init`
 stops with "Provider dependency changes detected" even after a fresh
 `.terragrunt-cache`. Delete the stale unit-level `.terraform.lock.hcl` (and the
+unit's `.terragrunt-cache`) and run again; never edit it.
