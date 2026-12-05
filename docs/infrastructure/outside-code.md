@@ -125,7 +125,10 @@ What the owner decided for each gap the inventory left open (2026-12-03):
   to the new bucket with `gcloud storage cp` and moved the local state of the
   project and `github-wif` units to their new directories (see
   [State Backend](state-backend.md#moving-to-europe-west4)). It changes no cloud
-  resource; the buckets themselves are code.
+  resource; the buckets themselves are code. Retiring the old bucket copies its
+  objects into the state bucket once, from the destroy's `final_backup` hook
+  (`gcloud storage rsync`); the bucket's deletion itself is code (see
+  [State Backend](state-backend.md#retiring-the-old-bucket)).
 - **Seeding the state of a new CI unit** (gap 14): the plan identity creates a
   new unit's empty state through two conditional custom roles (see
   [State Backend](state-backend.md)); no hand `init`.
