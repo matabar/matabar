@@ -731,10 +731,14 @@ mistake made twice is added here in the same pull request that fixes it):
   without `--agents claude`, since the interactive prompt offers every agent. Nx
   writes `.agents/skills` only for Codex, Cursor or Gemini, so the Claude
   refresh leaves it as committed: those skills are a frozen snapshot on purpose,
-  kept as the owner asked, and no command refreshes or checks them. **Project
-  permissions**: `.claude/settings.json` is no longer only generated content.
-  Its `permissions` block is hand-written: `allow` pre-approves the read-only
-  and local-check loop (`bun run check` and `bun run check:all`, the two merged
+  kept as the owner asked, and no command refreshes or checks them. A skill that
+  needs Nx Cloud (`neverConnectToCloud`) or adds `plugins` to `nx.json` (which
+  `check-nx-config.sh` refuses) is not kept: `monitor-ci`, `nx-cloud-api`,
+  `nx-cloud-cache-investigator`, `nx-cloud-ci-failure-review` and `nx-plugins`
+  were removed (#265); do not restore them. **Project permissions**:
+  `.claude/settings.json` is no longer only generated content. Its `permissions`
+  block is hand-written: `allow` pre-approves the read-only and local-check loop
+  (`bun run check` and `bun run check:all`, the two merged
   `bun --bun nx affected` and `run-many` check commands from Commands, the exact
   `bun --bun nx` check commands for each tool group and each project's check
   targets by name, `nx show`, a few exact read-only `git` commands such as
@@ -759,7 +763,7 @@ mistake made twice is added here in the same pull request that fixes it):
   block when refreshing the generated files. `CLAUDE.md` holds only the
   `@AGENTS.md` import, inside the `nx configuration` markers: Nx then writes its
   rules into `AGENTS.md` and leaves `CLAUDE.md` alone, so there is one copy.
-  **Node exception**: the generated `monitor-ci` skill under `.agents/skills`
+  **Node exception**: the generated `nx-generate` skill under `.agents/skills`
   still calls `node` because Nx does not switch to Bun; it is left as generated.
   The other Node use is GitHub's own runtime for JavaScript actions
   (`actions/checkout`, `google-github-actions/auth` and so on), which this repo
