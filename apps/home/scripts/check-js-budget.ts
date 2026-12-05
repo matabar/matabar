@@ -46,7 +46,9 @@ for (const [route, dir] of Object.entries(routes)) {
   const {rootMainFiles} = JSON.parse(
     readFileSync(join(app, dir, 'page', 'build-manifest.json'), 'utf8'),
   ) as {rootMainFiles: string[]};
-  const files = entryFiles(dir)[`[project]/apps/home/app/${dir}/page`] ?? [];
+  const key = `[project]/apps/home/app/${dir}/page`;
+  const files = entryFiles(dir)[key];
+  if (!files) throw new Error(`${route}: no entryJSFiles for ${key}`);
   const chunks = new Set([...rootMainFiles, ...files]);
   const total = [...chunks].reduce((sum, f) => sum + gz(f), 0);
   const ok = total <= budget;
