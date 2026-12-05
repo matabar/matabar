@@ -23,6 +23,10 @@
 # job checks it.
 
 set -euo pipefail
+# Keep `set -e` inside command substitutions (ShellCheck SC2311). These run from
+# Git hooks, possibly on a system bash older than 4.4 that lacks the option, so
+# a missing option is tolerated; CI always has it.
+shopt -s inherit_errexit 2> /dev/null || true
 
 readonly MAX_LENGTH=72
 WORKFLOW="$(cd "$(dirname "$0")/../.." && pwd)/.github/workflows/pr-checks.yml"
