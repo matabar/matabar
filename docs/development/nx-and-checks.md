@@ -67,7 +67,7 @@ install Nx before authentication, run one `nx run infra:<mode>` after it, no
 outside Nx are listed under [Outside Nx](#outside-nx).
 
 Adding or changing a workflow, job or CI script: the Claude Code skill
-[`ci-workflow`](../../.claude/skills/ci-workflow/SKILL.md) walks the rules under
+[`ci-workflow`](../../.agents/skills/ci-workflow/SKILL.md) walks the rules under
 [Workflow rules](#workflow-rules) below and the pull request checks above, in
 [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md), and in
 [AGENTS.md](../../AGENTS.md#ci-workflows), and ends with the checks that cover
