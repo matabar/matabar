@@ -195,17 +195,21 @@ mistake made twice is added here in the same pull request that fixes it):
   [Shell Style Guide](https://google.github.io/styleguide/shellguide.html),
   checked by `repo:lint` (ShellCheck, with the optional checks in
   `.shellcheckrc` that match the guide: `[[ ]]`, braced `"${var}"`, no masked
-  return values) and `repo:fmt` (shfmt, with the guide's layout in
-  `.editorconfig`: two-space indent, indented `case` branches, `|` and `&&` at
-  the start of a continued line, a space after redirections); `repo:fmt-fix`
-  formats in place. What no tool checks is still followed and reviewed: a header
-  comment saying what the script does, a comment on every function naming its
-  globals, arguments and outputs, `local` variables in functions, constants
-  (fixed values) `readonly` at the top, and a `main` function called last
-  (`main "$@"`) in any script that has another function. A
-  `# shellcheck disable=SC<n>` directive carries its reason on the same line.
-  Markdown (hand-written `*.md`, not the generated `.agents/` skills or the Nx
-  block of `CLAUDE.md` and `AGENTS.md`): the
+  return values, and no `set -e` silently disabled in a function called as a
+  condition or inside `$(...)`, SC2310 and SC2311) and `repo:fmt` (shfmt, with
+  the guide's layout in `.editorconfig`: two-space indent, indented `case`
+  branches, `|` and `&&` at the start of a continued line, a space after
+  redirections); `repo:fmt-fix` formats in place. What no tool checks is still
+  followed and reviewed: a header comment saying what the script does, a comment
+  on every function naming its globals, arguments and outputs, `local` variables
+  in functions, constants (fixed values) `readonly` at the top, and a `main`
+  function called last (`main "$@"`) in any script that has another function. A
+  script with `set -e` also sets `shopt -s inherit_errexit` so a failure inside
+  `$(...)` stops it (a script that Git hooks run, possibly on a bash older than
+  4.4, tolerates the option missing). A `# shellcheck disable=SC<n>` directive
+  carries its reason on the same line. Markdown (hand-written `*.md`, not the
+  generated `.agents/` skills or the Nx block of `CLAUDE.md` and `AGENTS.md`):
+  the
   [Markdown Style Guide](https://google.github.io/styleguide/docguide/style.html),
   checked by `repo:lint` (markdownlint-cli2, rules in
   `.markdownlint-cli2.jsonc`) and `repo:fmt` (Prettier with the 80-column wrap
