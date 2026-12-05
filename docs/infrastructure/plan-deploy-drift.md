@@ -35,8 +35,9 @@ and `get_repo_root()` resolve there exactly as in a normal checkout.
   it unless `--filter-allow-destroy` is given, and CI never passes that flag.
   Destroying a removed unit stays a deliberate manual step.
 - The three bootstrap units exclude themselves when `CI=true` (local state). The
-  GitHub unit excludes itself when `GITHUB_TOKEN` is empty. The workflow sets it
-  to a token of the plan App (plan) or the apply App (apply); a plan gets the
+  GitHub unit excludes itself from `plan` and `apply` when `GITHUB_TOKEN` is
+  empty; `validate` still covers it, since it needs no token. The workflow sets
+  it to a token of the plan App (plan) or the apply App (apply); a plan gets the
   plan App's key only in the `github-plan` environment (drift and Deploy plans
   on `main`), so pull request plans run with it empty and leave the GitHub unit
   out; a GitHub change is first planned by the Deploy plan, before the

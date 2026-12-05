@@ -10,6 +10,14 @@ out), the apply App for the approved apply (see GitHub Apps in
 a personal account; none is needed, since the unit imports the one that holds
 this code. The token is not a Terraform variable and is not written to state.
 
+The unit's `exclude` leaves it out of `plan` and `apply` only when
+`GITHUB_TOKEN` is empty. `init -backend=false` and `validate` need no token, so
+the `validate` check of the PR checks (`infra:validate`) covers the module, its
+two providers and its `.terraform.lock.hcl` on every pull request that affects
+`infra`, without credentials
+([#233](https://github.com/matabar/matabar/issues/233)). The first plan of a
+GitHub change is still the Deploy plan on `main`.
+
 The unit imports `matabar/matabar` (public, so rulesets and environment
 reviewers work on GitHub Free).
 

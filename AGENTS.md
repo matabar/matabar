@@ -372,9 +372,10 @@ mistake made twice is added here in the same pull request that fixes it):
   unit; `validate` covers them and the daily drift plan is the full-plan safety
   net. Units skip themselves in CI with an `exclude` block keyed on an
   environment variable (`CI` for bootstrap units, `GITHUB_TOKEN` for the GitHub
-  unit). `.github/scripts/terragrunt-ci.sh` only sets the `changes` output and
-  renders `plan.md`; keep it that small. It runs through
-  `nx run infra:plan|apply`, which first runs `require-workload-identity.sh`.
+  unit), on `plan` and `apply` only, so `validate` covers every unit.
+  `.github/scripts/terragrunt-ci.sh` only sets the `changes` output and renders
+  `plan.md`; keep it that small. It runs through `nx run infra:plan|apply`,
+  which first runs `require-workload-identity.sh`.
 - **PR Checks**: `.github/workflows/pr-checks.yml` starts with a `changes` job
   that runs `nx show projects --affected` (script `nx-affected-projects.sh`) and
   outputs the affected projects as JSON; other jobs use it in `if:`. Affected
