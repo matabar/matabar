@@ -4,13 +4,8 @@ output "repository" {
 }
 
 output "production_environment" {
-  description = "Environment that gates apply."
+  description = "Environment of the apply job."
   value       = github_repository_environment.deploy.environment
-}
-
-output "reviewer" {
-  description = "GitHub login required to approve production deployments."
-  value       = data.github_user.reviewer.login
 }
 
 output "plan_environment" {

@@ -45,6 +45,9 @@ on:
       changes:
         description: true when the plan adds, changes, destroys, or imports anything, or a check block fails
         value: ${{ jobs.run.outputs.changes }}
+      destroys:
+        description: true when the plan destroys or replaces anything (a plan only; false for an apply)
+        value: ${{ jobs.run.outputs.destroys }}
 
 permissions:
   contents: read
@@ -57,6 +60,7 @@ jobs:
     environment: ${{ inputs.environment }}
     outputs:
       changes: ${{ steps.tg.outputs.changes }}
+      destroys: ${{ steps.tg.outputs.destroys }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -101,8 +105,8 @@ jobs:
       # GitHub token for the GitHub unit, from one of two GitHub Apps that
       # mirror the plan and apply identities. Both keys are environment
       # secrets that only main can reach: the plan App's in github-plan (drift
-      # and Deploy plans), the apply App's in production (the approved
-      # apply). With no owner or repositories input the token covers the
+      # and Deploy plans), the apply App's in production (the Deploy apply,
+      # on main only). With no owner or repositories input the token covers the
       # current repository only. A plan outside github-plan (pull requests)
       # skips this step: GITHUB_TOKEN is empty and the GitHub
       # unit excludes itself. An apply, or a plan in github-plan, without its

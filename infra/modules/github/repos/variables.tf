@@ -13,14 +13,9 @@ variable "homepage_domain" {
   description = "Domain the site is served from; set as the repository homepage. Example: matabar.online."
 }
 
-variable "reviewer_username" {
-  type        = string
-  description = "GitHub user required to approve deployments to the production environment."
-}
-
 variable "production_environment" {
   type        = string
-  description = "Environment that gates apply workflows."
+  description = "Environment of the apply job: holds the apply App's key and is the environment claim the apply identity requires. Only protected branches (main) may use it."
   default     = "production"
 }
 
