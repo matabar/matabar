@@ -22,9 +22,9 @@ names moves or is renamed, in the same pull request.
 
 ## 1. Read the rules first
 
-- `AGENTS.md`, "Infrastructure": every bullet applies to a unit. In
-  particular "Infrastructure as code, one exception", "Bootstrap Tier", "Apply
-  Order", "Dependency mocks", "Bootstrap outputs" and "Live Layout".
+- `AGENTS.md`, "Infrastructure": every bullet applies to a unit. In particular
+  "Infrastructure as code, one exception", "Bootstrap Tier", "Apply Order",
+  "Dependency mocks", "Bootstrap outputs" and "Live Layout".
 - `AGENTS.md`, "Code Style & Conventions" (naming, `infra:fmt-fix`, the `infra`
   Nx targets) and "Workflow & Git" (branch, scope `infra`, one concern per pull
   request).

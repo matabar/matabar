@@ -70,8 +70,8 @@ Adding or changing a workflow, job or CI script: the Claude Code skill
 [`ci-workflow`](../../.agents/skills/ci-workflow/SKILL.md) walks the rules under
 [Workflow rules](#workflow-rules) below and the pull request checks above, in
 [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md), and in
-[AGENTS.md](../../AGENTS.md#ci), and ends with the checks that cover
-`.github/`. It only points there; the rules stay in those pages.
+[AGENTS.md](../../AGENTS.md#ci), and ends with the checks that cover `.github/`.
+It only points there; the rules stay in those pages.
 
 The infra jobs (and `plan / terragrunt`) are described in
 [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md), the site jobs
@@ -80,8 +80,7 @@ in [home docs](../apps/home.md#checks).
 ## Workflow rules
 
 These hold for every workflow, job, composite action and CI script under
-`.github/`; [AGENTS.md](../../AGENTS.md#ci) keeps a one-line summary
-of each.
+`.github/`; [AGENTS.md](../../AGENTS.md#ci) keeps a one-line summary of each.
 
 - **Use published actions.** Workflows configure existing, well-maintained
   published actions (`with`, `env`). Write custom code only when no suitable

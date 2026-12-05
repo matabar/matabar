@@ -89,8 +89,7 @@ mistake made twice is added here in the same pull request that fixes it):
   role ids, as in `infra/modules/gcp/github-wif`); do not just re-apply until it
   passes.
 - Reading `dependency.*.outputs` from a bootstrap-tier unit: take shared values
-  from `infra/live/prod/env.hcl` (Infrastructure, "Bootstrap
-  outputs").
+  from `infra/live/prod/env.hcl` (Infrastructure, "Bootstrap outputs").
 - A file path passed unquoted to a shell target allowed command injection
   (#146): pass only validated plain paths to `nx:run-commands` targets.
 - A new wrapper for the approval gate (`nix`, `xargs` and the like) was taught
@@ -343,6 +342,7 @@ files are never read or committed, and what stays out of a public repository.
   units in `dependencies` and take the runtime and deploy service account
   addresses from `env.hcl`. OpenTofu owns the Cloud Run service and ignores its
   image; the deploy workflow owns the running image.
+
 ## CI
 
 Before changing anything under `.github/` (a workflow, job, step, composite
