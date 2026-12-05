@@ -26,8 +26,8 @@ names moves or is renamed, in the same pull request.
   particular "Infrastructure as code, one exception", "Bootstrap Tier", "Apply
   Order", "Dependency mocks", "Bootstrap outputs", "Live Layout" and "Unit
   selection".
-- `AGENTS.md`, "Code Style & Conventions" (naming, `hclfmt`, the `infra` Nx
-  targets) and "Workflow & Git" (branch, scope `infra`, one concern per pull
+- `AGENTS.md`, "Code Style & Conventions" (naming, `infra:fmt-fix`, the `infra`
+  Nx targets) and "Workflow & Git" (branch, scope `infra`, one concern per pull
   request).
 - `docs/infrastructure/`: `index.md` ("Directory structure"),
   `state-backend.md`, `bootstrap.md` ("Terragrunt dependencies"),
