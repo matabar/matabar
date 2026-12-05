@@ -4,8 +4,10 @@ Locally, nothing stops a Claude Code session from running a changing command
 except the permission prompt, and a permission rule or a permissive mode can
 skip that. The `approval-gate.ts` hook (`.claude/hooks/`, registered for the
 `Bash` tool in `.claude/settings.json`) puts the commands below behind the
-owner's explicit approval. In CI the gate stays the `production` environment
-approval (see [Plan, deploy and drift](plan-deploy-drift.md)).
+owner's explicit approval. In CI there is no human approval: a change applies
+once its reviewed pull request merges, and Deploy refuses a plan that destroys
+or replaces anything unless the owner runs it with `allow_destroy` (see
+[Plan, deploy and drift](plan-deploy-drift.md)).
 
 **Approval route.** The hook pauses the command and Claude Code shows its
 permission prompt (marked `[settings]`) with the reason. The owner reads the
@@ -184,8 +186,9 @@ not a sandbox. It does not see:
   the checked-in one. A reviewer steered by text it read in a pull request can
   still file an issue with that text; the issue is public and can be closed.
 
-The backstops stay the owner's own credentials and IAM, the `production`
-environment approval for CI applies, branch protection on `main`, and review.
+The backstops stay the owner's own credentials and IAM, branch protection on
+`main` and review (CI applies only what merged), and Deploy's refusal of a plan
+that destroys or replaces anything.
 
 ## Testing the hook
 

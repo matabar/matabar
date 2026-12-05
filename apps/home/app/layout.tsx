@@ -34,7 +34,7 @@ export default function RootLayout({
     // rendered, hence suppressHydrationWarning. There is no theme switch yet,
     // so the site always follows the system.
     <html lang="en" suppressHydrationWarning>
-      <body className="font-mono">
+      <body>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
