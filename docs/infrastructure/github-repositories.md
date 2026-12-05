@@ -5,13 +5,12 @@
 environment variable. In CI it is an installation token of one of two GitHub
 Apps, minted for this repository only: the plan App for the drift and Deploy
 plans (pull request and branch plans get no GitHub token and leave this unit
-out), the apply App for the approved apply (see GitHub Apps in
+out), the apply App for the Deploy apply (see GitHub Apps in
 [Outside code](outside-code.md)). An App token cannot create a repository under
 a personal account; none is needed, since the unit imports the one that holds
 this code. The token is not a Terraform variable and is not written to state.
 
-The unit imports `matabar/matabar` (public, so rulesets and environment
-reviewers work on GitHub Free).
+The unit imports `matabar/matabar` (public, so rulesets work on GitHub Free).
 
 Dependabot vulnerability alerts for `matabar` are a
 `github_repository_vulnerability_alerts` resource with `enabled = true`. An
@@ -67,10 +66,10 @@ provider version that manages them.
 request title is the commit subject), and rejects force pushes. It also requires
 the single status check `ci`, the aggregate job of the PR checks workflow. It
 always runs and fails if any project job failed or was cancelled, so adding a
-project never changes the ruleset. The production environment requires the
-GitHub user `matabar` to approve a deployment. `prevent_self_review` is false so
-the only maintainer can approve an apply they started. Deployments are limited
-to the protected default branch.
+project never changes the ruleset. The production environment has no required
+reviewer (#241; Deploy refuses a plan that destroys or replaces anything
+instead, see [Plan, deploy and drift](plan-deploy-drift.md)), and deployments to
+it are limited to the protected default branch.
 
 Auto-merge is on (`allow_auto_merge`,
 [#224](https://github.com/matabar/matabar/issues/224)): after the reviewer
