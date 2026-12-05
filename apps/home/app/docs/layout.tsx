@@ -11,7 +11,10 @@ import {source} from '@/lib/docs-source';
 export default function Layout({children}: {children: React.ReactNode}) {
   return (
     <RootProvider theme={{enabled: false}}>
-      <DocsLayout tree={source.getPageTree()} nav={{title: '$ matabar.online'}}>
+      <DocsLayout
+        tree={source.getPageTree()}
+        nav={{title: <span className="font-mono">$ matabar.online</span>}}
+      >
         {children}
       </DocsLayout>
     </RootProvider>

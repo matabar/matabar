@@ -41,9 +41,14 @@ export function Document({
   children: React.ReactNode;
 }) {
   return (
-    <main id="main" className="mx-auto max-w-2xl px-4 py-10 leading-relaxed">
+    <main
+      id="main"
+      className="mx-auto max-w-2xl px-4 py-10 text-[1.0625rem] leading-relaxed"
+    >
       <h1 className="mb-2 text-2xl font-bold">{title}</h1>
-      <p className="mb-8 text-sm opacity-70">Last updated {updated}</p>
+      <p className="mb-8 font-mono text-sm opacity-70">
+        Last updated {updated}
+      </p>
       <div className="space-y-4 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-bold [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_li]:ml-6 [&_li]:list-disc">
         {children}
       </div>
