@@ -10,7 +10,7 @@ shopt -s inherit_errexit
 readonly file="${1:-nx.json}"
 bad=$(jq -r 'keys | map(select(IN("plugins", "tasksRunnerOptions", "nxCloudId", "nxCloudAccessToken", "nxCloudUrl", "nxCloudEncryptionKey", "extends", "cacheDirectory", "sync"))) | join(", ")' "${file}")
 if [[ -n "${bad}" ]]; then
-  echo "${file} must not set: ${bad} (see AGENTS.md, PR Checks)." >&2
+  echo "${file} must not set: ${bad} (see docs/infrastructure/plan-deploy-drift.md, Nx in credentialed jobs)." >&2
   exit 1
 fi
 echo "${file} sets no plugin, task runner, Nx Cloud, extends, cache directory or sync option."

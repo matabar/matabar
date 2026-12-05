@@ -60,8 +60,8 @@ merge flow"). Keep it to review instructions; project context stays in
    judge on its own; dependent work is stacked.
 3. **Bugs**: logic errors, broken behaviour, wrong paths or names, a reference
    to a file, target, job or section that does not exist.
-4. **Security** (`AGENTS.md`, "Secrets", "Public repository", "Nx in
-   credentialed jobs", "CI Workflows"):
+4. **Security** (`AGENTS.md`, "Secrets", "Public repository", "CI Workflows";
+   `docs/infrastructure/plan-deploy-drift.md`, "Nx in credentialed jobs"):
    - No secrets, state, keys or personal data (email addresses, IPs) in the
      diff, the body or commit messages.
    - IAM, permissions and tokens are not widened beyond the need; secrets go

@@ -72,7 +72,8 @@ jobs:
       # pushes) asks for a name that does not exist and gets no key.
       HAS_APP_KEY: ${{ secrets[inputs.mode == 'apply' && 'GH_APPLY_APP_PRIVATE_KEY' || inputs.environment == 'github-plan' && 'GH_PLAN_APP_PRIVATE_KEY' || 'NO_GITHUB_APP_KEY'] != '' }}
       # Nx runs here with cloud credentials: no Nx Cloud, no daemon, no
-      # dotenv files. AGENTS.md (PR Checks) has the full rule. Run Nx on Bun.
+      # dotenv files. docs/infrastructure/plan-deploy-drift.md ("Nx in
+      # credentialed jobs") has the full rule. Run Nx on Bun.
       NX_NO_CLOUD: "true"
       NX_DAEMON: "false"
       NX_LOAD_DOT_ENV_FILES: "false"

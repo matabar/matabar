@@ -58,4 +58,5 @@ names are passed as data (encoded in API paths) and never run.
 
 No published action fits: the ones available judge age by commit date in whole
 days and do not delete the branch of a closed pull request, so the rule lives in
-the script (`AGENTS.md`, "Use published actions").
+the script ([Nx and pull request checks](nx-and-checks.md#workflow-rules), "Use
+published actions").
