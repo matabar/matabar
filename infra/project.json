@@ -2,10 +2,7 @@
   "$schema": "../node_modules/nx/schemas/project-schema.json",
   "name": "infra",
   "projectType": "application",
-  "tags": [
-    "type:infra",
-    "scope:platform"
-  ],
+  "tags": ["type:infra", "scope:platform"],
   "targets": {
     "fmt": {
       "executor": "nx:run-commands",
@@ -122,6 +119,15 @@
       "options": {
         "cwd": "{projectRoot}",
         "command": "../.github/scripts/terragrunt-bootstrap.sh apply"
+      }
+    },
+    "state-move": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "../.github/scripts/state-move.sh",
+        "forwardAllArgs": false
       }
     }
   }

@@ -23,12 +23,13 @@ case "${mode}" in
 esac
 
 # Apply order (AGENTS.md, "Apply Order"): project, state buckets, Workload
-# Identity. Two state buckets while the state moves to europe-west4 (#253).
+# Identity. The europe-west3 bucket stays until the pull request that retires
+# it (#253).
 units=(
-  live/prod/gcp/europe-west3/projects/matabar-prod/project
+  live/prod/gcp/europe-west4/projects/matabar-prod/project
   live/prod/gcp/europe-west3/bootstrap/tfstate
   live/prod/gcp/europe-west4/bootstrap/tfstate
-  live/prod/gcp/europe-west3/bootstrap/github-wif
+  live/prod/gcp/europe-west4/bootstrap/github-wif
 )
 
 for unit in "${units[@]}"; do
