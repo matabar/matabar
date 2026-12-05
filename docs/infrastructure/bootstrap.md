@@ -134,8 +134,9 @@ unit is a local one; the Deploy keeps them in line after that. In order:
    drift and Deploy plans fail at the token step, and so does an apply.
 
 The GitHub unit imports `matabar/matabar` and its vulnerability alerts, protects
-`main`, and creates the `production` environment (with `matabar` as the required
-reviewer) and the `github-plan` environment.
+`main`, and creates the `production` environment (no required reviewer, see
+[Plan, deploy and drift](plan-deploy-drift.md)) and the `github-plan`
+environment.
 
 Then publish the zone:
 
@@ -173,8 +174,8 @@ after the Google name servers answer. A DS published while Namecheap is still
 authoritative makes validating resolvers treat the domain as bogus.
 
 Check DNSSEC with `dig +dnssec SOA matabar.online @1.1.1.1` and
-[dnsviz.net](https://dnsviz.net). Re-run the failed Deploy workflow and approve
-its `apply` job in the `production` environment after reading the `plan` job.
+[dnsviz.net](https://dnsviz.net). Re-run the failed Deploy workflow; its `apply`
+job runs after the `plan` job unless the plan destroys or replaces anything.
 
 ## What cannot be done in this repository
 
@@ -185,7 +186,6 @@ its `apply` job in the `production` environment after reading the `plan` job.
   [Outside code](outside-code.md))
 - The Namecheap nameserver change and DS record (see
   [Outside code](outside-code.md))
-- Approving the `production` deployment
 - An ImprovMX account, if email forwarding is wanted
 - Deleting the old `matabar/personal-infra` and `matabar/matabar.online`
   repositories (done 2026-11-27)

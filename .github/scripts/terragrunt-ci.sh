@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run `terragrunt run --all` for CI and do the two things Terragrunt cannot:
-# set a `changes` output and render the log as Markdown for the PR comment
-# (the drift issue body is rendered from plan.txt by render-drift-issue.sh).
+# set the `changes` and `destroys` outputs and render the log as Markdown for
+# the PR comment (the drift issue body is rendered from plan.txt by
+# render-drift-issue.sh, the blocked deploy issue by deploy-blocked-issue.sh).
 #
 # Everything else is Terragrunt's own configuration, passed by the workflow as
 # environment variables: TG_FILTER (unit selection), TG_NON_INTERACTIVE,
@@ -34,11 +35,13 @@ render_markdown() {
   } > "${out}/plan.md"
 }
 
-# Run Terragrunt for MODE, tee its log, and set the `changes` output.
+# Run Terragrunt for MODE, tee its log, and set the `changes` and `destroys`
+# outputs.
 # Globals: mode, repo_root, log, out, TG_FILTER, GITHUB_OUTPUT
-# Outputs: the Terragrunt log on stdout; changes=<bool> to GITHUB_OUTPUT
+# Outputs: the Terragrunt log on stdout; changes=<bool> and destroys=<bool> to
+#   GITHUB_OUTPUT
 main() {
-  local changes
+  local changes destroys
   mkdir -p "${out}"
   : > "${log}"
   trap render_markdown EXIT
@@ -58,7 +61,18 @@ main() {
   if [[ "${mode}" == plan ]] && grep -Eq 'Plan: .*\b[1-9][0-9]* to (import|add|change|destroy)|Check block assertion failed' "${log}"; then
     changes=true
   fi
-  echo "changes=${changes}" >> "${GITHUB_OUTPUT:-/dev/null}"
+  # A replacement counts in "to destroy" too (it adds and destroys), so this
+  # one pattern covers both. Deploy applies nothing when it is true, unless a
+  # manual run sets allow_destroy (deploy.yml). deploy-blocked-issue.sh reads
+  # the units with the same pattern: change both together.
+  destroys=false
+  if [[ "${mode}" == plan ]] && grep -Eq 'Plan: .*\b[1-9][0-9]* to destroy' "${log}"; then
+    destroys=true
+  fi
+  {
+    echo "changes=${changes}"
+    echo "destroys=${destroys}"
+  } >> "${GITHUB_OUTPUT:-/dev/null}"
 }
 
 main "$@"

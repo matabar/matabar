@@ -68,7 +68,7 @@ Rebuilding the project repeats them; the drift plan cannot see them.
   create its private key, and a `github_actions_secret` would put the key in
   state. The keys are environment secrets, so only jobs on `main` can read them:
   `GH_PLAN_APP_PRIVATE_KEY` in `github-plan` (drift and Deploy plans),
-  `GH_APPLY_APP_PRIVATE_KEY` in `production` (the approved apply). Both
+  `GH_APPLY_APP_PRIVATE_KEY` in `production` (the Deploy apply). Both
   environments are created by the GitHub unit. The client IDs are the repository
   variables `GH_PLAN_APP_CLIENT_ID` and `GH_APPLY_APP_CLIENT_ID`, managed by the
   GitHub unit (see [Actions variables](github-repositories.md)); on a new App,

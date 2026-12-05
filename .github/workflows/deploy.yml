@@ -7,16 +7,23 @@ on:
   # Full run of every CI-managed unit, e.g. after bootstrap or when a unit
   # landed on main before this workflow existed. There is no diff base, so
   # every unit is planned (the base job gives no revision for this event).
+  # It is also the one way to apply a plan that destroys or replaces
+  # resources: tick allow_destroy (see the report job).
   workflow_dispatch:
+    inputs:
+      allow_destroy:
+        description: Apply even if the plan destroys or replaces resources. Read the plan job first.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 # One run at a time. A later push waits; it does not cancel the run that is
-# already planning, waiting for approval or applying. GitHub keeps only the
+# already planning or applying. GitHub keeps only the
 # newest pending run and cancels the one pending before it, so a run diffs
 # from the last successful run (the base job), never from the previous commit:
-# the next run then also covers the units of a cancelled, failed or rejected
+# the next run then also covers the units of a cancelled, failed or blocked
 # run (#239).
 concurrency:
   group: production-apply
@@ -49,8 +56,9 @@ jobs:
         with:
           set-environment-variables-for-job: "false"
 
-  # Plan first with the read-only identity, so the approval below is for a
-  # plan that is already visible in this run (job log and artifact).
+  # Plan first with the read-only identity, so the apply below only runs for a
+  # plan that is already visible in this run (job log and artifact) and
+  # destroys nothing.
   plan:
     name: plan
     needs: base
@@ -69,12 +77,16 @@ jobs:
       service_account: ${{ vars.WIF_PLAN_SERVICE_ACCOUNT }}
     secrets: inherit
 
-  # Waits for the production reviewer. Only this job gets an OIDC token
-  # with environment=production, which the apply identity requires.
+  # No human approval (#241): a merged pull request was already reviewed and
+  # passed ci. The automated guard is the plan: a plan that destroys or
+  # replaces anything is not applied unless a manual run sets allow_destroy
+  # (the report job then fails the run and opens an issue). Only this job
+  # gets an OIDC token with environment=production, which the apply identity
+  # requires; the environment admits only the protected branch (main).
   apply:
     name: apply
     needs: [base, plan]
-    if: needs.plan.outputs.changes == 'true'
+    if: needs.plan.outputs.changes == 'true' && (needs.plan.outputs.destroys != 'true' || inputs.allow_destroy)
     permissions:
       contents: read
       id-token: write
@@ -88,3 +100,73 @@ jobs:
       workload_identity_provider: ${{ vars.WIF_APPLY_PROVIDER }}
       service_account: ${{ vars.WIF_APPLY_SERVICE_ACCOUNT }}
     secrets: inherit
+
+  # Opens or updates the "Deploy blocked" issue and fails the run when the plan
+  # destroys or replaces resources and allow_destroy is not set, so GitHub
+  # notifies the owner and the run never counts as successful (the next run
+  # plans those units again). Closes that issue once a run applies, or finds
+  # nothing to apply. No cloud credentials, no Nx.
+  report:
+    name: report
+    needs: [plan, apply]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      BLOCKED: ${{ needs.plan.outputs.changes == 'true' && needs.plan.outputs.destroys == 'true' && !inputs.allow_destroy }}
+      CLEAN: ${{ needs.plan.outputs.changes != 'true' || needs.apply.result == 'success' }}
+    steps:
+      # Only the scripts are needed from the repository.
+      - name: Checkout scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Find the open blocked deploy issue
+        id: find
+        env:
+          TITLE: "Deploy blocked: the plan destroys or replaces resources"
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/find-open-issue.sh
+
+      # After the checkout, which clears untracked files from the workspace.
+      - name: Download plan
+        if: env.BLOCKED == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: terragrunt-plan
+          path: plan-log
+
+      - name: Render the blocked deploy issue
+        if: env.BLOCKED == 'true'
+        env:
+          PLAN_LOG: plan-log/plan.txt
+          OUT: plan-log/deploy-blocked.md
+        run: .github/scripts/deploy-blocked-issue.sh render
+
+      - name: Open or update the blocked deploy issue
+        id: issue
+        if: env.BLOCKED == 'true'
+        uses: peter-evans/create-issue-from-file@fca9117c27cdc29c6c4db3b86c48e4115a786710 # v6.0.0
+        with:
+          title: "Deploy blocked: the plan destroys or replaces resources"
+          content-filepath: plan-log/deploy-blocked.md
+          issue-number: ${{ steps.find.outputs.number }}
+          labels: infra
+
+      - name: Fail the run
+        if: env.BLOCKED == 'true'
+        env:
+          ISSUE: ${{ steps.issue.outputs.issue-number }}
+        run: .github/scripts/deploy-blocked-issue.sh stop
+
+      - name: Close the blocked deploy issue
+        if: env.BLOCKED != 'true' && env.CLEAN == 'true' && steps.find.outputs.number != ''
+        uses: peter-evans/close-issue@05dff7ca07116e5707cfb3a3cd4af7bb5e43524c # v3.0.2
+        with:
+          issue-number: ${{ steps.find.outputs.number }}
+          comment: "Deploy applied without a blocked destroy: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

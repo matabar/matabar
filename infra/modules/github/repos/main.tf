@@ -1,7 +1,3 @@
-data "github_user" "reviewer" {
-  username = var.reviewer_username
-}
-
 import {
   to = github_repository.this
   id = var.repository_name
@@ -10,9 +6,8 @@ import {
 resource "github_repository" "this" {
   name        = var.repository_name
   description = var.repository_description
-  # Public so rulesets and environment reviewers work on GitHub
-  # Free. The repository holds no secrets; credentials live in Actions secrets
-  # and WIF.
+  # Public so rulesets work on GitHub Free. The repository holds no secrets;
+  # credentials live in Actions secrets and WIF.
   # trivy:ignore:AVD-GIT-0001
   visibility   = "public"
   homepage_url = "https://${var.homepage_domain}"
@@ -192,17 +187,14 @@ resource "github_repository_ruleset" "main" {
   }
 }
 
+# Holds the apply GitHub App's key (GH_APPLY_APP_PRIVATE_KEY), and its name
+# is the environment claim the apply service account is bound to. Only
+# protected branches (main) may deploy to it. No reviewers (#241): a merged
+# pull request is already reviewed, and Deploy itself refuses a plan that
+# destroys or replaces anything unless a manual run sets allow_destroy.
 resource "github_repository_environment" "deploy" {
   repository  = github_repository.this.name
   environment = var.production_environment
-
-  # The owner approves their own apply. prevent_self_review would deadlock
-  # a repository with one person.
-  prevent_self_review = false
-
-  reviewers {
-    users = [data.github_user.reviewer.id]
-  }
 
   deployment_branch_policy {
     protected_branches     = true
