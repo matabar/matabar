@@ -152,40 +152,19 @@ mistake made twice is added here in the same pull request that fixes it):
   why, are in its "Outside Nx" list, where a new one is added.
 - **Style guides**: The repository follows the
   [Google style guides](https://google.github.io/styleguide/) that apply to its
-  files, each enforced by a tool from the dev shell or `bun.lock`, never by
-  hand. Shell (`*.sh`): the
-  [Shell Style Guide](https://google.github.io/styleguide/shellguide.html),
-  checked by `repo:lint` (ShellCheck, with the optional checks in
-  `.shellcheckrc` that match the guide: `[[ ]]`, braced `"${var}"`, no masked
-  return values, and no `set -e` silently disabled in a function called as a
-  condition or inside `$(...)`, SC2310 and SC2311) and `repo:fmt` (shfmt, with
-  the guide's layout in `.editorconfig`: two-space indent, indented `case`
-  branches, `|` and `&&` at the start of a continued line, a space after
-  redirections); `repo:fmt-fix` formats in place. What no tool checks is still
-  followed and reviewed: a header comment saying what the script does, a comment
-  on every function naming its globals, arguments and outputs, `local` variables
-  in functions, constants (fixed values) `readonly` at the top, and a `main`
-  function called last (`main "$@"`) in any script that has another function. A
-  script with `set -e` also sets `shopt -s inherit_errexit` so a failure inside
-  `$(...)` stops it (a script that Git hooks run, possibly on a bash older than
-  4.4, tolerates the option missing). A `# shellcheck disable=SC<n>` directive
-  carries its reason on the same line. Markdown (hand-written `*.md`, not the
-  generated `.agents/` skills or the Nx block of `CLAUDE.md` and `AGENTS.md`):
-  the
-  [Markdown Style Guide](https://google.github.io/styleguide/docguide/style.html),
-  checked by `repo:lint` (markdownlint-cli2, rules in
-  `.markdownlint-cli2.jsonc`) and `repo:fmt` (Prettier with the 80-column wrap
-  in `.prettierrc.json`); `repo:fmt-fix` formats in place. Prettier writes `-`
-  bullets with the text one space after the marker, so the guide's `*` with
-  four-column text is not adopted, and the explicit `<a id>` anchor before each
-  heading is not adopted either (headings keep their generated anchors). A line
-  made long by inline code carries a
-  `<!-- markdownlint-disable-next-line MD013 -->` comment before it. Nested
-  `.markdownlint-cli2.jsonc` files under `.github/` and `.claude/agents/` turn
-  off the first-line-heading rule (MD041) for the title-less pull request
-  template and the front-matter agent files. TypeScript and CSS follow their
-  guides in the `home`, `ui` and `auth` projects, checked by their Prettier and
-  ESLint targets.
+  files (shell, Markdown, TypeScript, CSS), each enforced by a tool from the dev
+  shell or `bun.lock`: run `repo:fmt-fix` (or `<project>:fmt-fix`) and `lint`,
+  and the tools report the rest. What no tool checks is still followed and
+  reviewed. In every shell script: a header comment saying what the script does,
+  a comment on every function naming its globals, arguments and outputs, `local`
+  variables in functions, constants `readonly` at the top, a `main` function
+  called last (`main "$@"`) when there is another function,
+  `shopt -s inherit_errexit` after `set -e`, and a reason on the same line as
+  every `# shellcheck disable=SC<n>`. A Markdown line made long by inline code
+  carries a `<!-- markdownlint-disable-next-line MD013 -->` comment before it.
+  Which rules each tool enforces and which guide rules are not adopted are in
+  `docs/development/contributing.md` ("Style"); read it when a style check fails
+  or you change a style config.
 - **Documentation**:
   - Maintain `README.md` and `AGENTS.md` in sync with all changes.
   - The guides live under `docs/`, grouped by audience (`docs/index.md` lists

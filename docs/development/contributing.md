@@ -26,7 +26,52 @@ one, in the order a change goes.
   organization-owned repository, so it is not used). See "Review and merge flow"
   under Workflow & Git.
 - **Style**: the Google style guides, enforced by the check targets. See "Style
-  guides" under Code Style & Conventions.
+  guides" under Code Style & Conventions, and [Style](#style) below.
 - **Documentation**: the guides live under `docs/` (see the
   [documentation index](../index.md)). Update the page of the project you
   change. See "Documentation" under Code Style & Conventions.
+
+## Style
+
+The repository follows the
+[Google style guides](https://google.github.io/styleguide/) that apply to its
+files. Each is enforced by a tool from the dev shell or `bun.lock`, never by
+hand; `AGENTS.md` ("Style guides") keeps the rules that no tool checks.
+
+### Shell
+
+The [Shell Style Guide](https://google.github.io/styleguide/shellguide.html) for
+`*.sh`:
+
+- `repo:lint` runs ShellCheck, with the optional checks in `.shellcheckrc` that
+  match the guide: `[[ ]]`, braced `"${var}"`, no masked return values, and no
+  `set -e` silently disabled in a function called as a condition or inside
+  `$(...)` (SC2310 and SC2311).
+- `repo:fmt` runs shfmt, with the guide's layout in `.editorconfig`: two-space
+  indent, indented `case` branches, `|` and `&&` at the start of a continued
+  line, and a space after redirections. `repo:fmt-fix` formats in place.
+- A script that Git hooks run, possibly on a bash older than 4.4, tolerates
+  `shopt -s inherit_errexit` missing.
+
+### Markdown
+
+The
+[Markdown Style Guide](https://google.github.io/styleguide/docguide/style.html)
+for hand-written `*.md` (not the generated `.agents/` skills or the Nx block of
+`CLAUDE.md` and `AGENTS.md`):
+
+- `repo:lint` runs markdownlint-cli2 (rules in `.markdownlint-cli2.jsonc`) and
+  `repo:fmt` runs Prettier with the 80-column wrap in `.prettierrc.json`;
+  `repo:fmt-fix` formats in place.
+- Not adopted: Prettier writes `-` bullets with the text one space after the
+  marker, so the guide's `*` with four-column text is not used, and the explicit
+  `<a id>` anchor before each heading is not used either (headings keep their
+  generated anchors).
+- Nested `.markdownlint-cli2.jsonc` files under `.github/` and `.claude/agents/`
+  turn off the first-line-heading rule (MD041) for the title-less pull request
+  template and the front-matter agent files.
+
+### TypeScript and CSS
+
+They follow their guides in the `home`, `ui` and `auth` projects, checked by
+their Prettier and ESLint targets.
