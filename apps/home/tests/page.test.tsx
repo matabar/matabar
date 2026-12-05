@@ -115,6 +115,8 @@ test('/register redirects to /login and the error pages are noindex', async () =
   });
   const {metadata} = await import('../app/not-found');
   expect(metadata.robots).toEqual({index: false, follow: false});
-  const global = await Bun.file('app/global-error.tsx').text();
-  expect(global).toContain('noindex');
+  const global = await Bun.file(
+    new URL('../app/global-error.tsx', import.meta.url),
+  ).text();
+  expect(global).toContain('name="robots" content="noindex');
 });
