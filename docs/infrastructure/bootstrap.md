@@ -35,19 +35,19 @@ Account Administrator is not required. If Google says `matabar-online-prod` is
 taken, change `project_id` in `env.hcl` only.
 
 Manual Terragrunt commands run through Nx: `infra:bootstrap-plan` and
-`infra:bootstrap-apply` run the three bootstrap units in order, and `infra:tg`
-passes its arguments to `terragrunt`; all refuse to run when `CI=true`. Run them
-with the dev shell's tools on the `PATH`, with unit paths relative to `infra/`,
-using user credentials (not Workload Identity):
+`infra:bootstrap-apply` run the bootstrap units in order, and `infra:tg` passes
+its arguments to `terragrunt`; all refuse to run when `CI=true`. Run them with
+the dev shell's tools on the `PATH`, with unit paths relative to `infra/`, using
+user credentials (not Workload Identity):
 
 ```bash
-bun --bun nx run infra:bootstrap-plan    # plan project, tfstate, github-wif in that order
+bun --bun nx run infra:bootstrap-plan    # plan project, tfstate (both), github-wif in that order
 bun --bun nx run infra:bootstrap-apply   # apply them in that order; stops at the first failure
 ```
 
-`infra:bootstrap-plan` and `infra:bootstrap-apply` run the three bootstrap units
-one after the other in apply order (`.github/scripts/terragrunt-bootstrap.sh`),
-each with its own confirmation, and refuse to run in CI like `infra:tg`. When an
+`infra:bootstrap-plan` and `infra:bootstrap-apply` run the bootstrap units one
+after the other in apply order (`.github/scripts/terragrunt-bootstrap.sh`), each
+with its own confirmation, and refuse to run in CI like `infra:tg`. When an
 agent session runs `infra:bootstrap-apply`, or `infra:tg` with a changing
 command, the approval gate stops it and asks the owner first (see
 [Approval gate](approval-gate.md)); plans pass without a prompt. Arguments after
@@ -58,25 +58,27 @@ command, the approval gate stops it and asks the owner first (see
 bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/bootstrap/github-wif apply
 ```
 
-The first three units keep **local** state in these gitignored files:
+The bootstrap units keep **local** state in these gitignored files:
 
 - <!-- markdownlint-disable-next-line MD013 --> `infra/live/prod/gcp/europe-west3/projects/matabar-prod/project/terraform.tfstate`
 - `infra/live/prod/gcp/europe-west3/bootstrap/tfstate/terraform.tfstate`
+- `infra/live/prod/gcp/europe-west4/bootstrap/tfstate/terraform.tfstate`
 - `infra/live/prod/gcp/europe-west3/bootstrap/github-wif/terraform.tfstate`
 
-**The backup is automatic.** Each of the three units has a Terragrunt
-`after_hook` (`backup_state`) that copies its `terraform.tfstate` to the same
-path under the `bootstrap-backup/` prefix of `gs://matabar-prod-tfstate` (for
-example `bootstrap-backup/bootstrap/github-wif/terraform.tfstate`) after every
-`apply`, `destroy` and `import`, also when the command failed part-way
-(`run_on_error`). It runs `gcloud storage cp`, which uses the
-`gcloud auth login` account, not the Application Default Credentials OpenTofu
-uses: both logins are needed. `state` commands do not trigger it (it would also
-fire on read-only `state list`); after a `state rm` or `state mv`, run
-`apply -refresh-only` on the unit to refresh the copy. The bucket keeps older
-versions (see [State Backend](state-backend.md)), so a bad copy can be rolled
-back, but only while fewer than 10 newer versions exist and for 90 days: restore
-promptly. Two consequences:
+**The backup is automatic.** Each of these units has a Terragrunt `after_hook`
+(`backup_state`) that copies its `terraform.tfstate` to the same path under the
+`bootstrap-backup/` prefix of `gs://matabar-prod-tfstate` (for example
+`bootstrap-backup/bootstrap/github-wif/terraform.tfstate`; the `europe-west4`
+state bucket unit backs up into its own bucket until the state moves there, see
+[State Backend](state-backend.md#moving-to-europe-west4)) after every `apply`,
+`destroy` and `import`, also when the command failed part-way (`run_on_error`).
+It runs `gcloud storage cp`, which uses the `gcloud auth login` account, not the
+Application Default Credentials OpenTofu uses: both logins are needed. `state`
+commands do not trigger it (it would also fire on read-only `state list`); after
+a `state rm` or `state mv`, run `apply -refresh-only` on the unit to refresh the
+copy. The bucket keeps older versions (see [State Backend](state-backend.md)),
+so a bad copy can be rolled back, but only while fewer than 10 newer versions
+exist and for 90 days: restore promptly. Two consequences:
 
 - On a rebuild from nothing, the project unit's first apply runs before the
   bucket exists, so its hook fails after a good apply. Once `bootstrap/tfstate`
@@ -84,9 +86,10 @@ promptly. Two consequences:
   `bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/project apply -refresh-only`;
   its hook then backs the state up. `infra:bootstrap-apply` stops at that first
   failure, so on a rebuild from nothing apply the units one by one with
-  `infra:tg` (project, then `bootstrap/tfstate`, then `bootstrap/github-wif`),
-  then the project unit's `apply -refresh-only`; use `infra:bootstrap-apply`
-  once the bucket exists.
+  `infra:tg` (project, then `europe-west3/bootstrap/tfstate`, then
+  `europe-west4/bootstrap/tfstate`, then `bootstrap/github-wif`, which grants on
+  both buckets), then the project unit's `apply -refresh-only`; use
+  `infra:bootstrap-apply` once the bucket exists.
 - Run these units only from the machine that holds their state. An apply from a
   fresh clone without the state file would try to create everything, fail, and
   overwrite the backup with a near-empty state (restore the previous object

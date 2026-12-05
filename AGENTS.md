@@ -5,8 +5,9 @@
 The day-one essentials. Where a line names a section below, that section holds
 the full rule; if they ever disagree, that section wins.
 
-**Commands** (run from the repository root unless noted; details in Code Style &
-Conventions, "Local checks", and `docs/development/nx-and-checks.md`):
+**Commands** (run from the repository root unless noted; the targets of each
+project and the rest of the commands are in
+`docs/development/nx-and-checks.md`):
 
 - Setup, once per clone: `nix develop` (or direnv with nix-direnv, which loads
   `.envrc`) puts every pinned tool on the `PATH`; then
@@ -28,7 +29,8 @@ Conventions, "Local checks", and `docs/development/nx-and-checks.md`):
   `home:test`); it runs from the repository root with the tools on the `PATH`.
 - `bun --bun nx run infra:fmt-fix` (`--files=a,b` for some files): format HCL
   and Terraform in place.
-- Never `npx`, `bunx` or the `nx` bin: always `bun --bun nx`.
+- Never `npx`, `bunx`, `npm exec`, `pnpm` or the `nx` bin: always
+  `bun --bun nx`.
 
 **Verifying your work** (definition of done):
 
@@ -100,12 +102,6 @@ mistake made twice is added here in the same pull request that fixes it):
   its own getopt does (grouped short options, attached and optional values,
   long-option prefixes) and test each form.
 
-## Core Principles
-
-- **Agent-First**: This file is the primary source of truth for AI agent
-  behavior in this repo.
-- **Strict Compliance**: All instructions here are mandatory.
-
 ## Planning & Strategy
 
 - **Intent lives in GitHub issues**: The GitHub issue is the source of truth for
@@ -122,13 +118,11 @@ mistake made twice is added here in the same pull request that fixes it):
   form's sections, with the drifting units and the plan log as evidence, so a
   drift finding is triaged like any other intent (fix now, schedule, or
   dismiss). No `intent.md` (or `spec.md`) files are committed.
-- **Phased Planning**: Every non-trivial task MUST start with a phased
-  implementation plan.
-- **Structure**: Plans must be broken down into Chapters/Phases, each
-  specifying:
-  - Dedicated feature branches.
-  - Atomic commits (following Conventional Commits).
-  - Documentation updates per step.
+- **Plan first**: Before coding, write the plan in the pull request template's
+  four sections (below). A change that needs more than one pull request lists
+  them in Order of work, one branch each, stacked (Workflow & Git, "Stack
+  dependent work"). Commits are atomic and follow Conventional Commits, and
+  documentation updates are part of each step.
 - **The plan lives in the pull request body**: The pull request template
   (`.github/pull_request_template.md`) holds the `Closes #<n>` link to the
   intent issue, the plan in four sections (Files that change, Order of work,
@@ -138,68 +132,24 @@ mistake made twice is added here in the same pull request that fixes it):
   implementation departs from it, update the plan in the pull request body in
   the same pull request, so the body always matches the diff. No `plan.md` files
   are committed.
-- **Abstraction**: Plans should focus on architectural decisions and workflow,
-  AVOIDING literal code snippets to prevent redundancy and keep plans focused on
-  intent.
+- **Abstraction**: A plan states architectural decisions and workflow. It holds
+  no code; the diff holds it.
 
 ## Code Style & Conventions
 
 - **Tooling**: Use `opentofu` and `terragrunt`.
-- **Formatting**: Mandatory `terragrunt hclfmt`.
+- **Formatting**: `bun --bun nx run infra:fmt-fix` (the `format-hcl` and
+  pre-commit hooks already run it); never `terragrunt hclfmt` directly.
 - **Naming**: kebab-case for resources, underscores for variables.
-- **Local checks**: Run <!-- markdownlint-disable-next-line MD013 -->
-  `bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image`
-  (affected projects) or <!-- markdownlint-disable-next-line MD013 -->
-  `bun --bun nx run-many -t fmt validate tflint trivy lint typecheck test build image`
-  (every project) from the repository root before pushing, with the dev shell's
-  tools on the `PATH` (`nix develop` or direnv; Nix is required); both pass
-  `-t <targets>` and no project list, so every project with a target is covered.
-  `bun run check` and `bun run check:all` (root `package.json` scripts) run the
-  same two commands. Inside the dev shell the tools match `flake.lock`; if a
-  tool came from elsewhere (unsupported), state its version in the Verification
-  section. CI, which installs from `flake.lock`, stays the arbiter. The checks
-  are Nx targets declared in each project's `project.json` (`infra`: `fmt`,
-  `validate`, `tflint`, `trivy`; `home`: `lint`, `typecheck`, `test`, `build`,
-  `image`, advisory `links-external`; `ui`: `lint`, `typecheck`, `test`; `auth`:
-  `lint`, `typecheck`, `test`; `repo`, the root project for repo-wide files:
-  `fmt` (shfmt, Prettier) and `lint` (ShellCheck, markdownlint-cli2) on every
-  tracked shell script or Markdown file, and the `docs/` sidebar JSON). So is
-  every other task that works on the repo's own files: `infra:plan`,
-  `infra:apply`, `infra:fmt-fix`, `repo:fmt-fix` (shfmt in place), `infra:tg`
-  (manual Terragrunt, refuses `CI=true`), `infra:bootstrap-plan` and
-  `infra:bootstrap-apply` (the three bootstrap units in apply order, local only,
-  refuse `CI=true`). These targets are the only definition of the commands:
-  change them there and keep the workflow a thin caller. **What stays outside
-  Nx** (the complete list): published actions (including `plan-comment`, the
-  drift issue steps, `title`, `ci`); install and bootstrap of the toolchain
-  (`cachix/install-nix-action`, `nicknovitski/nix-develop`, `bun install`, the
-  `setup-nx` composite), since Nx is installed by it; the glue scripts
-  `nx-affected-projects.sh`, `find-open-issue.sh`, `render-drift-issue.sh` and
-  `deploy-blocked-issue.sh` (they write workflow outputs, call `gh`, or render
-  the drift issue body in the `issue` job of `drift.yml` and the blocked deploy
-  issue in the `report` job of `deploy.yml`, neither of which installs Nx); the
-  glue script `delete-leftover-branches.sh` (the `cleanup` job of
-  `branch-cleanup.yml`, which deletes leftover branches with the job token and
-  installs no Nx, see `docs/development/branch-cleanup.md`); the glue script
-  `nix-drop-access-token.sh` (it removes the job token that
-  `cachix/install-nix-action` writes into the Nix configuration, once the dev
-  shell is realised, and fails if the configuration is missing); the `nx.json`
-  config check `check-nx-config.sh` (it guards Nx's own configuration, so it
-  must not run Nx); the Lefthook hooks (`lefthook.yml`: in `pre-commit` the
-  refuse-commits-on-`main` guard and `format-staged.sh`, which skips unsafe
-  paths and then calls `infra:fmt-fix`; in `commit-msg`
-  `check-commit-message.sh`; in `pre-push` `check-branch-name.sh`; hook glue);
-  the convention scripts `check-branch-name.sh` (also the `branch` job) and
-  `check-commit-message.sh` (also the `title` job; plain bash, so they run
-  before any install); the hook launcher `dev-shell.sh` (it runs the pre-commit
-  formatter and the Claude Code hooks with the dev shell's tools when they start
-  outside it, through `nix develop`, so it must not run Nx itself); and the
-  Claude Code hook scripts under `.claude/hooks/` (agent glue that must answer
-  in milliseconds; the formatting hook still formats through `infra:fmt-fix`).
-  `flake.lock` is the place for tool versions (see Tools); Nx and the JavaScript
-  dependencies are pinned by the root `bun.lock` (installed with
-  `bun install --frozen-lockfile --ignore-scripts`). Run tasks through Nx on Bun
-  (`bun --bun nx run`, `run-many`, `affected`), not the underlying tool.
+- **Local checks**: Run the check commands under "Start here" before pushing,
+  inside the dev shell; if a tool came from elsewhere (unsupported), state its
+  version in the Verification section. Every check, and every other task on the
+  repo's own files (plan, apply, formatting, manual Terragrunt, bootstrap), is
+  an Nx target in its project's `project.json`, the only definition of the
+  command: run it through Nx, not the underlying tool, change it there, and keep
+  the workflow a thin caller. The targets of each project are in the table in
+  `docs/development/nx-and-checks.md`; the few tasks that stay outside Nx, and
+  why, are in its "Outside Nx" list, where a new one is added.
 - **Style guides**: The repository follows the
   [Google style guides](https://google.github.io/styleguide/) that apply to its
   files, each enforced by a tool from the dev shell or `bun.lock`, never by
@@ -252,7 +202,6 @@ mistake made twice is added here in the same pull request that fixes it):
     `docs/apps/home.md`, "Docs"): each page starts with its `#` title and no
     frontmatter, links are relative to the file as GitHub reads them, and
     `docs/meta.json` orders the top level of the sidebar.
-  - Plan documentation updates as first-class citizens in every task.
 
 ## Infrastructure Conventions
 
@@ -281,20 +230,27 @@ mistake made twice is added here in the same pull request that fixes it):
 - **Cloud Providers**: GCP under `infra/live/prod/gcp/`. The provider block is
   generated via `provider.hcl`.
 - **State Backend**: All units use the GCS backend (`matabar-prod-tfstate`)
-  defined in `infra/root.hcl`.
-- **Bootstrap Tier**: `projects/matabar-prod/project`, `bootstrap/tfstate`, and
-  `bootstrap/github-wif` intentionally override `remote_state` to a **local**
-  backend. Do NOT remove these overrides. Their `backup_state` `after_hook`
-  copies the local state to `bootstrap-backup/` in the state bucket after every
-  `apply`, `destroy` and `import`; keep it. The project and the state bucket
-  must exist before GCS-backed state is usable, and CI must not rewrite its own
-  Workload Identity trust.
-- **Apply Order**: project -> tfstate bucket -> github-wif -> dns/matabar-online
-  and github/repos. The first three are bootstrap-tier (local state).
-  `github-wif` is excluded from CI `plan` and `apply`. DNS and GitHub use the
-  GCS backend and are applied by the Deploy workflow after merge. The owner
-  applies the bootstrap tier locally (`nx run infra:bootstrap-apply`, or
-  `infra:tg` for one unit); never from a cloud agent.
+  defined in `infra/root.hcl`. The state is moving to `next_state_bucket` in
+  `europe-west4` (#253, `docs/infrastructure/state-backend.md`, "Moving to
+  europe-west4"); until the switch, no CI unit's remote state is there, and only
+  the new bucket's own unit backs its local state up into it.
+- **Bootstrap Tier**: `projects/matabar-prod/project`, `bootstrap/tfstate` (one
+  unit per state bucket while the state moves: `europe-west3` and
+  `europe-west4`), and `bootstrap/github-wif` intentionally override
+  `remote_state` to a **local** backend. Do NOT remove these overrides. Their
+  `backup_state` `after_hook` copies the local state to `bootstrap-backup/` in
+  the state bucket (the `europe-west4` tfstate unit: its own bucket, until the
+  switch of #253) after every `apply`, `destroy` and `import`; keep it. The
+  project and the state bucket must exist before GCS-backed state is usable, and
+  CI must not rewrite its own Workload Identity trust.
+- **Apply Order**: The bootstrap units come first, in this order: project,
+  tfstate buckets, github-wif (local state, applied by the owner). Every other
+  unit uses GCS state, takes its order from its `dependencies` block (add one
+  where a unit needs another), and is applied by the Deploy workflow after
+  merge. `github-wif` is excluded from CI `plan` and `apply`. The owner applies
+  the bootstrap tier locally (`bun --bun nx run infra:bootstrap-apply`, or
+  `infra:tg` for one unit); never from a cloud agent. Details:
+  `docs/infrastructure/bootstrap.md`.
 - **Approval gate**: An agent never applies, destroys, imports or changes state,
   cloud settings or GitHub settings on its own. Locally those commands go
   through the owner's explicit approval: the `approval-gate.ts` Claude Code hook
@@ -337,53 +293,54 @@ mistake made twice is added here in the same pull request that fixes it):
   for ordering.
 - **Monorepo**: `matabar/matabar` holds infrastructure (`infra/`) and the site
   (`apps/home/`, a Next.js app on Bun; its image goes to Cloud Run).
-  `matabar.online` and `www` (which redirects to the apex) are served by that
-  Cloud Run service through domain mappings in `europe-west4`; there is no other
-  host (the former static hosting and the `home.matabar.online` preview address
-  were retired in phase 2 of #64). The former `personal-infra` and
-  `matabar.online` repositories are retired; do not recreate them. Their
-  resources were forgotten from the GitHub unit's state (`removed` blocks, since
-  dropped); never reuse those addresses.
+  `matabar.online` and `www` (which redirects to the apex) are served only by
+  that Cloud Run service through domain mappings in `europe-west4`. The retired
+  `personal-infra` and `matabar.online` repositories are not recreated, and
+  their resource addresses are never reused.
 - **Repository Layout**: The root holds only repo-wide files (`.github/`,
   `AGENTS.md`, `CLAUDE.md`, `README.md`, `REVIEW.md`, `docs/`, `CODEOWNERS`,
   `flake.nix`, `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`,
   `bun.lock`, `nx.json`, `tsconfig.common.json`, `eslint.config.mjs`,
-  `.prettierrc.json`, `.prettierignore`, `.gitignore`, `.env.example`,
-  `.editorconfig`, `.shellcheckrc` and `.markdownlint-cli2.jsonc` (Style guides;
-  nested ones sit under `.github/` and `.claude/agents/`), `project.json` (the
-  root `repo` project, which owns every file no other project owns and holds the
-  repo-wide checks; `nx.includedScripts: []` in the root `package.json` keeps
-  the `check` scripts from becoming its targets, so Nx never runs Nx), and the
-  Nx agent files below, plus repository-owned skills under `.claude/skills/`,
-  subagents under `.claude/agents/` and Claude Code hook scripts under
-  `.claude/hooks/`, see Nx Agent Support). Deployables live under `apps/<name>`
-  (today `apps/home`). Infrastructure lives under `infra/` (`root.hcl`, `live/`,
-  `modules/`, `.tflint.hcl`, `trivy.yaml`). Shared code goes under
-  `packages/<name>` (today `packages/ui`, shadcn components, imported as
-  `@workspace/ui`, and `packages/auth`, session cookie verification, imported as
-  `@workspace/auth`). Bun workspaces (`apps/*`, `packages/*` in the root
-  `package.json`) resolve it; `tsconfig.common.json` and `eslint.config.mjs` at
-  the root are the shared TypeScript and ESLint configuration for every
-  JavaScript project. Every project has a `project.json` with tags
-  (`type:app|package|infra|repo`, `scope:<name>`) and check targets. A new
-  project adds a directory and a `project.json`; nothing existing moves (see the
-  root README, "Adding a project"). Boundaries between tags are enforced by the
-  `@nx/enforce-module-boundaries` ESLint rule in the root `eslint.config.mjs`
-  (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no `nx.json` plugin), so
-  the existing `lint` targets and the `lint` job fail on a violation: `type:app`
-  may depend on `type:package`; `type:package` only on `type:package`;
-  `type:infra` and `type:repo` on none. The rule covers JS/TS imports only (the
-  licensed Conformance plugin is not used). Inside a project, import its own
-  files relatively, never through its package name. Terragrunt runs from
-  `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
+  `.prettierrc.json`, `.prettierignore`, `.gitignore`, `.dockerignore`,
+  `.env.example`, `.editorconfig`, `.shellcheckrc` and
+  `.markdownlint-cli2.jsonc` (Style guides; nested ones sit under `.github/` and
+  `.claude/agents/`), `project.json` (the root `repo` project, which owns every
+  file no other project owns and holds the repo-wide checks;
+  `nx.includedScripts: []` in the root `package.json` keeps the `check` scripts
+  from becoming its targets, so Nx never runs Nx), and the Nx agent files below,
+  plus repository-owned skills under `.claude/skills/`, subagents under
+  `.claude/agents/` and Claude Code hook scripts under `.claude/hooks/`, see Nx
+  Agent Support). Deployables live under `apps/<name>` (today `apps/home`).
+  Infrastructure lives under `infra/` (`root.hcl`, `live/`, `modules/`,
+  `.tflint.hcl`, `trivy.yaml`). Shared code goes under `packages/<name>` (today
+  `packages/ui`, shadcn components, imported as `@workspace/ui`, and
+  `packages/auth`, session cookie verification, imported as `@workspace/auth`).
+  Bun workspaces (`apps/*`, `packages/*` in the root `package.json`) resolve it;
+  `tsconfig.common.json` and `eslint.config.mjs` at the root are the shared
+  TypeScript and ESLint configuration for every JavaScript project. Every
+  project has a `project.json` with tags (`type:app|package|infra|repo`,
+  `scope:<name>`) and check targets. A new project adds a directory and a
+  `project.json`; nothing existing moves (see
+  `docs/development/adding-a-project.md`). Boundaries between tags are enforced
+  by the `@nx/enforce-module-boundaries` ESLint rule in the root
+  `eslint.config.mjs` (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no
+  `nx.json` plugin), so the existing `lint` targets and the `lint` job fail on a
+  violation: `type:app` may depend on `type:package`; `type:package` only on
+  `type:package`; `type:infra` and `type:repo` on none. The rule covers JS/TS
+  imports only (the licensed Conformance plugin is not used). Inside a project,
+  import its own files relatively, never through its package name. Terragrunt
+  runs from `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
 - **Live Layout**: Units live under `infra/live/prod/gcp/europe-west3/`
   (`projects/matabar-prod/` and `bootstrap/`) and, for Cloud Run (Cloud Run
   domain mappings are not offered in `europe-west3`), under
   `infra/live/prod/gcp/europe-west4/projects/matabar-prod/` with its own
-  `region.hcl`. Nothing under `europe-west3/` moves. Cloud Run units list the
-  bootstrap units in `dependencies` and take the runtime and deploy service
-  account addresses from `env.hcl`. OpenTofu owns the Cloud Run service and
-  ignores its image; the deploy workflow owns the running image.
+  `region.hcl`. The state bucket that replaces the `europe-west3` one is the
+  bootstrap unit `infra/live/prod/gcp/europe-west4/bootstrap/tfstate` (#253).
+  Nothing under `europe-west3/` moves until the switch pull request of #253.
+  Cloud Run units list the bootstrap units in `dependencies` and take the
+  runtime and deploy service account addresses from `env.hcl`. OpenTofu owns the
+  Cloud Run service and ignores its image; the deploy workflow owns the running
+  image.
 - **Unit selection**: Terragrunt's native Git filter picks the units to plan and
   apply, set as `TG_FILTER=...[<base>...HEAD]` in
   `.github/workflows/terragrunt-run.yml` (pull request base SHA; on `main`, the
@@ -544,15 +501,13 @@ mistake made twice is added here in the same pull request that fixes it):
   moves the Bun, the tag follows by hand). `flake.nix` and `flake.lock` are in
   the `default` Nx input, so a change affects every project. Nx comes from the
   root `bun.lock` via `bun install --frozen-lockfile --ignore-scripts`. **Bun,
-  not Node**: always run Nx as `bun --bun nx ...` (never `npx`, `bunx` or the
-  bin directly): the `#!/usr/bin/env node` shebang would otherwise pick the
-  `node` preinstalled on runners and developer machines. `--bun` works from any
-  directory (`bunfig.toml` does not) and `BUN_OPTIONS: "--bun"` in
-  `pr-checks.yml` is a safety net only. Checks that also run locally are Nx
-  targets, so CI and the local checks (the Nx commands under "Start here", or
-  `bun run check`) share one definition. The `.github/actions/setup-nx`
-  composite installs Nix and the dev shell and Nx and, unless `set_shas` is
-  `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`.
+  not Node**: `bun --bun nx` ("Start here") because the `#!/usr/bin/env node`
+  shebang would otherwise pick the `node` preinstalled on runners and developer
+  machines. `--bun` works from any directory (`bunfig.toml` does not) and
+  `BUN_OPTIONS: "--bun"` in `pr-checks.yml` is a safety net only. The
+  `.github/actions/setup-nx` composite installs Nix and the dev shell and Nx
+  and, unless `set_shas` is `"false"`, sets the Nx base and head with
+  `nrwl/nx-set-shas`.
 - **CI skill**: `.claude/skills/ci-workflow/SKILL.md` is a checklist for adding
   or changing a workflow, job, step, composite action or CI script. It points to
   the rules in this section, in "PR Checks", "Nx in credentialed jobs" and "Unit
@@ -570,21 +525,20 @@ mistake made twice is added here in the same pull request that fixes it):
     1.1.0, exactly: `<type>/<description>`. The type is one of `feature` (or
     `feat`), `bugfix` (or `fix`), `hotfix`, `release` or `chore`. The spec's
     optional AI agent source prefixes (`ai/`, `claude/`, `codex/`, `copilot/`,
-    `cursor/`) are never used here, by the owner's decision, and the check
-    rejects them. The description uses only lowercase letters, digits, hyphens
-    and dots; hyphens and dots never appear consecutively, and it neither starts
-    nor ends with one. Include the ticket or issue number when there is one, in
-    lowercase (`feature/issue-123-new-login`); `release/` branches carry the
-    version (`release/v1.2.0`). Keep names short. The spec's trunk names
-    (`master`, `develop`) are not used, and `main` is never a work branch.
-    Agents name their branches by purpose like everyone else (`feature/<name>`,
-    `fix/<name>` and so on): a Claude Code cloud session can push them, so there
-    is no `claude/` exception. Only Dependabot uses `dependabot/...`, because it
-    names its own branches that way and cannot be configured otherwise; the
-    check lets them pass only when Dependabot is the author. An open pull
-    request on a name that breaks the rule is moved to a valid name before its
-    next push (`git branch -m <name>`, push, open a new pull request, close the
-    old one).
+    `cursor/`) are never used here, by the owner's decision: agents, including
+    Claude Code cloud sessions, push spec-named branches (`feature/<name>`,
+    `fix/<name>` and so on), and the check rejects the prefixes. The description
+    uses only lowercase letters, digits, hyphens and dots; hyphens and dots
+    never appear consecutively, and it neither starts nor ends with one. Include
+    the ticket or issue number when there is one, in lowercase
+    (`feature/issue-123-new-login`); `release/` branches carry the version
+    (`release/v1.2.0`). Keep names short. The spec's trunk names (`master`,
+    `develop`) are not used, and `main` is never a work branch. Only Dependabot
+    uses `dependabot/...`, because it names its own branches that way and cannot
+    be configured otherwise; the check lets them pass only when Dependabot is
+    the author. An open pull request on a name that breaks the rule is moved to
+    a valid name before its next push (`git branch -m <name>`, push, open a new
+    pull request, close the old one).
   - **One concern per pull request**. Do not mix unrelated changes. A PR must be
     reviewable on its own.
   - **Pull request body**: Fill in the pull request template (plan, issue link,
@@ -708,10 +662,8 @@ mistake made twice is added here in the same pull request that fixes it):
   - Use the **git branch name** as the worktree directory name (the slash in
     `<type>/<description>` nests the directory: `feature/dns-zone`).
   - Do **not** prefix with PR numbers (`pr1-`, `pr2-`, etc.).
-  - Path pattern: `~/.cursor/worktrees/<WORKTREE_ID>/<branch-name>/` (e.g.
-    `feature/dns-zone`, not `pr1-dns-zone`).
-  - For multi-repo batches under one `WORKTREE_ID`, keep the branch-name leaf;
-    do not insert numeric PR ordinals.
+  - Path pattern: `.claude/worktrees/<branch-name>/` (gitignored), e.g.
+    `.claude/worktrees/feature/dns-zone`, not `pr1-dns-zone`.
 
 ## Nx Agent Support
 
@@ -731,41 +683,46 @@ mistake made twice is added here in the same pull request that fixes it):
   without `--agents claude`, since the interactive prompt offers every agent. Nx
   writes `.agents/skills` only for Codex, Cursor or Gemini, so the Claude
   refresh leaves it as committed: those skills are a frozen snapshot on purpose,
-  kept as the owner asked, and no command refreshes or checks them. **Project
-  permissions**: `.claude/settings.json` is no longer only generated content.
-  Its `permissions` block is hand-written: `allow` pre-approves the read-only
-  and local-check loop (`bun run check` and `bun run check:all`, the two merged
-  `bun --bun nx affected` and `run-many` check commands from Commands, the exact
-  `bun --bun nx` check commands for each tool group and each project's check
-  targets by name, `nx show`, a few exact read-only `git` commands such as
-  `git status` and `git diff` with no arguments, the `gh` view, list, diff and
-  checks subcommands, and the reviewer subagent's REST reads: `gh api -X GET` on
-  this repository's pull requests, issues, issue lists and check runs).
-  `bun run check` and `bun run check:all` only run the two Nx commands; they
-  install nothing. `ask` makes those `gh api` rules prompt again when the rest
-  of the line sets another method or another host, adds a header, or reads a
-  local file into the request (`-F`, `--field`, `--input`), because `*` in a
-  Bash rule matches any text. The reviewer's issue `POST` has no allow rule: the
-  approval gate allows that exact call itself and asks for every other shape
-  (Approval gate under Infrastructure Conventions). `deny` is the secret-file
-  list under Secrets. Nothing else that installs, and nothing that applies,
-  deploys, pushes, merges or changes cloud or GitHub state is allowed: no
-  `infra:plan`, `infra:apply`, `infra:tg`, bootstrap or `fmt-fix` target, no
-  wildcard `nx run`, no other `gh api` call, no `gcloud` or `git push`, and no
-  `git` wildcard (`git diff`, `log` and `show` take `--output=<file>`, and
-  `git diff --no-index` or `git blame --contents` print any file, denied ones
-  included). Allow only exact read-only or check commands; Claude Code merges
-  the lists with user and managed settings, and a deny anywhere wins. Keep the
-  block when refreshing the generated files. `CLAUDE.md` holds only the
-  `@AGENTS.md` import, inside the `nx configuration` markers: Nx then writes its
-  rules into `AGENTS.md` and leaves `CLAUDE.md` alone, so there is one copy.
-  **Node exception**: the generated `monitor-ci` skill under `.agents/skills`
-  still calls `node` because Nx does not switch to Bun; it is left as generated.
-  The other Node use is GitHub's own runtime for JavaScript actions
-  (`actions/checkout`, `google-github-actions/auth` and so on), which this repo
-  cannot replace. Do not hand-edit the generated files or the block between the
-  `nx configuration` markers below (the `protect-files` hook refuses such
-  edits).
+  kept as the owner asked, and no command refreshes or checks them. Only the
+  skills useful here are kept (`nx-workspace` and `link-workspace-packages`);
+  #265 removed the rest and gives the reason for each: `monitor-ci`,
+  `nx-cloud-api`, `nx-cloud-cache-investigator` and `nx-cloud-ci-failure-review`
+  need Nx Cloud (`neverConnectToCloud`); `nx-plugins` and `nx-import` add
+  `plugins` to `nx.json`, which `check-nx-config.sh` refuses; `nx-generate`
+  needs plugin generators, and projects are added by hand
+  (`docs/development/adding-a-project.md`); `nx-run-tasks` repeats Commands with
+  `npx`. Do not restore them. **Project permissions**: `.claude/settings.json`
+  is no longer only generated content. Its `permissions` block is hand-written:
+  `allow` pre-approves the read-only and local-check loop (`bun run check` and
+  `bun run check:all`, the two merged `bun --bun nx affected` and `run-many`
+  check commands from Commands, the exact `bun --bun nx` check commands for each
+  tool group and each project's check targets by name, `nx show`, a few exact
+  read-only `git` commands such as `git status` and `git diff` with no
+  arguments, the `gh` view, list, diff and checks subcommands, and the reviewer
+  subagent's REST reads: `gh api -X GET` on this repository's pull requests,
+  issues, issue lists and check runs). `bun run check` and `bun run check:all`
+  only run the two Nx commands; they install nothing. `ask` makes those `gh api`
+  rules prompt again when the rest of the line sets another method or another
+  host, adds a header, or reads a local file into the request (`-F`, `--field`,
+  `--input`), because `*` in a Bash rule matches any text. The reviewer's issue
+  `POST` has no allow rule: the approval gate allows that exact call itself and
+  asks for every other shape (Approval gate under Infrastructure Conventions).
+  `deny` is the secret-file list under Secrets. Nothing else that installs, and
+  nothing that applies, deploys, pushes, merges or changes cloud or GitHub state
+  is allowed: no `infra:plan`, `infra:apply`, `infra:tg`, bootstrap or `fmt-fix`
+  target, no wildcard `nx run`, no other `gh api` call, no `gcloud` or
+  `git push`, and no `git` wildcard (`git diff`, `log` and `show` take
+  `--output=<file>`, and `git diff --no-index` or `git blame --contents` print
+  any file, denied ones included). Allow only exact read-only or check commands;
+  Claude Code merges the lists with user and managed settings, and a deny
+  anywhere wins. Keep the block when refreshing the generated files. `CLAUDE.md`
+  holds only the `@AGENTS.md` import, inside the `nx configuration` markers: Nx
+  then writes its rules into `AGENTS.md` and leaves `CLAUDE.md` alone, so there
+  is one copy. **Node exception**: the only Node use is GitHub's own runtime for
+  JavaScript actions (`actions/checkout`, `google-github-actions/auth` and so
+  on), which this repo cannot replace. Do not hand-edit the generated files or
+  the block between the `nx configuration` markers below (the `protect-files`
+  hook refuses such edits).
 - **Claude Code hooks**: Deterministic guardrails behind the skills, registered
   in the `hooks` block of `.claude/settings.json` (hand-written, like
   `permissions`; keep it when refreshing the generated files). Each hook is one
@@ -859,8 +816,9 @@ mistake made twice is added here in the same pull request that fixes it):
   and picks up a new or changed definition without a restart. They point to
   `REVIEW.md` and this file instead of copying rules; change a rule there, not
   in a definition.
-- **Nx Cloud**: The generated skills mention Nx Cloud features. They do not
-  apply: this repo never connects to it.
+
+In the generated block below, "the workspace's package manager" means
+`bun --bun nx`; never `pnpm`, `npm exec`, `npx` or `bunx`.
 
 <!-- prettier-ignore-start -->
 <!-- markdownlint-disable -->

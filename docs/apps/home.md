@@ -13,32 +13,33 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
 ## Layout
 
 - `app/`: the App Router routes and `globals.css` (Tailwind and the theme from
-  `@workspace/ui`, plus the page's own animation and font stack). The root
-  layout wraps the pages in `next-themes`' `ThemeProvider`, which sets the
-  `dark` class on `<html>` from the system preference; the colour tokens live in
-  [`packages/ui`](../packages/ui.md), and how the planned docs share them is
-  this app's decision in [Docs theme and navigation](docs-theme.md). Routes: `/`
-  (landing page, rendered per request), `/login`, `/logout` and `/account`, the
-  API routes under `app/api/` (see [Sign-in](#sign-in)), `/privacy` (what
-  sign-in stores, the one session cookie, self-service deletion, no contact
-  address by design), `/terms` (terms of use). The pages above sit in the
-  `app/(site)` route group, whose layout adds the shared chrome from
-  `app/_components/site-chrome.tsx`: a skip link, a `<header>` with the
-  `$ matabar.online` mark, **Docs**, a light/dark theme switch and **Sign in**
-  (or the name and **Account** when signed in), and a `<footer>` with the
-  privacy and terms links. Every page has one `<main id="main">`, and every
-  header and footer control is at least 44px high. The site says "Sign in" and
-  "Sign out" throughout; `/docs` sits outside the group with Fumadocs' own
-  header. Unknown addresses get the branded `app/not-found.tsx` (status 404,
-  `noindex`, the shared chrome through `SiteShell`, links home, to the docs and
-  to sign-in); a failing site page shows `app/(site)/error.tsx` (a **Try again**
-  button calling `reset()`, `noindex`), and `app/global-error.tsx` is the last
-  resort when the root layout itself fails (light theme only, as it replaces the
-  layout). Both share `app/_components/status-page.tsx`. `/register` redirects
-  to `/login` (a temporary redirect in `next.config.ts`; there is one sign-in
-  page, [#185](https://github.com/matabar/matabar/issues/185)). The two text
-  pages share `app/_components/document.tsx`; they are the privacy and terms
-  links of the Google OAuth consent screen
+  `@workspace/ui`, plus the page's own animation; both font stacks live in the
+  theme). The root layout wraps the pages in `next-themes`' `ThemeProvider`,
+  which sets the `dark` class on `<html>` from the system preference; the colour
+  tokens live in [`packages/ui`](../packages/ui.md), and how the planned docs
+  share them is this app's decision in
+  [Docs theme and navigation](docs-theme.md). Routes: `/` (landing page,
+  rendered per request), `/login`, `/logout` and `/account`, the API routes
+  under `app/api/` (see [Sign-in](#sign-in)), `/privacy` (what sign-in stores,
+  the one session cookie, self-service deletion, no contact address by design),
+  `/terms` (terms of use). The pages above sit in the `app/(site)` route group,
+  whose layout adds the shared chrome from `app/_components/site-chrome.tsx`: a
+  skip link, a `<header>` with the `$ matabar.online` mark, **Docs**, a
+  light/dark theme switch and **Sign in** (or the name and **Account** when
+  signed in), and a `<footer>` with the privacy and terms links. Every page has
+  one `<main id="main">`, and every header and footer control is at least 44px
+  high. The site says "Sign in" and "Sign out" throughout; `/docs` sits outside
+  the group with Fumadocs' own header. Unknown addresses get the branded
+  `app/not-found.tsx` (status 404, `noindex`, the shared chrome through
+  `SiteShell`, links home, to the docs and to sign-in); a failing site page
+  shows `app/(site)/error.tsx` (a **Try again** button calling `reset()`,
+  `noindex`), and `app/global-error.tsx` is the last resort when the root layout
+  itself fails (light theme only, as it replaces the layout). Both share
+  `app/_components/status-page.tsx`. `/register` redirects to `/login` (a
+  temporary redirect in `next.config.ts`; there is one sign-in page,
+  [#185](https://github.com/matabar/matabar/issues/185)). The two text pages
+  share `app/_components/document.tsx`; they are the privacy and terms links of
+  the Google OAuth consent screen
   ([#67](https://github.com/matabar/matabar/issues/67)).
   `/.well-known/security.txt` and `/api/csp-report` are described under
   [Security headers](#security-headers). `/docs` renders this documentation (see
@@ -276,6 +277,19 @@ cd apps/home && bun --bun run next dev
 Always run Next.js with `bun --bun` (or through Nx): without `--bun` the
 `#!/usr/bin/env node` shebang would look for a real Node.
 
+## JavaScript budget
+
+The landing, privacy and terms pages are server components. The only client code
+on them is the theme provider and the theme switch of the shared header (the
+sign-in control is a plain link), so what they ship is nearly all React and the
+Next.js client: about 137 kB gzipped in 7 chunks (measured December 2026).
+`scripts/check-js-budget.ts` runs after `next build` in the `build` target and
+fails if any of the three pages exceeds 145 kB gzipped, so a new client
+component or dependency on them is noticed. It adds the route's `rootMainFiles`
+and `entryJSFiles` from the build output; the legacy polyfill chunk is not
+counted because browsers that run modules never fetch it. Change the budget in
+the script when a bigger page is intended.
+
 ## Checks
 
 Nx targets (`apps/home/project.json`), run in jobs with read-only permissions
@@ -289,7 +303,7 @@ and the aggregate `ci` check.
 | `lint`           | `lint`             | ESLint with the shared root config and the Next.js rules                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `typecheck`      | `typecheck`        | `fumadocs-mdx`, `next typegen`, then `tsc --noEmit`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `test`           | `test`             | `bun test`: the pages render, every internal link points to an existing route, the privacy page names no contact address; robots and the sitemap list the right paths, and the icon and preview files exist; the security headers, the CSP report endpoint and `security.txt`; the docs title and link rewriting; the landing page signed in and out; the sign-in steps (popup, the "Continue in this tab" redirect fallback and its return, no navigation on a refused session); the session, logout, account deletion and "who am I" logic (origin checks, sign-in age, cookie attributes, revocation and the revocation check, no open redirect, nothing secret logged) and the Identity Platform client |
-| `build`          | `build`            | `next build` (standalone output)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `build`          | `build`            | `next build` (standalone output), then the JavaScript budget                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `image`          | `image`            | fails if the `oven/bun` tag in `Dockerfile` differs from the dev shell's Bun; then builds the container, starts it, requests `/` (and checks its security headers, that `/__/auth/` does not get them, `security.txt`, a `/docs` page and `/api/search`), and fails if the image holds a `node` that is not the symlink to Bun (needs Docker)                                                                                                                                                                                                                                                                                                                                                               |
 | `links-external` | `links` (advisory) | lychee over the prerendered HTML; never fails the job                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
