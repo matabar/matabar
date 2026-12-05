@@ -6,32 +6,63 @@ on:
       - main
   # Full run of every CI-managed unit, e.g. after bootstrap or when a unit
   # landed on main before this workflow existed. There is no diff base, so
-  # every unit is planned (affected is false for this event).
+  # every unit is planned (the base job gives no revision for this event).
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# One apply at a time. A later push waits; it does not cancel the apply
-# that is already holding the state lock.
+# One run at a time. A later push waits; it does not cancel the run that is
+# already planning, waiting for approval or applying. GitHub keeps only the
+# newest pending run and cancels the one pending before it, so a run diffs
+# from the last successful run (the base job), never from the previous commit:
+# the next run then also covers the units of a cancelled, failed or rejected
+# run (#239).
 concurrency:
   group: production-apply
   cancel-in-progress: false
 
 jobs:
+  # Finds the commit of the last successful Deploy run on a push to main
+  # among the latest 100 commits, without cloud credentials or Nx. Empty when
+  # there is none, or for a manual run: the plan and apply then cover every
+  # unit.
+  base:
+    name: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      revision: ${{ github.event_name == 'push' && steps.shas.outputs.noPreviousBuild != 'true' && steps.shas.outputs.base || '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find the last successful Deploy run
+        id: shas
+        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        with:
+          set-environment-variables-for-job: "false"
+
   # Plan first with the read-only identity, so the approval below is for a
   # plan that is already visible in this run (job log and artifact).
   plan:
     name: plan
+    needs: base
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/terragrunt-run.yml
     with:
       mode: plan
-      affected: ${{ github.event_name == 'push' }}
+      affected: ${{ needs.base.outputs.revision != '' }}
       lock: false
-      base_revision: ${{ github.event.before }}
+      base_revision: ${{ needs.base.outputs.revision }}
       # Holds the plan App's key; only main may use it. No reviewers.
       environment: github-plan
       workload_identity_provider: ${{ vars.WIF_PLAN_PROVIDER }}
@@ -42,7 +73,7 @@ jobs:
   # with environment=production, which the apply identity requires.
   apply:
     name: apply
-    needs: plan
+    needs: [base, plan]
     if: needs.plan.outputs.changes == 'true'
     permissions:
       contents: read
@@ -50,9 +81,9 @@ jobs:
     uses: ./.github/workflows/terragrunt-run.yml
     with:
       mode: apply
-      affected: ${{ github.event_name == 'push' }}
+      affected: ${{ needs.base.outputs.revision != '' }}
       lock: true
-      base_revision: ${{ github.event.before }}
+      base_revision: ${{ needs.base.outputs.revision }}
       environment: production
       workload_identity_provider: ${{ vars.WIF_APPLY_PROVIDER }}
       service_account: ${{ vars.WIF_APPLY_SERVICE_ACCOUNT }}
