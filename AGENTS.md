@@ -39,15 +39,17 @@ Conventions, "Local checks", and `docs/development/nx-and-checks.md`):
   plan lives in the pull request body"), with the versions of any local tool
   that differs from `flake.lock` (CI installs from it and stays the arbiter),
   and the `ci` check is green.
-- **Cloud-session exception for `home:image`**: a Claude Code cloud session
-  without Docker, or behind the outbound TLS-re-signing proxy (where the
-  Dockerfile's `bun install` fails with `SELF_SIGNED_CERT_IN_CHAIN`), cannot run
-  `home:image`. It runs every other target locally, states in the Verification
-  section that `image` was not run locally and why, and links the green `image`
-  job of the pull request's `ci` run for the exact head instead. No CA is added
-  to the Dockerfile or the published image, and the `image` target is not
-  weakened or skipped in CI; CI stays the arbiter. The exception covers `image`
-  only.
+- **Cloud-session exception for `home:image` and `infra:tflint`**: a Claude Code
+  cloud session without Docker, or behind the outbound TLS-re-signing proxy
+  (where the Dockerfile's `bun install` fails with `SELF_SIGNED_CERT_IN_CHAIN`),
+  cannot run `home:image`; behind the same proxy, `tflint --init` cannot
+  download the `google` ruleset plugin from the GitHub API (403), so
+  `infra:tflint` fails before linting (#251). It runs every other target
+  locally, states in the Verification section which of the two was not run
+  locally and why, and links the green `image` or `tflint` job of the pull
+  request's `ci` run for the exact head instead. No CA is added to the
+  Dockerfile or the published image, and neither target is weakened or skipped
+  in CI; CI stays the arbiter. The exception covers `image` and `tflint` only.
 - When a check or test fails, fix the code, not the test: never weaken, skip or
   delete a test, check or rule to make it pass. Change a test only when the
   intended behaviour changed, and say so in the plan.
