@@ -99,6 +99,11 @@ mistake made twice is added here in the same pull request that fixes it):
   `--replace`, then `-rI{}`, `-i%` and `--repl=`): parse a wrapper's options as
   its own getopt does (grouped short options, attached and optional values,
   long-option prefixes) and test each form.
+- `gh pr view`, `gh pr checks` and `gh issue` fail with GraphQL 403 in Claude
+  Code sessions, so a subagent or session that reads a pull request with them
+  stops early: read the pull request and its head through REST,
+  `gh api -X GET repos/matabar/matabar/pulls/<n>` (the reviewer's step 2, #181,
+  and the verifier, #211).
 
 ## Core Principles
 
