@@ -190,6 +190,21 @@ The backstops stay the owner's own credentials and IAM, branch protection on
 `main` and review (CI applies only what merged), and Deploy's refusal of a plan
 that destroys or replaces anything.
 
+## Lessons
+
+Mistakes seen while teaching the hook new wrappers, kept so they are not made
+twice:
+
+- A new wrapper (`nix`, `nix-shell`, `direnv`) was taught to the approval gate
+  by parsing its usual forms, and five review rounds of #158 found bypasses. For
+  a wrapper with many forms, check every command it could run plus a
+  tool-and-verb backstop, and test flags after the installable, expressions and
+  package-name aliases.
+- #199 missed `xargs` option forms twice (a bare `--replace`, then `-rI{}`,
+  `-i%` and `--repl=`). Parse a wrapper's options as its own getopt does
+  (grouped short options, attached and optional values, long-option prefixes)
+  and test each form.
+
 ## Testing the hook
 
 There is no Nx target for hook scripts. The cases live in
