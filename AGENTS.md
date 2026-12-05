@@ -323,23 +323,13 @@ mistake made twice is added here in the same pull request that fixes it):
   units in `dependencies` and take the runtime and deploy service account
   addresses from `env.hcl`. OpenTofu owns the Cloud Run service and ignores its
   image; the deploy workflow owns the running image.
-- **Secrets**: Never commit `*.tfstate`, `*.tfvars`, `.env`, PEM files, or
-  credential JSON. There is no VM and no SSH key in this repo. Agents must not
-  read or edit them either: the `permissions.deny` rules in
-  `.claude/settings.json` refuse Claude Code's file tools (and the shell file
-  commands it recognises, such as `cat`) on `*.tfstate` and `*.tfstate.*`,
-  `*.tfvars`, `*.tfvars.json`, `.env`, `.env.local`, `.env.*.local`,
-  `.env.development`, `.env.production` and `.env.test` (named one by one so the
-  committed `.env.example` stays readable: a `!` negation cannot carve out of a
-  `//`-anchored rule), `*.pem`, `*.p12`, `*.key`, `*credentials*.json`,
-  `.terraformrc`, `terraform.rc` and `~/.config/gcloud/`, at any depth anywhere
-  on disk (the patterns start at the filesystem root, `//**/`, so a session in
-  `.claude/worktrees/` is still refused on the main checkout's state). A
-  service-account key under its default `<project>-<hash>.json` name is not
-  matched: keep keys out of the repository tree. The `protect-files` Claude Code
-  hook (Nx Agent Support) also refuses writes to the same list with a reason.
-  These rules are best effort, not a sandbox: a script or `grep -r` can still
-  reach the files.
+- **Secrets**: Never commit or read Terraform state, `*.tfvars`, `.env` files,
+  keys or credential JSON; there is no VM and no SSH key in this repo. The
+  `permissions.deny` rules in `.claude/settings.json` and the `protect-files`
+  hook enforce the list for Claude Code's file tools only, so do not reach those
+  files through scripts or `grep -r` either. Keep service-account keys outside
+  the repository tree. The patterns and how they are anchored are in
+  `docs/development/ai-agents.md` ("Secret files").
 - **Public repository**: `matabar/matabar` is public. Never commit personal data
   either: email addresses, home or office IPs, or anything identifying beyond
   the GitHub login. Commit with the GitHub noreply address. Pull request
