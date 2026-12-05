@@ -22,7 +22,7 @@ export function SiteHeader({user}: {user: User | null}) {
       >
         Skip to content
       </a>
-      <header className="flex flex-wrap items-center justify-between gap-x-6 px-2 text-sm">
+      <header className="font-mono flex flex-wrap items-center justify-between gap-x-6 px-2 text-sm">
         <Link href="/" className={`${link} font-bold`}>
           $ matabar.online
         </Link>

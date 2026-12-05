@@ -14,9 +14,9 @@ export default function GlobalError({reset}: {reset: () => void}) {
         <title>Something went wrong · matabar.online</title>
         <meta name="robots" content="noindex, nofollow" />
       </head>
-      <body className="font-mono">
+      <body>
         <main id="main" className="mx-auto max-w-2xl px-4 py-10">
-          <p className="mb-2 text-sm opacity-70">$ exit 1</p>
+          <p className="mb-2 font-mono text-sm opacity-70">$ exit 1</p>
           <h1 className="mb-4 text-2xl font-bold">Something went wrong</h1>
           <p className="mb-6 leading-relaxed">
             The site could not be shown. Trying again often works; if it keeps

@@ -354,26 +354,27 @@ mistake made twice is added here in the same pull request that fixes it):
   `AGENTS.md`, `CLAUDE.md`, `README.md`, `REVIEW.md`, `docs/`, `CODEOWNERS`,
   `flake.nix`, `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`,
   `bun.lock`, `nx.json`, `tsconfig.common.json`, `eslint.config.mjs`,
-  `.prettierrc.json`, `.prettierignore`, `.gitignore`, `.env.example`,
-  `.editorconfig`, `.shellcheckrc` and `.markdownlint-cli2.jsonc` (Style guides;
-  nested ones sit under `.github/` and `.claude/agents/`), `project.json` (the
-  root `repo` project, which owns every file no other project owns and holds the
-  repo-wide checks; `nx.includedScripts: []` in the root `package.json` keeps
-  the `check` scripts from becoming its targets, so Nx never runs Nx), and the
-  Nx agent files below, plus repository-owned skills under `.claude/skills/`,
-  subagents under `.claude/agents/` and Claude Code hook scripts under
-  `.claude/hooks/`, see Nx Agent Support). Deployables live under `apps/<name>`
-  (today `apps/home`). Infrastructure lives under `infra/` (`root.hcl`, `live/`,
-  `modules/`, `.tflint.hcl`, `trivy.yaml`). Shared code goes under
-  `packages/<name>` (today `packages/ui`, shadcn components, imported as
-  `@workspace/ui`, and `packages/auth`, session cookie verification, imported as
-  `@workspace/auth`). Bun workspaces (`apps/*`, `packages/*` in the root
-  `package.json`) resolve it; `tsconfig.common.json` and `eslint.config.mjs` at
-  the root are the shared TypeScript and ESLint configuration for every
-  JavaScript project. Every project has a `project.json` with tags
-  (`type:app|package|infra|repo`, `scope:<name>`) and check targets. A new
-  project adds a directory and a `project.json`; nothing existing moves (see the
-  root README, "Adding a project"). Boundaries between tags are enforced by the
+  `.prettierrc.json`, `.prettierignore`, `.gitignore`, `.dockerignore`,
+  `.env.example`, `.editorconfig`, `.shellcheckrc` and
+  `.markdownlint-cli2.jsonc` (Style guides; nested ones sit under `.github/` and
+  `.claude/agents/`), `project.json` (the root `repo` project, which owns every
+  file no other project owns and holds the repo-wide checks;
+  `nx.includedScripts: []` in the root `package.json` keeps the `check` scripts
+  from becoming its targets, so Nx never runs Nx), and the Nx agent files below,
+  plus repository-owned skills under `.claude/skills/`, subagents under
+  `.claude/agents/` and Claude Code hook scripts under `.claude/hooks/`, see Nx
+  Agent Support). Deployables live under `apps/<name>` (today `apps/home`).
+  Infrastructure lives under `infra/` (`root.hcl`, `live/`, `modules/`,
+  `.tflint.hcl`, `trivy.yaml`). Shared code goes under `packages/<name>` (today
+  `packages/ui`, shadcn components, imported as `@workspace/ui`, and
+  `packages/auth`, session cookie verification, imported as `@workspace/auth`).
+  Bun workspaces (`apps/*`, `packages/*` in the root `package.json`) resolve it;
+  `tsconfig.common.json` and `eslint.config.mjs` at the root are the shared
+  TypeScript and ESLint configuration for every JavaScript project. Every
+  project has a `project.json` with tags (`type:app|package|infra|repo`,
+  `scope:<name>`) and check targets. A new project adds a directory and a
+  `project.json`; nothing existing moves (see the root README, "Adding a
+  project"). Boundaries between tags are enforced by the
   `@nx/enforce-module-boundaries` ESLint rule in the root `eslint.config.mjs`
   (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no `nx.json` plugin), so
   the existing `lint` targets and the `lint` job fail on a violation: `type:app`
