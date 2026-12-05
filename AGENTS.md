@@ -101,6 +101,11 @@ mistake made twice is added here in the same pull request that fixes it):
   `--replace`, then `-rI{}`, `-i%` and `--repl=`): parse a wrapper's options as
   its own getopt does (grouped short options, attached and optional values,
   long-option prefixes) and test each form.
+- `gh pr view`, `gh pr checks` and `gh issue` fail with GraphQL 403 in Claude
+  Code sessions, so a subagent or session that reads a pull request with them
+  stops early: read the pull request and its head through REST,
+  `gh api -X GET repos/matabar/matabar/pulls/<n>` (the reviewer's step 2, #181,
+  and the verifier, #211).
 
 ## Planning & Strategy
 
@@ -229,20 +234,21 @@ mistake made twice is added here in the same pull request that fixes it):
   skills read it as a plain checklist.
 - **Cloud Providers**: GCP under `infra/live/prod/gcp/`. The provider block is
   generated via `provider.hcl`.
-- **State Backend**: All units use the GCS backend (`matabar-prod-tfstate`)
-  defined in `infra/root.hcl`. The state is moving to `next_state_bucket` in
-  `europe-west4` (#253, `docs/infrastructure/state-backend.md`, "Moving to
-  europe-west4"); until the switch, no CI unit's remote state is there, and only
-  the new bucket's own unit backs its local state up into it.
+- **State Backend**: All units use the GCS backend
+  (`matabar-online-prod-tfstate`, `state_bucket` in `env.hcl`, in
+  `europe-west4`) defined in `infra/root.hcl`. The old `europe-west3` bucket
+  (`old_state_bucket`) holds no live state since the switch of #253 and is
+  retired by its last pull request (`docs/infrastructure/state-backend.md`,
+  "Moving to europe-west4").
 - **Bootstrap Tier**: `projects/matabar-prod/project`, `bootstrap/tfstate` (one
-  unit per state bucket while the state moves: `europe-west3` and
-  `europe-west4`), and `bootstrap/github-wif` intentionally override
+  unit per state bucket until the old one is retired: `europe-west4`, and the
+  old `europe-west3` one), and `bootstrap/github-wif` intentionally override
   `remote_state` to a **local** backend. Do NOT remove these overrides. Their
   `backup_state` `after_hook` copies the local state to `bootstrap-backup/` in
-  the state bucket (the `europe-west4` tfstate unit: its own bucket, until the
-  switch of #253) after every `apply`, `destroy` and `import`; keep it. The
-  project and the state bucket must exist before GCS-backed state is usable, and
-  CI must not rewrite its own Workload Identity trust.
+  the state bucket (the old `europe-west3` tfstate unit: its own bucket) after
+  every `apply`, `destroy` and `import`; keep it. The project and the state
+  bucket must exist before GCS-backed state is usable, and CI must not rewrite
+  its own Workload Identity trust.
 - **Apply Order**: The bootstrap units come first, in this order: project,
   tfstate buckets, github-wif (local state, applied by the owner). Every other
   unit uses GCS state, takes its order from its `dependencies` block (add one
@@ -330,17 +336,18 @@ mistake made twice is added here in the same pull request that fixes it):
   imports only (the licensed Conformance plugin is not used). Inside a project,
   import its own files relatively, never through its package name. Terragrunt
   runs from `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
-- **Live Layout**: Units live under `infra/live/prod/gcp/europe-west3/`
-  (`projects/matabar-prod/` and `bootstrap/`) and, for Cloud Run (Cloud Run
-  domain mappings are not offered in `europe-west3`), under
-  `infra/live/prod/gcp/europe-west4/projects/matabar-prod/` with its own
-  `region.hcl`. The state bucket that replaces the `europe-west3` one is the
-  bootstrap unit `infra/live/prod/gcp/europe-west4/bootstrap/tfstate` (#253).
-  Nothing under `europe-west3/` moves until the switch pull request of #253.
-  Cloud Run units list the bootstrap units in `dependencies` and take the
-  runtime and deploy service account addresses from `env.hcl`. OpenTofu owns the
-  Cloud Run service and ignores its image; the deploy workflow owns the running
-  image.
+- **Live Layout**: Every GCP unit lives under
+  `infra/live/prod/gcp/europe-west4/` (`projects/matabar-prod/` and
+  `bootstrap/`), the one region (#253; Cloud Run domain mappings are not offered
+  in `europe-west3`), with its `region.hcl`; `provider.hcl` defaults to
+  `europe-west4`. A unit's state key is its path, so moving a unit moves its
+  state (`docs/infrastructure/state-backend.md`). The only exception is the old
+  state bucket's unit, `infra/live/prod/gcp/europe-west3/bootstrap/tfstate`,
+  which stays where its bucket is until the last pull request of #253 retires
+  it; nothing new goes under `europe-west3/`. Cloud Run units list the bootstrap
+  units in `dependencies` and take the runtime and deploy service account
+  addresses from `env.hcl`. OpenTofu owns the Cloud Run service and ignores its
+  image; the deploy workflow owns the running image.
 - **Secrets**: Never commit `*.tfstate`, `*.tfvars`, `.env`, PEM files, or
   credential JSON. There is no VM and no SSH key in this repo. Agents must not
   read or edit them either: the `permissions.deny` rules in
@@ -658,20 +665,20 @@ because a change elsewhere can break them too:
   exact command only, the reviewer's issue filing, checked on the raw line
   before the parse and only inside the `reviewer` subagent; when part of a
   command cannot be parsed or the program is computed, it asks if the command
-  mentions a gated tool. Apart from the three repository scripts
-  (`terragrunt-bootstrap.sh`, `terragrunt-local.sh`, `terragrunt-ci.sh`) and
-  aliases or functions defined in the same line, it does not follow scripts,
-  aliases or programs the command runs. The other hooks see only Claude Code's
-  file tools: a file written through `Bash` is not checked, and no hook sees
-  commands run outside the `Bash` tool (the user's own terminal, MCP tools). A
-  hook is not a permission rule: the formatting hook runs the scoped `fmt-fix`
-  target even though `permissions.allow` does not list it. A new hook adds a
-  script and a `hooks` entry, and is tested by piping sample hook input (one
-  allowed and one blocked case at least; the approval gate keeps at least 15 of
-  each in `.claude/hooks/approval-gate.test.ts`, run with
-  `bun test ./.claude/hooks/approval-gate.test.ts` on every change to it) into
-  the script; the `repo` project's `fmt` target formats them with Prettier, and
-  nothing else checks them (no `lint` or test target).
+  mentions a gated tool. Apart from the four repository scripts
+  (`terragrunt-bootstrap.sh`, `terragrunt-local.sh`, `terragrunt-ci.sh`,
+  `state-move.sh`) and aliases or functions defined in the same line, it does
+  not follow scripts, aliases or programs the command runs. The other hooks see
+  only Claude Code's file tools: a file written through `Bash` is not checked,
+  and no hook sees commands run outside the `Bash` tool (the user's own
+  terminal, MCP tools). A hook is not a permission rule: the formatting hook
+  runs the scoped `fmt-fix` target even though `permissions.allow` does not list
+  it. A new hook adds a script and a `hooks` entry, and is tested by piping
+  sample hook input (one allowed and one blocked case at least; the approval
+  gate keeps at least 15 of each in `.claude/hooks/approval-gate.test.ts`, run
+  with `bun test ./.claude/hooks/approval-gate.test.ts` on every change to it)
+  into the script; the `repo` project's `fmt` target formats them with Prettier,
+  and nothing else checks them (no `lint` or test target).
 - **Repository-owned skills**: Every skill lives under
   `.agents/skills/<name>/SKILL.md`, the shared skills directory that other
   agents read: the repository's own (today `terragrunt-unit` and `ci-workflow`)
@@ -693,22 +700,22 @@ because a change elsewhere can break them too:
   to what the job needs: `reviewer` reads the pull request and the repository
   (the read-only `gh` and `git` commands that `permissions.allow` lists, plus
   the REST reads its definition names); `verifier` runs only the check commands
-  that `permissions.allow` lists, plus reads. Neither edits, commits, pushes,
-  merges, comments on a pull request or changes cloud or GitHub state; the
-  reviewer's one write is the out-of-scope issue (a REST `POST` to
-  `repos/matabar/matabar/issues`, only for an Out-of-scope finding, as
-  `REVIEW.md` and its definition say). `tools` cannot limit Bash to some
-  commands, so both keep `Bash` and rely on the project `permissions` (subagents
-  inherit them: in default mode anything outside `allow` prompts, and a deny
-  wins) and on their instructions, which are the only limit when the parent
-  session runs in auto, `acceptEdits` or `bypassPermissions` mode (the subagent
-  takes the parent's mode); `Edit`, `Write` and `NotebookEdit` are in
-  `disallowedTools`. A session invokes one by name (for example "use the
-  reviewer subagent on pull request 151", `@agent-reviewer`, or the Agent tool
-  with `subagent_type` set to the name); Claude Code watches `.claude/agents/`
-  and picks up a new or changed definition without a restart. They point to
-  `REVIEW.md` and this file instead of copying rules; change a rule there, not
-  in a definition.
+  that `permissions.allow` lists, plus the REST pull request reads its
+  definition names. Neither edits, commits, pushes, merges, comments on a pull
+  request or changes cloud or GitHub state; the reviewer's one write is the
+  out-of-scope issue (a REST `POST` to `repos/matabar/matabar/issues`, only for
+  an Out-of-scope finding, as `REVIEW.md` and its definition say). `tools`
+  cannot limit Bash to some commands, so both keep `Bash` and rely on the
+  project `permissions` (subagents inherit them: in default mode anything
+  outside `allow` prompts, and a deny wins) and on their instructions, which are
+  the only limit when the parent session runs in auto, `acceptEdits` or
+  `bypassPermissions` mode (the subagent takes the parent's mode); `Edit`,
+  `Write` and `NotebookEdit` are in `disallowedTools`. A session invokes one by
+  name (for example "use the reviewer subagent on pull request 151",
+  `@agent-reviewer`, or the Agent tool with `subagent_type` set to the name);
+  Claude Code watches `.claude/agents/` and picks up a new or changed definition
+  without a restart. They point to `REVIEW.md` and this file instead of copying
+  rules; change a rule there, not in a definition.
 
 In the generated block below, "the workspace's package manager" means
 `bun --bun nx`; never `pnpm`, `npm exec`, `npx` or `bunx`.

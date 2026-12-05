@@ -38,7 +38,7 @@ const cases: Array<[string, string]> = [
   ['G', 'terragrunt apply'],
   [
     'G',
-    'cd infra && terragrunt --working-dir live/prod/gcp/europe-west3/bootstrap/tfstate apply -auto-approve',
+    'cd infra && terragrunt --working-dir live/prod/gcp/europe-west4/bootstrap/tfstate apply -auto-approve',
   ],
   ['G', 'terragrunt run --all -- destroy'],
   ['G', 'tofu import google_project.x matabar-online-prod'],
@@ -127,7 +127,7 @@ const cases: Array<[string, string]> = [
   ['A', 'terragrunt plan'],
   [
     'A',
-    'cd infra && bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/dns/matabar-online output name_servers',
+    'cd infra && bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west4/projects/matabar-prod/dns/matabar-online output name_servers',
   ],
   ['A', 'bun --bun nx run infra:bootstrap-plan'],
   ['A', 'bun --bun nx run infra:bootstrap-plan -- -refresh-only'],
@@ -180,6 +180,15 @@ const cases: Array<[string, string]> = [
   ['A', 'gcloud --version'],
   ['A', 'command -v terragrunt'],
   ['G', 'bash .github/scripts/terragrunt-bootstrap.sh apply'],
+  // The one-off state move of #253 copies and moves state in every form.
+  ['G', 'bun --bun nx run infra:state-move'],
+  ['G', 'cd infra && bun --bun nx run infra:state-move'],
+  ['G', 'bun --bun nx run-many -t lint,state-move'],
+  ['G', 'npx nx state-move infra'],
+  ['G', '.github/scripts/state-move.sh'],
+  ['G', 'cd infra && bash ../.github/scripts/state-move.sh'],
+  ['G', 'echo | xargs .github/scripts/state-move.sh'],
+  ['G', 'nix develop -c bun --bun nx run infra:state-move'],
   ['G', 'sh -x .github/scripts/terragrunt-ci.sh'],
   ['G', 'function f { terragrunt apply; }; f'],
   ['G', 'echo apply | xargs terragrunt'],
@@ -699,6 +708,9 @@ describe('approval gate', () => {
     expect(decide('bun --bun nx run infra:bootstrap-apply', 'auto')).toBe(
       'ask',
     );
+    expect(
+      decide('bun --bun nx run infra:state-move', 'bypassPermissions'),
+    ).toBe('deny');
   });
   test('allows the issue filing in every mode', () => {
     const issue =

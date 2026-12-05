@@ -98,7 +98,7 @@ terraform {
 # readable in CI or on a fresh clone. Shared values come from env.hcl.
 dependencies {
   paths = [
-    "../../gcp/europe-west3/bootstrap/tfstate",
+    "../../gcp/europe-west4/bootstrap/tfstate",
   ]
 }
 
