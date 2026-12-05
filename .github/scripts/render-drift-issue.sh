@@ -14,6 +14,8 @@
 #      OUT        path of the Markdown file to write
 #      GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID   (set by Actions)
 set -euo pipefail
+# Keep `set -e` inside command substitutions (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 : "${PLAN_LOG:?path to plan.txt}"
 : "${OUT:?path of the issue body}"

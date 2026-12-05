@@ -7,6 +7,8 @@
 # Env: TITLE      exact issue title
 #      GH_TOKEN   token that can read issues
 set -euo pipefail
+# Keep `set -e` inside command substitutions (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 : "${TITLE:?issue title}"
 
