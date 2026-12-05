@@ -69,15 +69,18 @@ generate "github_provider" {
   EOF
 }
 
-# The provider needs a token. CI sets GITHUB_TOKEN to a token of the plan or
-# apply GitHub App. Plans outside the github-plan environment (pull requests,
-# branch pushes) get no key: it is empty and the unit is left out of the run.
-# An apply without its key fails at the token step. Single-unit
-# runs are not blocked, so a local `terragrunt plan` without a token still
-# fails loudly instead of skipping.
+# The provider needs a token for plan and apply. CI sets GITHUB_TOKEN to a
+# token of the plan or apply GitHub App. Plans outside the github-plan
+# environment (pull requests, branch pushes) get no key: it is empty and the
+# unit is left out of the plan. An apply without its key fails at the token
+# step. `init -backend=false` and `validate` need no token, so they are not
+# excluded: the PR checks' `infra:validate` covers the module, its providers
+# and its lock file without credentials (#233). Single-unit runs are not
+# blocked, so a local `terragrunt plan` without a token still fails loudly
+# instead of skipping.
 exclude {
   if      = get_env("GITHUB_TOKEN", "") == ""
-  actions = ["all"]
+  actions = ["plan", "apply"]
 }
 
 terraform {
