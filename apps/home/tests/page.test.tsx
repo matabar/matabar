@@ -6,6 +6,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 
 import {Landing} from '../app/_components/landing';
 import {SiteFooter, SiteHeader} from '../app/_components/site-chrome';
+import {StatusPage} from '../app/_components/status-page';
 import {ThemeSwitch} from '../app/_components/theme-switch';
 
 const user: User = {
@@ -89,4 +90,33 @@ test('every internal link of the page, header and footer points to an existing r
       expect(existsSync(join(import.meta.dir, dir, 'page.tsx'))).toBe(true);
     }
   }
+});
+
+test('the 404 page names the problem and links home, to the docs and to sign-in', () => {
+  const html = renderToStaticMarkup(
+    <StatusPage command="cd /this-page" title="No such page">
+      Gone.
+    </StatusPage>,
+  );
+  expect(html).toContain('<main id="main"');
+  expect(html).toContain('No such page');
+  expect(html).toContain('href="/"');
+  expect(html).toContain('href="/docs"');
+  expect(html).toContain('href="/login"');
+});
+
+test('/register redirects to /login and the error pages are noindex', async () => {
+  const config = (await import('../next.config')).default;
+  const redirects = await config.redirects?.();
+  expect(redirects).toContainEqual({
+    source: '/register',
+    destination: '/login',
+    permanent: false,
+  });
+  const {metadata} = await import('../app/not-found');
+  expect(metadata.robots).toEqual({index: false, follow: false});
+  const global = await Bun.file(
+    new URL('../app/global-error.tsx', import.meta.url),
+  ).text();
+  expect(global).toContain('name="robots" content="noindex');
 });
