@@ -14,18 +14,29 @@ test('robots.txt allows the site, skips signed-in routes and names the sitemap',
   if (!rule) throw new Error('robots has no rule');
   expect(rule.allow).toBe('/');
   expect(rule.disallow).toEqual(['/account', '/logout', '/api/']);
-  // The planned /docs section must stay crawlable.
+  // The /docs section must stay crawlable.
   expect(rule.disallow).not.toContain('/docs');
   expect(r.sitemap).toBe(`${siteUrl}/sitemap.xml`);
 });
 
 test('the sitemap lists every public page with an absolute address', () => {
   const urls = sitemap().map(entry => entry.url);
-  expect(urls).toEqual([
+  expect(urls.slice(0, sitePages.length)).toEqual([
     'https://matabar.online/',
     'https://matabar.online/privacy',
     'https://matabar.online/terms',
   ]);
+});
+
+test('the sitemap lists the docs pages, each once and as an absolute address', () => {
+  const urls = sitemap().map(entry => entry.url);
+  const docs = urls.slice(sitePages.length);
+  expect(docs).toContain('https://matabar.online/docs');
+  expect(docs).toContain('https://matabar.online/docs/apps/home');
+  expect(docs.every(url => url.startsWith('https://matabar.online/docs'))).toBe(
+    true,
+  );
+  expect(new Set(urls).size).toBe(urls.length);
 });
 
 test('every sitemap path is an existing route', () => {
