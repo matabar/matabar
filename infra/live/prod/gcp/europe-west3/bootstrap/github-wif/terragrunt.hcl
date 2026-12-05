@@ -58,7 +58,9 @@ dependencies {
 
 # The bucket grants became one per state bucket (#253). These moves keep the
 # existing grants on the old bucket instead of replacing them; the pull
-# request that deletes the old bucket removes them.
+# request that deletes the old bucket removes them. The old bucket's name is
+# written out, not read from env.hcl state_bucket, because the switch changes
+# state_bucket to the new bucket.
 generate "moved" {
   path      = "moved.tf"
   if_exists = "overwrite_terragrunt"
@@ -66,7 +68,7 @@ generate "moved" {
     %{for name in ["plan_state", "plan_state_seed", "plan_state_unlock", "plan_bucket", "apply_state", "apply_bucket"]~}
     moved {
       from = google_storage_bucket_iam_member.${name}
-      to   = google_storage_bucket_iam_member.${name}["${local.env.state_bucket}"]
+      to   = google_storage_bucket_iam_member.${name}["matabar-prod-tfstate"]
     }
     %{endfor~}
   EOF
