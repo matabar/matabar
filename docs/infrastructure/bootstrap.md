@@ -41,7 +41,7 @@ the dev shell's tools on the `PATH`, with unit paths relative to `infra/`, using
 user credentials (not Workload Identity):
 
 ```bash
-bun --bun nx run infra:bootstrap-plan    # plan project, tfstate (both), github-wif in that order
+bun --bun nx run infra:bootstrap-plan    # plan project, tfstate, github-wif in that order
 bun --bun nx run infra:bootstrap-apply   # apply them in that order; stops at the first failure
 ```
 
@@ -63,16 +63,18 @@ The bootstrap units keep **local** state in these gitignored files:
 - <!-- markdownlint-disable-next-line MD013 --> `infra/live/prod/gcp/europe-west4/projects/matabar-prod/project/terraform.tfstate`
 - `infra/live/prod/gcp/europe-west4/bootstrap/tfstate/terraform.tfstate`
 - `infra/live/prod/gcp/europe-west3/bootstrap/tfstate/terraform.tfstate` (the
-  old state bucket, until it is retired)
+  old state bucket, being retired; not in `infra:bootstrap-*`, see
+  [State Backend](state-backend.md#retiring-the-old-bucket))
 - `infra/live/prod/gcp/europe-west4/bootstrap/github-wif/terraform.tfstate`
 
 **The backup is automatic.** Each of these units has a Terragrunt `after_hook`
 (`backup_state`) that copies its `terraform.tfstate` to the same path under the
 `bootstrap-backup/` prefix of the state bucket,
 `gs://matabar-online-prod-tfstate` (for example
-`bootstrap-backup/bootstrap/github-wif/terraform.tfstate`; the old
-`europe-west3` state bucket unit backs up into its own bucket, see
-[State Backend](state-backend.md#moving-to-europe-west4)) after every `apply`,
+`bootstrap-backup/bootstrap/github-wif/terraform.tfstate`; the retiring
+`europe-west3` state bucket unit uses
+`bootstrap-backup/retired/europe-west3/bootstrap/tfstate/terraform.tfstate`, see
+[State Backend](state-backend.md#retiring-the-old-bucket)) after every `apply`,
 `destroy` and `import`, also when the command failed part-way (`run_on_error`).
 It runs `gcloud storage cp`, which uses the `gcloud auth login` account, not the
 Application Default Credentials OpenTofu uses: both logins are needed. `state`
@@ -89,10 +91,9 @@ exist and for 90 days: restore promptly. Two consequences:
   its hook then backs the state up. `infra:bootstrap-apply` stops at that first
   failure, so on a rebuild from nothing apply the units one by one with
   `infra:tg` (project, then `europe-west4/bootstrap/tfstate`, then
-  `bootstrap/github-wif`, which grants on both buckets; the old
-  `europe-west3/bootstrap/tfstate` only while it is still in code), then the
-  project unit's `apply -refresh-only`; use `infra:bootstrap-apply` once the
-  bucket exists.
+  `bootstrap/github-wif`; never the retiring `europe-west3/bootstrap/tfstate`),
+  then the project unit's `apply -refresh-only`; use `infra:bootstrap-apply`
+  once the bucket exists.
 - Run these units only from the machine that holds their state. An apply from a
   fresh clone without the state file would try to create everything, fail, and
   overwrite the backup with a near-empty state (restore the previous object

@@ -212,18 +212,19 @@ mistake made twice is added here in the same pull request that fixes it):
 - **State Backend**: All units use the GCS backend
   (`matabar-online-prod-tfstate`, `state_bucket` in `env.hcl`, in
   `europe-west4`) defined in `infra/root.hcl`. The old `europe-west3` bucket
-  (`old_state_bucket`) holds no live state since the switch of #253 and is
-  retired by its last pull request (`docs/infrastructure/state-backend.md`,
-  "Moving to europe-west4").
+  (`old_state_bucket`) holds no live state since the switch of #253, has no CI
+  grants, and is destroyed in code by the owner
+  (`docs/infrastructure/state-backend.md`, "Retiring the old bucket").
 - **Bootstrap Tier**: `projects/matabar-prod/project`, `bootstrap/tfstate` (one
   unit per state bucket until the old one is retired: `europe-west4`, and the
-  old `europe-west3` one), and `bootstrap/github-wif` intentionally override
+  old `europe-west3` one, which only the owner's retirement runs, never
+  `infra:bootstrap-*`), and `bootstrap/github-wif` intentionally override
   `remote_state` to a **local** backend. Do NOT remove these overrides. Their
   `backup_state` `after_hook` copies the local state to `bootstrap-backup/` in
-  the state bucket (the old `europe-west3` tfstate unit: its own bucket) after
-  every `apply`, `destroy` and `import`; keep it. The project and the state
-  bucket must exist before GCS-backed state is usable, and CI must not rewrite
-  its own Workload Identity trust.
+  the state bucket (the old `europe-west3` tfstate unit: under
+  `bootstrap-backup/retired/`) after every `apply`, `destroy` and `import`; keep
+  it. The project and the state bucket must exist before GCS-backed state is
+  usable, and CI must not rewrite its own Workload Identity trust.
 - **Apply Order**: The bootstrap units come first, in this order: project,
   tfstate buckets, github-wif (local state, applied by the owner). Every other
   unit uses GCS state, takes its order from its `dependencies` block (add one
@@ -318,11 +319,11 @@ mistake made twice is added here in the same pull request that fixes it):
   `europe-west4`. A unit's state key is its path, so moving a unit moves its
   state (`docs/infrastructure/state-backend.md`). The only exception is the old
   state bucket's unit, `infra/live/prod/gcp/europe-west3/bootstrap/tfstate`,
-  which stays where its bucket is until the last pull request of #253 retires
-  it; nothing new goes under `europe-west3/`. Cloud Run units list the bootstrap
-  units in `dependencies` and take the runtime and deploy service account
-  addresses from `env.hcl`. OpenTofu owns the Cloud Run service and ignores its
-  image; the deploy workflow owns the running image.
+  which stays only until the owner has destroyed its bucket and a last pull
+  request of #253 deletes it; nothing new goes under `europe-west3/`. Cloud Run
+  units list the bootstrap units in `dependencies` and take the runtime and
+  deploy service account addresses from `env.hcl`. OpenTofu owns the Cloud Run
+  service and ignores its image; the deploy workflow owns the running image.
 - **Secrets**: Never commit or read Terraform state, `*.tfvars`, `.env` files,
   keys or credential JSON; there is no VM and no SSH key in this repo. The
   `permissions.deny` rules in `.claude/settings.json` and the `protect-files`
