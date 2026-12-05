@@ -363,18 +363,21 @@ mistake made twice is added here in the same pull request that fixes it):
   ignores its image; the deploy workflow owns the running image.
 - **Unit selection**: Terragrunt's native Git filter picks the units to plan and
   apply, set as `TG_FILTER=...[<base>...HEAD]` in
-  `.github/workflows/terragrunt-run.yml` (pull request base SHA,
-  `github.event.before` on `main`; empty for the daily drift plan and manual
-  Deploy runs, which cover every unit). Never reintroduce hand-written selection
-  logic or mix a Git filter with path filters (that can run a unit twice). Never
-  pass `--filter-allow-destroy`: removed units are excluded, and destroying one
-  is a manual decision. Tooling, `flake.nix` or `flake.lock` changes select no
-  unit; `validate` covers them and the daily drift plan is the full-plan safety
-  net. Units skip themselves in CI with an `exclude` block keyed on an
-  environment variable (`CI` for bootstrap units, `GITHUB_TOKEN` for the GitHub
-  unit). `.github/scripts/terragrunt-ci.sh` only sets the `changes` output and
-  renders `plan.md`; keep it that small. It runs through
-  `nx run infra:plan|apply`, which first runs `require-workload-identity.sh`.
+  `.github/workflows/terragrunt-run.yml` (pull request base SHA; on `main`, the
+  commit of the last successful Deploy run, found by the unprivileged `base` job
+  of `deploy.yml`, never `github.event.before`, so a cancelled, failed or
+  rejected run's units are not lost (#239); empty for the daily drift plan,
+  manual Deploy runs and a push with no earlier successful run, which cover
+  every unit). Never reintroduce hand-written selection logic or mix a Git
+  filter with path filters (that can run a unit twice). Never pass
+  `--filter-allow-destroy`: removed units are excluded, and destroying one is a
+  manual decision. Tooling, `flake.nix` or `flake.lock` changes select no unit;
+  `validate` covers them and the daily drift plan is the full-plan safety net.
+  Units skip themselves in CI with an `exclude` block keyed on an environment
+  variable (`CI` for bootstrap units, `GITHUB_TOKEN` for the GitHub unit).
+  `.github/scripts/terragrunt-ci.sh` only sets the `changes` output and renders
+  `plan.md`; keep it that small. It runs through `nx run infra:plan|apply`,
+  which first runs `require-workload-identity.sh`.
 - **PR Checks**: `.github/workflows/pr-checks.yml` starts with a `changes` job
   that runs `nx show projects --affected` (script `nx-affected-projects.sh`) and
   outputs the affected projects as JSON; other jobs use it in `if:`. Affected
@@ -416,9 +419,10 @@ mistake made twice is added here in the same pull request that fixes it):
   1. No Nx in jobs that run untrusted code: fork PRs get no credentials.
   2. A credentialed job runs only `nx run <project>:<target>`; never
      `nx affected`, `show`, `graph` or `import`, and no `nrwl/nx-set-shas`
-     (`setup-nx` input `set_shas: "false"`). Unit selection stays Terragrunt's
-     Git filter; the "is infra affected" gate stays in the unprivileged
-     `changes` job.
+     (`setup-nx` input `set_shas: "false"`; Deploy's base revision comes from
+     `nrwl/nx-set-shas` in its own `base` job, which has no credentials and runs
+     no Nx). Unit selection stays Terragrunt's Git filter; the "is infra
+     affected" gate stays in the unprivileged `changes` job.
   3. `bun install --frozen-lockfile --ignore-scripts` (inside `setup-nx`) runs
      before authentication; nothing installs or updates Nx afterwards.
   4. Authentication comes last: Google auth and the App token run after the
