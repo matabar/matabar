@@ -84,7 +84,7 @@
       "outputs": ["{projectRoot}/.next"],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "bun --bun run next build"
+        "command": "bun --bun run next build && bun --bun run scripts/check-js-budget.ts"
       }
     },
     "image": {
