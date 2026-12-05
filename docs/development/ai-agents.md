@@ -15,6 +15,7 @@ need to know why. Each fact has one home: the approval gate's rules are in
 - [Hooks](#hooks)
 - [Skills](#skills)
 - [Subagents](#subagents)
+- [Secret files](#secret-files)
 
 ## Where to start
 
@@ -82,7 +83,7 @@ is hand-written, and the refresh must keep it.
   that exact call itself and asks for every other shape
   ([Approval gate](../infrastructure/approval-gate.md)).
 - **`deny`** is the secret-file list under "Secrets" in
-  [AGENTS.md](../../AGENTS.md).
+  [AGENTS.md](../../AGENTS.md); the patterns are under "Secret files" below.
 - **Never allowed**: anything that installs, and anything that applies, deploys,
   pushes, merges or changes cloud or GitHub state: no `infra:plan`,
   `infra:apply`, `infra:tg`, bootstrap or `fmt-fix` target, no wildcard
@@ -224,3 +225,23 @@ up a new or changed definition without a restart.
   parent's mode). `Edit`, `Write` and `NotebookEdit` are in `disallowedTools`.
 - **Rules**: they point to `REVIEW.md` and `AGENTS.md` instead of copying rules;
   change a rule there, not in a definition.
+
+## Secret files
+
+The `permissions.deny` rules in `.claude/settings.json` refuse Claude Code's
+file tools, and the shell file commands it recognises such as `cat`, on these
+patterns: `*.tfstate` and `*.tfstate.*`, `*.tfvars`, `*.tfvars.json`, `.env`,
+`.env.local`, `.env.*.local`, `.env.development`, `.env.production` and
+`.env.test`, `*.pem`, `*.p12`, `*.key`, `*credentials*.json`, `.terraformrc`,
+`terraform.rc` and `~/.config/gcloud/`. The `protect-files` hook refuses writes
+to the same list with a reason.
+
+- The `.env` variants are named one by one so the committed `.env.example` stays
+  readable: a `!` negation cannot carve out of a `//`-anchored rule.
+- The patterns start at the filesystem root (`//**/`), so they match at any
+  depth anywhere on disk, and a session in `.claude/worktrees/` is still refused
+  on the main checkout's state.
+- A service-account key under its default `<project>-<hash>.json` name is not
+  matched, which is why keys stay outside the repository tree.
+- The rules are best effort, not a sandbox: a script or `grep -r` can still
+  reach the files.
