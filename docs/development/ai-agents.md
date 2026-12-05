@@ -17,8 +17,9 @@ links to.
 - **Permissions**: the hand-written `permissions` block of
   `.claude/settings.json` pre-approves the check commands and the reviewer's
   `gh api` reads, prompts again for risky forms of those reads, and denies
-  secret files; the exact rules and their limits are in "Secrets" and "Nx Agent
-  Support" of [AGENTS.md](../../AGENTS.md).
+  secret files; the hard rule is in "Secrets" of [AGENTS.md](../../AGENTS.md),
+  the pattern notes are in "Secret files" below, and the rest is in its "Nx
+  Agent Support".
 - **Hooks**: Bun scripts in [`.claude/hooks/`](../../.claude/hooks/) that guard
   secret files, format edited HCL, and ask the owner before a command that
   applies, destroys or changes cloud or GitHub state (the reviewer's issue
@@ -39,3 +40,23 @@ links to.
   [`reviewer`](../../.claude/agents/reviewer.md) reviews it by
   [REVIEW.md](../../REVIEW.md). Ask for one by name ("use the reviewer subagent
   on pull request N").
+
+## Secret files
+
+The `permissions.deny` rules in `.claude/settings.json` refuse Claude Code's
+file tools, and the shell file commands it recognises such as `cat`, on these
+patterns: `*.tfstate` and `*.tfstate.*`, `*.tfvars`, `*.tfvars.json`, `.env`,
+`.env.local`, `.env.*.local`, `.env.development`, `.env.production` and
+`.env.test`, `*.pem`, `*.p12`, `*.key`, `*credentials*.json`, `.terraformrc`,
+`terraform.rc` and `~/.config/gcloud/`. The `protect-files` hook refuses writes
+to the same list with a reason.
+
+- The `.env` variants are named one by one so the committed `.env.example` stays
+  readable: a `!` negation cannot carve out of a `//`-anchored rule.
+- The patterns start at the filesystem root (`//**/`), so they match at any
+  depth anywhere on disk, and a session in `.claude/worktrees/` is still refused
+  on the main checkout's state.
+- A service-account key under its default `<project>-<hash>.json` name is not
+  matched, which is why keys stay outside the repository tree.
+- The rules are best effort, not a sandbox: a script or `grep -r` can still
+  reach the files.
