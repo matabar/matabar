@@ -7,6 +7,8 @@
 # different variant, lowercase `from`, CRLF) fails, so no stage can slip past.
 # Takes no arguments. Run from the repo root.
 set -euo pipefail
+# Keep `set -e` inside command substitutions (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 readonly dockerfile="apps/home/Dockerfile"
 want="$(bun --version)"

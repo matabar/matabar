@@ -39,6 +39,15 @@ Conventions, "Local checks", and `docs/development/nx-and-checks.md`):
   plan lives in the pull request body"), with the versions of any local tool
   that differs from `flake.lock` (CI installs from it and stays the arbiter),
   and the `ci` check is green.
+- **Cloud-session exception for `home:image`**: a Claude Code cloud session
+  without Docker, or behind the outbound TLS-re-signing proxy (where the
+  Dockerfile's `bun install` fails with `SELF_SIGNED_CERT_IN_CHAIN`), cannot run
+  `home:image`. It runs every other target locally, states in the Verification
+  section that `image` was not run locally and why, and links the green `image`
+  job of the pull request's `ci` run for the exact head instead. No CA is added
+  to the Dockerfile or the published image, and the `image` target is not
+  weakened or skipped in CI; CI stays the arbiter. The exception covers `image`
+  only.
 - When a check or test fails, fix the code, not the test: never weaken, skip or
   delete a test, check or rule to make it pass. Change a test only when the
   intended behaviour changed, and say so in the plan.
@@ -195,17 +204,21 @@ mistake made twice is added here in the same pull request that fixes it):
   [Shell Style Guide](https://google.github.io/styleguide/shellguide.html),
   checked by `repo:lint` (ShellCheck, with the optional checks in
   `.shellcheckrc` that match the guide: `[[ ]]`, braced `"${var}"`, no masked
-  return values) and `repo:fmt` (shfmt, with the guide's layout in
-  `.editorconfig`: two-space indent, indented `case` branches, `|` and `&&` at
-  the start of a continued line, a space after redirections); `repo:fmt-fix`
-  formats in place. What no tool checks is still followed and reviewed: a header
-  comment saying what the script does, a comment on every function naming its
-  globals, arguments and outputs, `local` variables in functions, constants
-  (fixed values) `readonly` at the top, and a `main` function called last
-  (`main "$@"`) in any script that has another function. A
-  `# shellcheck disable=SC<n>` directive carries its reason on the same line.
-  Markdown (hand-written `*.md`, not the generated `.agents/` skills or the Nx
-  block of `CLAUDE.md` and `AGENTS.md`): the
+  return values, and no `set -e` silently disabled in a function called as a
+  condition or inside `$(...)`, SC2310 and SC2311) and `repo:fmt` (shfmt, with
+  the guide's layout in `.editorconfig`: two-space indent, indented `case`
+  branches, `|` and `&&` at the start of a continued line, a space after
+  redirections); `repo:fmt-fix` formats in place. What no tool checks is still
+  followed and reviewed: a header comment saying what the script does, a comment
+  on every function naming its globals, arguments and outputs, `local` variables
+  in functions, constants (fixed values) `readonly` at the top, and a `main`
+  function called last (`main "$@"`) in any script that has another function. A
+  script with `set -e` also sets `shopt -s inherit_errexit` so a failure inside
+  `$(...)` stops it (a script that Git hooks run, possibly on a bash older than
+  4.4, tolerates the option missing). A `# shellcheck disable=SC<n>` directive
+  carries its reason on the same line. Markdown (hand-written `*.md`, not the
+  generated `.agents/` skills or the Nx block of `CLAUDE.md` and `AGENTS.md`):
+  the
   [Markdown Style Guide](https://google.github.io/styleguide/docguide/style.html),
   checked by `repo:lint` (markdownlint-cli2, rules in
   `.markdownlint-cli2.jsonc`) and `repo:fmt` (Prettier with the 80-column wrap
@@ -363,18 +376,21 @@ mistake made twice is added here in the same pull request that fixes it):
   ignores its image; the deploy workflow owns the running image.
 - **Unit selection**: Terragrunt's native Git filter picks the units to plan and
   apply, set as `TG_FILTER=...[<base>...HEAD]` in
-  `.github/workflows/terragrunt-run.yml` (pull request base SHA,
-  `github.event.before` on `main`; empty for the daily drift plan and manual
-  Deploy runs, which cover every unit). Never reintroduce hand-written selection
-  logic or mix a Git filter with path filters (that can run a unit twice). Never
-  pass `--filter-allow-destroy`: removed units are excluded, and destroying one
-  is a manual decision. Tooling, `flake.nix` or `flake.lock` changes select no
-  unit; `validate` covers them and the daily drift plan is the full-plan safety
-  net. Units skip themselves in CI with an `exclude` block keyed on an
-  environment variable (`CI` for bootstrap units, `GITHUB_TOKEN` for the GitHub
-  unit). `.github/scripts/terragrunt-ci.sh` only sets the `changes` output and
-  renders `plan.md`; keep it that small. It runs through
-  `nx run infra:plan|apply`, which first runs `require-workload-identity.sh`.
+  `.github/workflows/terragrunt-run.yml` (pull request base SHA; on `main`, the
+  commit of the last successful Deploy run, found by the unprivileged `base` job
+  of `deploy.yml`, never `github.event.before`, so a cancelled, failed or
+  rejected run's units are not lost (#239); empty for the daily drift plan,
+  manual Deploy runs and a push with no earlier successful run, which cover
+  every unit). Never reintroduce hand-written selection logic or mix a Git
+  filter with path filters (that can run a unit twice). Never pass
+  `--filter-allow-destroy`: removed units are excluded, and destroying one is a
+  manual decision. Tooling, `flake.nix` or `flake.lock` changes select no unit;
+  `validate` covers them and the daily drift plan is the full-plan safety net.
+  Units skip themselves in CI with an `exclude` block keyed on an environment
+  variable (`CI` for bootstrap units, `GITHUB_TOKEN` for the GitHub unit).
+  `.github/scripts/terragrunt-ci.sh` only sets the `changes` output and renders
+  `plan.md`; keep it that small. It runs through `nx run infra:plan|apply`,
+  which first runs `require-workload-identity.sh`.
 - **PR Checks**: `.github/workflows/pr-checks.yml` starts with a `changes` job
   that runs `nx show projects --affected` (script `nx-affected-projects.sh`) and
   outputs the affected projects as JSON; other jobs use it in `if:`. Affected
@@ -416,9 +432,10 @@ mistake made twice is added here in the same pull request that fixes it):
   1. No Nx in jobs that run untrusted code: fork PRs get no credentials.
   2. A credentialed job runs only `nx run <project>:<target>`; never
      `nx affected`, `show`, `graph` or `import`, and no `nrwl/nx-set-shas`
-     (`setup-nx` input `set_shas: "false"`). Unit selection stays Terragrunt's
-     Git filter; the "is infra affected" gate stays in the unprivileged
-     `changes` job.
+     (`setup-nx` input `set_shas: "false"`; Deploy's base revision comes from
+     `nrwl/nx-set-shas` in its own `base` job, which has no cloud credentials
+     and runs no Nx). Unit selection stays Terragrunt's Git filter; the "is
+     infra affected" gate stays in the unprivileged `changes` job.
   3. `bun install --frozen-lockfile --ignore-scripts` (inside `setup-nx`) runs
      before authentication; nothing installs or updates Nx afterwards.
   4. Authentication comes last: Google auth and the App token run after the
