@@ -13,6 +13,8 @@
 # aggregate exit code is 2 even when another unit failed with 1, which would
 # hide the failure. Without it the exit code means failure only.
 set -euo pipefail
+# Keep `set -e` inside command substitutions (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 mode="${MODE:?plan or apply}"
 repo_root="$(git rev-parse --show-toplevel)"
