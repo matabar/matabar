@@ -813,22 +813,22 @@ mistake made twice is added here in the same pull request that fixes it):
   to what the job needs: `reviewer` reads the pull request and the repository
   (the read-only `gh` and `git` commands that `permissions.allow` lists, plus
   the REST reads its definition names); `verifier` runs only the check commands
-  that `permissions.allow` lists, plus reads. Neither edits, commits, pushes,
-  merges, comments on a pull request or changes cloud or GitHub state; the
-  reviewer's one write is the out-of-scope issue (a REST `POST` to
-  `repos/matabar/matabar/issues`, only for an Out-of-scope finding, as
-  `REVIEW.md` and its definition say). `tools` cannot limit Bash to some
-  commands, so both keep `Bash` and rely on the project `permissions` (subagents
-  inherit them: in default mode anything outside `allow` prompts, and a deny
-  wins) and on their instructions, which are the only limit when the parent
-  session runs in auto, `acceptEdits` or `bypassPermissions` mode (the subagent
-  takes the parent's mode); `Edit`, `Write` and `NotebookEdit` are in
-  `disallowedTools`. A session invokes one by name (for example "use the
-  reviewer subagent on pull request 151", `@agent-reviewer`, or the Agent tool
-  with `subagent_type` set to the name); Claude Code watches `.claude/agents/`
-  and picks up a new or changed definition without a restart. They point to
-  `REVIEW.md` and this file instead of copying rules; change a rule there, not
-  in a definition.
+  that `permissions.allow` lists, plus the REST pull request reads its
+  definition names. Neither edits, commits, pushes, merges, comments on a pull
+  request or changes cloud or GitHub state; the reviewer's one write is the
+  out-of-scope issue (a REST `POST` to `repos/matabar/matabar/issues`, only for
+  an Out-of-scope finding, as `REVIEW.md` and its definition say). `tools`
+  cannot limit Bash to some commands, so both keep `Bash` and rely on the
+  project `permissions` (subagents inherit them: in default mode anything
+  outside `allow` prompts, and a deny wins) and on their instructions, which are
+  the only limit when the parent session runs in auto, `acceptEdits` or
+  `bypassPermissions` mode (the subagent takes the parent's mode); `Edit`,
+  `Write` and `NotebookEdit` are in `disallowedTools`. A session invokes one by
+  name (for example "use the reviewer subagent on pull request 151",
+  `@agent-reviewer`, or the Agent tool with `subagent_type` set to the name);
+  Claude Code watches `.claude/agents/` and picks up a new or changed definition
+  without a restart. They point to `REVIEW.md` and this file instead of copying
+  rules; change a rule there, not in a definition.
 - **Nx Cloud**: The generated skills mention Nx Cloud features. They do not
   apply: this repo never connects to it.
 
