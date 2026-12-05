@@ -1,4 +1,4 @@
-// Cases for approval-gate.ts (AGENTS.md, "Claude Code hooks"; docs/infrastructure/approval-gate.md,
+// Cases for approval-gate.ts (docs/development/ai-agents.md, "Hooks"; docs/infrastructure/approval-gate.md,
 // "Approval gate"). Each command is piped into the hook as Claude Code's
 // PreToolUse input, as the real hook runs. "G": the hook must ask; "A": it
 // must give no decision; "P": it must allow (only the reviewer subagent's

@@ -1,5 +1,5 @@
-// Shared helpers for the Claude Code hooks in this directory (see AGENTS.md,
-// "Claude Code hooks"). Hooks run on Bun, never Node, read nothing but their
+// Shared helpers for the Claude Code hooks in this directory (see
+// docs/development/ai-agents.md, "Hooks"). Hooks run on Bun, never Node, read nothing but their
 // stdin and the file being edited, and use no network.
 import {existsSync, realpathSync} from 'node:fs';
 import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path';
