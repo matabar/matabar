@@ -6,6 +6,8 @@
 #
 # Usage: shell-files.sh <tool> [args...]
 set -euo pipefail
+# Keep `set -e` inside command substitutions (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 listing="$(mktemp)"
 readonly listing
