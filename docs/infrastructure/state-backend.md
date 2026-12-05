@@ -54,7 +54,7 @@ to a new bucket made in code: `state_bucket` in `infra/live/prod/env.hcl`
 (`matabar-online-prod-tfstate`, named after the project id rather than a region;
 the old one is `old_state_bucket`, `matabar-prod-tfstate`), created by the
 bootstrap unit `infra/live/prod/gcp/europe-west4/bootstrap/tfstate` with the
-same module and settings as the old one. It takes three pull requests:
+same module and settings as the old one. It takes four pull requests:
 
 1. **New bucket (done, #255).** The unit creates the bucket, and
    `bootstrap/github-wif` gives the plan and apply identities the same grants on
@@ -91,8 +91,10 @@ same module and settings as the old one. It takes three pull requests:
    removed units, which Deploy never destroys.
 
 3. **Retire (this step).** The old bucket loses its CI grants and is deleted in
-   code; see below. A last pull request then deletes its unit and the
-   `europe-west3/` tree.
+   code; see below.
+4. **Clean up.** Once the owner has destroyed the bucket, a last pull request
+   deletes its unit, `old_state_bucket`, the `europe-west3/` tree and the
+   one-off `infra:state-move` target.
 
 ## Retiring the old bucket
 
