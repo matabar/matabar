@@ -5,6 +5,8 @@
 # them, so this refuses CI like infra:tg. Extra arguments go to every unit's
 # command (for example -refresh-only). Stops at the first unit that fails.
 set -euo pipefail
+# Keep `set -e` inside command substitutions (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 if [[ -n "${CI:-}" ]] && [[ "${CI}" != false ]]; then
   echo "infra:bootstrap-* is for local use. The bootstrap units never run in CI." >&2
