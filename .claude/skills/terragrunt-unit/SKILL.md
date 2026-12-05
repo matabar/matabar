@@ -24,15 +24,15 @@ names moves or is renamed, in the same pull request.
 
 - `AGENTS.md`, "Infrastructure Conventions": every bullet applies to a unit. In
   particular "Infrastructure as code, one exception", "Bootstrap Tier", "Apply
-  Order", "Dependency mocks", "Bootstrap outputs", "Live Layout" and "Unit
-  selection".
+  Order", "Dependency mocks", "Bootstrap outputs" and "Live Layout".
 - `AGENTS.md`, "Code Style & Conventions" (naming, `infra:fmt-fix`, the `infra`
   Nx targets) and "Workflow & Git" (branch, scope `infra`, one concern per pull
   request).
 - `docs/infrastructure/`: `index.md` ("Directory structure"),
   `state-backend.md`, `bootstrap.md` ("Terragrunt dependencies"),
-  `outside-code.md`, and the page of the stack you touch (for example
-  `cloud-run-service.md`, `dns.md`, `github-repositories.md`).
+  `outside-code.md`, `plan-deploy-drift.md` ("Unit selection"), and the page of
+  the stack you touch (for example `cloud-run-service.md`, `dns.md`,
+  `github-repositories.md`).
 
 ## 2. Decide where the unit goes
 
@@ -60,12 +60,13 @@ comments.
 - Every `dependency` that feeds `inputs` has `mock_outputs` for each output it
   reads and the allowed commands from "Dependency mocks".
 - A unit that cannot run in CI skips itself with an `exclude` block keyed on an
-  environment variable ("Unit selection").
+  environment variable (`docs/infrastructure/plan-deploy-drift.md`, "Unit
+  selection").
 - Something that already exists is adopted with an `import` block, never
   recreated or fixed by hand ("Infrastructure as code, one exception").
 - No hand-written unit selection in workflows; the Git filter in
-  `.github/workflows/terragrunt-run.yml` picks the new unit up ("Unit
-  selection").
+  `.github/workflows/terragrunt-run.yml` picks the new unit up
+  (`docs/infrastructure/plan-deploy-drift.md`, "Unit selection").
 
 ## 4. Find what the unit needs from elsewhere
 

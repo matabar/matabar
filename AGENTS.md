@@ -343,94 +343,6 @@ mistake made twice is added here in the same pull request that fixes it):
   units in `dependencies` and take the runtime and deploy service account
   addresses from `env.hcl`. OpenTofu owns the Cloud Run service and ignores its
   image; the deploy workflow owns the running image.
-- **Unit selection**: Terragrunt's native Git filter picks the units to plan and
-  apply, set as `TG_FILTER=...[<base>...HEAD]` in
-  `.github/workflows/terragrunt-run.yml` (pull request base SHA; on `main`, the
-  commit of the last successful Deploy run, found by the unprivileged `base` job
-  of `deploy.yml`, never `github.event.before`, so a cancelled, failed or
-  rejected run's units are not lost (#239); empty for the daily drift plan,
-  manual Deploy runs and a push with no earlier successful run, which cover
-  every unit). Never reintroduce hand-written selection logic or mix a Git
-  filter with path filters (that can run a unit twice). Never pass
-  `--filter-allow-destroy`: removed units are excluded, and destroying one is a
-  manual decision. Tooling, `flake.nix` or `flake.lock` changes select no unit;
-  `validate` covers them and the daily drift plan is the full-plan safety net.
-  Units skip themselves in CI with an `exclude` block keyed on an environment
-  variable (`CI` for bootstrap units, `GITHUB_TOKEN` for the GitHub unit), on
-  `plan` and `apply` only, so `validate` covers every unit.
-  `.github/scripts/terragrunt-ci.sh` only sets the `changes` and `destroys`
-  outputs and renders `plan.md`; keep it that small. It runs through
-  `nx run infra:plan|apply`, which first runs `require-workload-identity.sh`.
-- **PR Checks**: `.github/workflows/pr-checks.yml` starts with a `changes` job
-  that runs `nx show projects --affected` (script `nx-affected-projects.sh`) and
-  outputs the affected projects as JSON; other jobs use it in `if:`. Affected
-  detection is Nx's: a project is affected by files under its root and by its
-  `inputs` (shared named inputs in `nx.json`: `flake.nix` and `flake.lock`, CI
-  config under `.github/`, `nx.json`; `home` also takes `package.json`, the
-  shared TypeScript and ESLint configuration and `docs/` (served at `/docs`);
-  any lockfile change affects every project; the root `repo` project owns the
-  files outside the other projects, such as `.github/`, `.claude/` and the root
-  docs, and also takes every `*.sh` as input). The `title` job checks the pull
-  request title (see Commits); the `branch` job checks the branch name (see
-  Branching). Each check is its own job (`fmt`, `validate`, `tflint`, `trivy`,
-  `lint`, `typecheck`, `test`, `build`, `image`, `links`) running
-  `nx affected -t <target>`. Base: the merge base with the pull request's
-  target. The workflow runs on `pull_request` only, never on branch pushes (they
-  would repeat the run on the same commit); an `edited` event that changes
-  neither title nor base branch (a body edit) uses its own concurrency group, so
-  it never cancels a run that checks a commit; a title or base change cancels
-  and replaces the run like a new commit. `plan` needs only `changes` and
-  `nx-config`, so it runs beside the other checks; a failing check still fails
-  `ci`. Project jobs skip when unaffected. Every job must be listed in the
-  `needs` of the final `ci` job, and in its `allowed-skips` if it may skip;
-  `changes`, `branch` and `nx-config` must run, so they are not in
-  `allowed-skips`. `ci` always runs and fails on any failed or cancelled job, or
-  on a skipped job that is not allowed to skip. The `links` job is advisory only
-  (external links, checked on the prerendered HTML after a build). The `image`
-  job builds the `apps/home` container and fails if the `oven/bun` tag in the
-  Dockerfile differs from the dev shell's Bun, if it does not serve the page, if
-  the page lacks a security header, if the `/__/auth/` helper gets them, if
-  `security.txt` lacks its `Contact` or `Expires`, if a `/docs` page is not
-  served, if `/api/search` finds nothing, or if it holds a real Node (a `node`
-  that is not the symlink to Bun). `ci` is the only required status check of the
-  `protect-main` ruleset (`required_checks`); never add individual job names
-  there. Only `plan-comment` may write to the PR; fork PRs get no cloud
-  credentials (the `plan` job condition stays). The `nx-config` job runs
-  `check-nx-config.sh` and is part of `ci`.
-- **Nx in credentialed jobs**: `terragrunt-run.yml` (plan and apply) runs Nx
-  with cloud credentials. These rules are mandatory:
-  1. No Nx in jobs that run untrusted code: fork PRs get no credentials.
-  2. A credentialed job runs only `nx run <project>:<target>`; never
-     `nx affected`, `show`, `graph` or `import`, and no `nrwl/nx-set-shas`
-     (`setup-nx` input `set_shas: "false"`; Deploy's base revision comes from
-     `nrwl/nx-set-shas` in its own `base` job, which has no cloud credentials
-     and runs no Nx). Unit selection stays Terragrunt's Git filter; the "is
-     infra affected" gate stays in the unprivileged `changes` job.
-  3. `bun install --frozen-lockfile --ignore-scripts` (inside `setup-nx`) runs
-     before authentication; nothing installs or updates Nx afterwards.
-  4. Authentication comes last: Google auth and the App token run after the
-     install and right before the single `nx run` step.
-  5. No Nx side state: `NX_NO_CLOUD=true`, `NX_DAEMON=false`,
-     `NX_LOAD_DOT_ENV_FILES=false`, `--skip-nx-cache`,
-     `--loadDotEnvFiles=false`, no cache restore step. `nx.json` has no
-     `plugins`, `tasksRunnerOptions`, `nxCloudId`, `nxCloudAccessToken`,
-     `nxCloudUrl`, `nxCloudEncryptionKey`, `extends`, `cacheDirectory` or `sync`
-     (the `nx-config` job enforces it, and the credentialed `plan` job needs
-     it).
-  6. Permissions stay `contents: read`, `id-token: write`; the step gets no
-     token beyond the GitHub App token: the plan App for plan (its key a
-     `github-plan` environment secret, so only `main` reads it; pull request
-     plans get no GitHub token), the apply App, whose key is a `production`
-     environment secret, for apply (`docs/infrastructure/outside-code.md`,
-     "GitHub Apps"). No personal access token.
-  7. Apply runs only on `main` (push or manual dispatch), in the `production`
-     environment, from the code that merged, and only when the plan job's plan
-     destroys and replaces nothing, unless a manual run sets `allow_destroy`. No
-     human approval: never add a step that applies without that guard.
-  8. The workflow step is `bun --bun nx run infra:<mode>` plus `env`; logic
-     lives in the target and `terragrunt-ci.sh`. No Nx cache is shared between
-     jobs (`.nx/` stays on the runner). Never connect Nx Cloud
-     (`neverConnectToCloud` in `nx.json`).
 - **Secrets**: Never commit `*.tfstate`, `*.tfvars`, `.env`, PEM files, or
   credential JSON. There is no VM and no SSH key in this repo. Agents must not
   read or edit them either: the `permissions.deny` rules in
@@ -458,67 +370,36 @@ mistake made twice is added here in the same pull request that fixes it):
 
 ## CI Workflows
 
-- **Use published actions**: Workflows configure existing, well-maintained
-  published actions (`with`, `env`). Write custom code only when no suitable
-  action exists.
-- **No inline logic**: Custom code lives in `.github/scripts/` (or a local
-  action under `.github/actions/`), never inline. No workflow step has a
-  multi-line `run` block, inline `actions/github-script` code, or shell logic
-  such as `||` fallbacks; a step names a script or action and passes inputs.
-  Expressions (`||`, `==`) in `env` and `with` are configuration and fine.
-- **Application deploy**: `.github/workflows/deploy-home.yml` builds, pushes and
-  deploys `apps/home` with published actions only (`google-github-actions/auth`
-  and `deploy-cloudrun`, `docker/*`), as the deploy service account over
-  Workload Identity Federation. No Nx and no repository code run in that
-  credentialed job beyond the Docker build, and the trigger is `push` to `main`
-  or `workflow_dispatch`, never `pull_request_target`. The file name is part of
-  the identity's trust (`deploy_workflow` in `infra/modules/gcp/github-wif`).
-  Rollback is the same workflow: a `workflow_dispatch` with `image_tag` (an
-  earlier commit SHA) skips the checkout and build and redeploys that existing
-  image; it never pins traffic (`revision_traffic`/`tag_traffic`), so the latest
-  revision always takes all traffic and OpenTofu sees no drift (see
-  `docs/apps/home.md`, "Roll back").
-- **Local actions**: A composite `action.yml` follows the same rule: it calls
-  published actions or a script, not inline shell.
-- **Adopting an action**: Pin it to a full commit SHA with a version comment
-  (Dependabot's `github-actions` entry keeps it current; it scans
-  `.github/workflows` and, through the `/.github/actions/*` glob, every local
-  composite action, so a new one needs no `dependabot.yml` change), give the job
-  minimal permissions, and pass secrets or cloud credentials only to the
-  official action for that purpose.
-- **Tools**: One dev shell defines every tool (bun, opentofu, terragrunt,
-  tflint, trivy, lychee, shellcheck, shfmt, markdownlint-cli2): `flake.nix` at
-  the root, with versions pinned by `flake.lock` (nixpkgs-unstable; a version is
-  whatever that revision ships; inside the dev shell, local and CI versions are
-  identical, and a tool installed outside it is unsupported and may differ in
-  any way). Dependabot's `nix` ecosystem bumps `flake.lock`, which moves all
-  tools at once. Locally, `nix develop` or direnv (`.envrc` is `use flake`,
-  needs nix-direnv) puts them on the `PATH`; Nix is a contributor requirement
-  and CI is the arbiter. CI installs upstream Nix with
-  `cachix/install-nix-action` and loads the dev shell with
-  `nicknovitski/nix-develop` inside `setup-nx`, with no Nix cache anywhere. The
-  `oven/bun` tag in `apps/home/Dockerfile` equals the Bun of the dev shell:
-  `apps/home/scripts/check-bun-tag.sh`, the first step of `nx run home:image`,
-  fails on a difference, and Dependabot ignores `oven/bun` (the `nix` entry
-  moves the Bun, the tag follows by hand). `flake.nix` and `flake.lock` are in
-  the `default` Nx input, so a change affects every project. Nx comes from the
-  root `bun.lock` via `bun install --frozen-lockfile --ignore-scripts`. **Bun,
-  not Node**: `bun --bun nx` ("Start here") because the `#!/usr/bin/env node`
-  shebang would otherwise pick the `node` preinstalled on runners and developer
-  machines. `--bun` works from any directory (`bunfig.toml` does not) and
-  `BUN_OPTIONS: "--bun"` in `pr-checks.yml` is a safety net only. The
-  `.github/actions/setup-nx` composite installs Nix and the dev shell and Nx
-  and, unless `set_shas` is `"false"`, sets the Nx base and head with
-  `nrwl/nx-set-shas`.
-- **CI skill**: `.claude/skills/ci-workflow/SKILL.md` is a checklist for adding
-  or changing a workflow, job, step, composite action or CI script. It points to
-  the rules in this section, in "PR Checks", "Nx in credentialed jobs" and "Unit
-  selection" and in the `docs/` pages, and never restates them. If the skill and
-  these files disagree, the files win. Change a rule here, not in the skill;
-  update the skill only when a section it names moves or is renamed, in the same
-  pull request. It is advisory; the `ci` jobs (including `nx-config`) and review
-  stay the backstop. Agents that do not load Claude Code skills read it as a
-  plain checklist.
+Before changing anything under `.github/` (a workflow, job, step, composite
+action or CI script), load the `ci-workflow` skill
+(`.claude/skills/ci-workflow/SKILL.md`): it lists the pages that hold the full
+rules, which are `docs/development/nx-and-checks.md` (pull request checks,
+"Workflow rules"), `docs/infrastructure/plan-deploy-drift.md` (unit selection,
+Deploy, "Nx in credentialed jobs") and `docs/apps/home.md` ("Deploy", "Roll
+back"). Read them only for such a change. These invariants hold for every task,
+because a change elsewhere can break them too:
+
+- **Required check**: `ci` is the only required status check of the
+  `protect-main` ruleset; never add a job name to its `required_checks`. A new
+  job goes in the `needs` of `ci`.
+- **No inline logic**: custom code lives in `.github/scripts/` or a local
+  action, never in a multi-line `run`, inline `actions/github-script` code or a
+  shell `||` fallback in a step.
+- **Pinned actions**: workflows configure published actions, each pinned to a
+  full commit SHA with a version comment.
+- **Nx in credentialed jobs**: where Nx runs in a job that holds cloud
+  credentials (`terragrunt-run.yml`), it runs only as
+  `bun --bun nx run <project>:<target>`, after the install and with
+  authentication last; never `nx affected`, `show` or `graph`, and never Nx
+  Cloud.
+- **Tools**: one dev shell (`flake.nix`, pinned by `flake.lock`) defines every
+  tool, locally and in CI, and Nx runs on Bun (`bun --bun nx`), never Node.
+- **CI skill**: the `ci-workflow` skill is an advisory checklist that points to
+  the pages above and never restates them; if they disagree, the pages win.
+  Change a rule in its page, not in the skill, and update the skill in the same
+  pull request when a page or section it names moves. The `ci` jobs (including
+  `nx-config`) and review stay the backstop. Agents that do not load Claude Code
+  skills read it as a plain checklist.
 
 ## Workflow & Git
 
