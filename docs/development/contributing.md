@@ -57,8 +57,8 @@ The [Shell Style Guide](https://google.github.io/styleguide/shellguide.html) for
 
 The
 [Markdown Style Guide](https://google.github.io/styleguide/docguide/style.html)
-for hand-written `*.md` (not the generated `.agents/` skills or the Nx block of
-`CLAUDE.md` and `AGENTS.md`):
+for hand-written `*.md` (not the generated Nx skills under `.agents/skills` or
+the Nx block of `CLAUDE.md` and `AGENTS.md`):
 
 - `repo:lint` runs markdownlint-cli2 (rules in `.markdownlint-cli2.jsonc`) and
   `repo:fmt` runs Prettier with the 80-column wrap in `.prettierrc.json`;
