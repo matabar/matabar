@@ -101,12 +101,6 @@ mistake made twice is added here in the same pull request that fixes it):
   its own getopt does (grouped short options, attached and optional values,
   long-option prefixes) and test each form.
 
-## Core Principles
-
-- **Agent-First**: This file is the primary source of truth for AI agent
-  behavior in this repo.
-- **Strict Compliance**: All instructions here are mandatory.
-
 ## Planning & Strategy
 
 - **Intent lives in GitHub issues**: The GitHub issue is the source of truth for
@@ -251,7 +245,6 @@ mistake made twice is added here in the same pull request that fixes it):
     `docs/apps/home.md`, "Docs"): each page starts with its `#` title and no
     frontmatter, links are relative to the file as GitHub reads them, and
     `docs/meta.json` orders the top level of the sidebar.
-  - Plan documentation updates as first-class citizens in every task.
 
 ## Infrastructure Conventions
 
@@ -343,13 +336,10 @@ mistake made twice is added here in the same pull request that fixes it):
   for ordering.
 - **Monorepo**: `matabar/matabar` holds infrastructure (`infra/`) and the site
   (`apps/home/`, a Next.js app on Bun; its image goes to Cloud Run).
-  `matabar.online` and `www` (which redirects to the apex) are served by that
-  Cloud Run service through domain mappings in `europe-west4`; there is no other
-  host (the former static hosting and the `home.matabar.online` preview address
-  were retired in phase 2 of #64). The former `personal-infra` and
-  `matabar.online` repositories are retired; do not recreate them. Their
-  resources were forgotten from the GitHub unit's state (`removed` blocks, since
-  dropped); never reuse those addresses.
+  `matabar.online` and `www` (which redirects to the apex) are served only by
+  that Cloud Run service through domain mappings in `europe-west4`. The retired
+  `personal-infra` and `matabar.online` repositories are not recreated, and
+  their resource addresses are never reused.
 - **Repository Layout**: The root holds only repo-wide files (`.github/`,
   `AGENTS.md`, `CLAUDE.md`, `README.md`, `REVIEW.md`, `docs/`, `CODEOWNERS`,
   `flake.nix`, `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`,
