@@ -433,8 +433,8 @@ because a change elsewhere can break them too:
     `ci` is green on that head. A pull request that falls behind `main` waits
     until it is updated this way. The merge queue is not used because GitHub
     offers it only to organization-owned repositories (#224). Use these
-    subagents, not an ad hoc reviewer brief (Nx Agent Support, "Repository-owned
-    subagents"). A session that cannot load them gives a fresh general subagent
+    subagents, not an ad hoc reviewer brief (`docs/development/ai-agents.md`,
+    "Subagents"). A session that cannot load them gives a fresh general subagent
     the definition text and `REVIEW.md`, and says so in the pull request.
   - **Stack dependent work**. Branch from the previous PR and target that
     branch. Independent work branches from `main`.
@@ -520,167 +520,41 @@ because a change elsewhere can break them too:
 
 ## Nx Agent Support
 
-- **Official setup**: Claude Code is the only AI tool configured in this repo.
-  `nx configure-ai-agents` set it up (`.claude/settings.json` enables the `nx`
-  plugin from `nrwl/nx-ai-agents-config`, which brings the Nx MCP server), and
-  the shared Nx skills it wrote to `.agents/skills` are kept. Nothing for other
-  agents is committed: no `.codex/`, `.cursor/`, `.gemini/`, `.opencode/`,
-  `opencode.json`, `GEMINI.md` or Copilot files under `.github/`, and
-  `.gitignore` lists those paths (with `.github/copilot-instructions.md`) so a
-  stray run cannot add them back. Nx has no setting that limits the agents; it
-  writes files only when `configure-ai-agents` runs, and in its automatic mode
-  it updates only agents that are already configured plus the agent it detects.
-  So refresh with
-  `bun --bun nx configure-ai-agents --agents claude --no-interactive` and check
-  with `bun --bun nx configure-ai-agents --agents claude --check`; never run it
-  without `--agents claude`, since the interactive prompt offers every agent. Nx
-  writes `.agents/skills` only for Codex, Cursor or Gemini, so the Claude
-  refresh leaves it as committed: those skills are a frozen snapshot on purpose,
-  kept as the owner asked, and no command refreshes or checks them. Only the
-  skills useful here are kept (`nx-workspace` and `link-workspace-packages`);
-  #265 removed the rest and gives the reason for each: `monitor-ci`,
-  `nx-cloud-api`, `nx-cloud-cache-investigator` and `nx-cloud-ci-failure-review`
-  need Nx Cloud (`neverConnectToCloud`); `nx-plugins` and `nx-import` add
-  `plugins` to `nx.json`, which `check-nx-config.sh` refuses; `nx-generate`
-  needs plugin generators, and projects are added by hand
-  (`docs/development/adding-a-project.md`); `nx-run-tasks` repeats Commands with
-  `npx`. Do not restore them. **Project permissions**: `.claude/settings.json`
-  is no longer only generated content. Its `permissions` block is hand-written:
-  `allow` pre-approves the read-only and local-check loop (`bun run check` and
-  `bun run check:all`, the two merged `bun --bun nx affected` and `run-many`
-  check commands from Commands, the exact `bun --bun nx` check commands for each
-  tool group and each project's check targets by name, `nx show`, a few exact
-  read-only `git` commands such as `git status` and `git diff` with no
-  arguments, the `gh` view, list, diff and checks subcommands, and the reviewer
-  subagent's REST reads: `gh api -X GET` on this repository's pull requests,
-  issues, issue lists and check runs). `bun run check` and `bun run check:all`
-  only run the two Nx commands; they install nothing. `ask` makes those `gh api`
-  rules prompt again when the rest of the line sets another method or another
-  host, adds a header, or reads a local file into the request (`-F`, `--field`,
-  `--input`), because `*` in a Bash rule matches any text. The reviewer's issue
-  `POST` has no allow rule: the approval gate allows that exact call itself and
-  asks for every other shape (Approval gate under Infrastructure Conventions).
-  `deny` is the secret-file list under Secrets. Nothing else that installs, and
-  nothing that applies, deploys, pushes, merges or changes cloud or GitHub state
-  is allowed: no `infra:plan`, `infra:apply`, `infra:tg`, bootstrap or `fmt-fix`
-  target, no wildcard `nx run`, no other `gh api` call, no `gcloud` or
-  `git push`, and no `git` wildcard (`git diff`, `log` and `show` take
-  `--output=<file>`, and `git diff --no-index` or `git blame --contents` print
-  any file, denied ones included). Allow only exact read-only or check commands;
-  Claude Code merges the lists with user and managed settings, and a deny
-  anywhere wins. Keep the block when refreshing the generated files. `CLAUDE.md`
-  holds only the `@AGENTS.md` import, inside the `nx configuration` markers: Nx
-  then writes its rules into `AGENTS.md` and leaves `CLAUDE.md` alone, so there
-  is one copy. **Node exception**: the only Node use is GitHub's own runtime for
-  JavaScript actions (`actions/checkout`, `google-github-actions/auth` and so
-  on), which this repo cannot replace. Do not hand-edit the generated files or
-  the block between the `nx configuration` markers below (the `protect-files`
-  hook refuses such edits).
-- **Claude Code hooks**: Deterministic guardrails behind the skills, registered
-  in the `hooks` block of `.claude/settings.json` (hand-written, like
-  `permissions`; keep it when refreshing the generated files). Each hook is one
-  Bun script under `.claude/hooks/<name>.ts` (shared helpers in
-  `.claude/hooks/lib.ts`), started through `.github/scripts/dev-shell.sh`, never
-  Node and never inline shell in the settings. Hooks are fast and file-scoped,
-  use no network (the hook scripts themselves; the `dev-shell.sh` launcher may
-  download the dev shell on a cold call), read only their input and the file
-  being edited (never a secret file's contents), and fail open: a crash exits 1,
-  which Claude Code reports but does not block on, so a broken hook never stops
-  legitimate work (the `permissions.deny` rules stay the backstop for secrets).
-  The one exception is the approval gate, which fails safe: its settings entry
-  has `"onFailure": "block"`, so a crash, a timeout or a missing Bun blocks the
-  `Bash` call, and an error in its own analysis blocks a command that mentions a
-  gated tool. The settings start each hook as
-  `.github/scripts/dev-shell.sh bun <script>`: inside the dev shell
-  (`MATABAR_DEV_SHELL`, set by `flake.nix`, also under direnv) it runs the dev
-  shell's `bun` directly; outside it, with `nix` on the PATH, it enters
-  `nix develop` first (about 0.2 s, about 1 s on the first call after tracked
-  files change; Nix with flakes turned off fails there), so a session started
-  outside the dev shell needs no global Bun and gets the pinned tools (after a
-  fresh clone or a `flake.lock` bump, run `nix develop` once first: building the
-  shell can outlast a hook's 10 s timeout, and the approval gate then blocks
-  that call); with neither, it falls back to whatever `bun` the PATH has, and
-  without one every edit shows a hook error and the hooks are off (the approval
-  gate then blocks every `Bash` call). A checkout is recognised by `nx.json`,
-  `AGENTS.md` and `infra/root.hcl` together, so other repositories on disk are
-  not affected. Today: `protect-files.ts` (`PreToolUse` on `Edit`, `MultiEdit`,
-  `Write`, `NotebookEdit`) denies, with a reason, edits to the secret-file list
-  under Secrets (anywhere on disk), to the generated Nx skills
-  (`.agents/skills/nx-workspace/` and `.agents/skills/link-workspace-packages/`,
-  also when reached through the `.claude/skills` symlink) and to the block
-  between the `nx configuration` markers in the root `AGENTS.md` and
-  `CLAUDE.md`; edits elsewhere in those two files, `.claude/settings.json`, the
-  repository-owned skills and every other file pass. `format-hcl.ts`
-  (`PostToolUse` on `Edit`, `MultiEdit`, `Write`) formats an edited
-  `infra/**/*.tf` or `*.hcl` file through `nx run infra:fmt-fix --files=<file>`
-  (from the repository root, with the tools on the `PATH`), so only that file
-  changes (a path with characters outside letters, digits, `.`, `_`, `-` and `/`
-  is skipped, because the target single-quotes the path for the shell and a
-  quote in a name would end that quoting before the target's own refusal runs;
-  the pre-commit hook skips such paths for the same reason); a formatting error
-  goes back to Claude and never undoes the edit. `approval-gate.ts`
-  (`PreToolUse` on `Bash`) parses the command as shell (chains, pipes,
-  subshells, `$(...)`, quoting, `env`/`sudo`/`xargs`-style wrappers,
-  `bun --bun`, `sh -c`, `eval`; for `nix`, `nix-shell` and `direnv`, whose forms
-  are too many to parse, it checks every command the line could run instead and
-  asks when the line names a gated tool and a changing verb, see
-  `docs/infrastructure/approval-gate.md`) and answers `ask` for a gated command
-  (see Approval gate under Infrastructure Conventions), `deny` in
-  `bypassPermissions` and `dontAsk` mode, and `allow` in every mode for one
-  exact command only, the reviewer's issue filing, checked on the raw line
-  before the parse and only inside the `reviewer` subagent; when part of a
-  command cannot be parsed or the program is computed, it asks if the command
-  mentions a gated tool. Apart from the four repository scripts
-  (`terragrunt-bootstrap.sh`, `terragrunt-local.sh`, `terragrunt-ci.sh`,
-  `state-move.sh`) and aliases or functions defined in the same line, it does
-  not follow scripts, aliases or programs the command runs. The other hooks see
-  only Claude Code's file tools: a file written through `Bash` is not checked,
-  and no hook sees commands run outside the `Bash` tool (the user's own
-  terminal, MCP tools). A hook is not a permission rule: the formatting hook
-  runs the scoped `fmt-fix` target even though `permissions.allow` does not list
-  it. A new hook adds a script and a `hooks` entry, and is tested by piping
-  sample hook input (one allowed and one blocked case at least; the approval
-  gate keeps at least 15 of each in `.claude/hooks/approval-gate.test.ts`, run
-  with `bun test ./.claude/hooks/approval-gate.test.ts` on every change to it)
-  into the script; the `repo` project's `fmt` target formats them with Prettier,
-  and nothing else checks them (no `lint` or test target).
-- **Repository-owned skills**: Every skill lives under
-  `.agents/skills/<name>/SKILL.md`, the shared skills directory that other
-  agents read: the repository's own (today `terragrunt-unit` and `ci-workflow`)
-  beside the Nx ones. Claude Code reads skills only from `.claude/skills`, so
-  `.claude/skills` is a committed symlink to `../.agents/skills` (Claude Code
-  loads a project skills symlink that points inside the project) and holds
-  nothing else; add a skill under `.agents/skills`, never in place of the link.
-  `nx configure-ai-agents` cannot overwrite them: the Claude refresh never
-  writes `.agents/skills`, and the Codex, Cursor or Gemini copy (never run here)
-  writes only Nx's own skill names, so a repository skill never takes an Nx
-  skill's name. Only the two Nx skills are treated as generated (by the
-  `protect-files` hook, the Prettier, markdownlint and ESLint ignores and
-  review); the repository's own skills are hand-written and checked like any
-  other Markdown. A skill points to the rule's source (`AGENTS.md`, a `docs/`
-  page) instead of copying it.
-- **Repository-owned subagents**: Claude Code subagents for this repository live
-  under `.claude/agents/<name>.md` (today `reviewer` and `verifier`). Each has a
-  `name`, a `description` that says when to use it, and a `tools` list limited
-  to what the job needs: `reviewer` reads the pull request and the repository
-  (the read-only `gh` and `git` commands that `permissions.allow` lists, plus
-  the REST reads its definition names); `verifier` runs only the check commands
-  that `permissions.allow` lists, plus the REST pull request reads its
-  definition names. Neither edits, commits, pushes, merges, comments on a pull
-  request or changes cloud or GitHub state; the reviewer's one write is the
-  out-of-scope issue (a REST `POST` to `repos/matabar/matabar/issues`, only for
-  an Out-of-scope finding, as `REVIEW.md` and its definition say). `tools`
-  cannot limit Bash to some commands, so both keep `Bash` and rely on the
-  project `permissions` (subagents inherit them: in default mode anything
-  outside `allow` prompts, and a deny wins) and on their instructions, which are
-  the only limit when the parent session runs in auto, `acceptEdits` or
-  `bypassPermissions` mode (the subagent takes the parent's mode); `Edit`,
-  `Write` and `NotebookEdit` are in `disallowedTools`. A session invokes one by
-  name (for example "use the reviewer subagent on pull request 151",
-  `@agent-reviewer`, or the Agent tool with `subagent_type` set to the name);
-  Claude Code watches `.claude/agents/` and picks up a new or changed definition
-  without a restart. They point to `REVIEW.md` and this file instead of copying
-  rules; change a rule there, not in a definition.
+The setup of Claude Code here (the Nx plugin, the `permissions` and `hooks`
+blocks of `.claude/settings.json`, the skills and the subagents) is described in
+[`docs/development/ai-agents.md`](docs/development/ai-agents.md). Read that page
+before you change `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`,
+`.agents/skills/` or the Nx agent files, or when a hook or a permission prompt
+blocks you and you need to know why. The rules every task needs:
+
+- **Claude Code only**: Refresh the Nx agent files only with
+  `bun --bun nx configure-ai-agents --agents claude --no-interactive` (check
+  with `--check`), never without `--agents claude`, and commit no files for
+  other agents. The Nx skills under `.agents/skills` are a frozen snapshot: do
+  not restore the ones #265 removed.
+- **Generated files**: Do not hand-edit `.agents/skills/nx-workspace/`,
+  `.agents/skills/link-workspace-packages/` or the block between the
+  `nx configuration` markers in `AGENTS.md` and `CLAUDE.md` (the `protect-files`
+  hook refuses it). `CLAUDE.md` holds only the `@AGENTS.md` import. Keep the
+  hand-written `permissions` and `hooks` blocks of `.claude/settings.json` when
+  refreshing.
+- **Permissions**: Allow only exact read-only or check commands; never allow
+  something that installs, applies, deploys, pushes, merges or changes cloud or
+  GitHub state, and never a wildcard `nx run` or `git`. Secret files are denied
+  (Secrets).
+- **Hooks**: Each is a Bun script under `.claude/hooks/`, started through
+  `.github/scripts/dev-shell.sh`, never Node. A new hook, or a change to a hook
+  or a permission, updates `docs/development/ai-agents.md` in the same pull
+  request; a change to the approval gate also updates
+  `docs/infrastructure/approval-gate.md` and its tests
+  (`bun test ./.claude/hooks/approval-gate.test.ts`).
+- **Skills and subagents**: Repository skills go under
+  `.agents/skills/<name>/SKILL.md` (`.claude/skills` is a symlink to it; never
+  replace the link) and subagents under `.claude/agents/<name>.md` (`reviewer`,
+  `verifier`); they point to the rules instead of copying them.
+- **Node exception**: the only Node use is GitHub's own runtime for JavaScript
+  actions (`actions/checkout`, `google-github-actions/auth` and so on), which
+  this repo cannot replace.
 
 In the generated block below, "the workspace's package manager" means
 `bun --bun nx`; never `pnpm`, `npm exec`, `npx` or `bunx`.
