@@ -86,9 +86,10 @@ exist and for 90 days: restore promptly. Two consequences:
   `bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/projects/matabar-prod/project apply -refresh-only`;
   its hook then backs the state up. `infra:bootstrap-apply` stops at that first
   failure, so on a rebuild from nothing apply the units one by one with
-  `infra:tg` (project, then `bootstrap/tfstate`, then `bootstrap/github-wif`),
-  then the project unit's `apply -refresh-only`; use `infra:bootstrap-apply`
-  once the bucket exists.
+  `infra:tg` (project, then `europe-west3/bootstrap/tfstate`, then
+  `europe-west4/bootstrap/tfstate`, then `bootstrap/github-wif`, which grants on
+  both buckets), then the project unit's `apply -refresh-only`; use
+  `infra:bootstrap-apply` once the bucket exists.
 - Run these units only from the machine that holds their state. An apply from a
   fresh clone without the state file would try to create everything, fail, and
   overwrite the backup with a near-empty state (restore the previous object

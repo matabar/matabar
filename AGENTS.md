@@ -376,10 +376,13 @@ mistake made twice is added here in the same pull request that fixes it):
   (`projects/matabar-prod/` and `bootstrap/`) and, for Cloud Run (Cloud Run
   domain mappings are not offered in `europe-west3`), under
   `infra/live/prod/gcp/europe-west4/projects/matabar-prod/` with its own
-  `region.hcl`. Nothing under `europe-west3/` moves. Cloud Run units list the
-  bootstrap units in `dependencies` and take the runtime and deploy service
-  account addresses from `env.hcl`. OpenTofu owns the Cloud Run service and
-  ignores its image; the deploy workflow owns the running image.
+  `region.hcl`. The state bucket that replaces the `europe-west3` one is the
+  bootstrap unit `infra/live/prod/gcp/europe-west4/bootstrap/tfstate` (#253).
+  Nothing under `europe-west3/` moves until the switch pull request of #253.
+  Cloud Run units list the bootstrap units in `dependencies` and take the
+  runtime and deploy service account addresses from `env.hcl`. OpenTofu owns the
+  Cloud Run service and ignores its image; the deploy workflow owns the running
+  image.
 - **Unit selection**: Terragrunt's native Git filter picks the units to plan and
   apply, set as `TG_FILTER=...[<base>...HEAD]` in
   `.github/workflows/terragrunt-run.yml` (pull request base SHA; on `main`, the

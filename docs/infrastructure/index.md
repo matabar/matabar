@@ -72,7 +72,8 @@ repositories, including the private archive, have been deleted.
     sign-in for `matabar.online` (Identity Platform is global; the unit sits
     with the other project-wide units)
   - `infra/live/prod/gcp/europe-west4/region.hcl`: region of the Cloud Run units
-    (Cloud Run domain mappings are not offered in `europe-west3`)
+    (Cloud Run domain mappings are not offered in `europe-west3`) and of the new
+    state bucket unit
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/artifact-registry/`:
     Docker repository `home`
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home/`:
