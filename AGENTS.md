@@ -163,10 +163,11 @@ mistake made twice is added here in the same pull request that fixes it):
   `infra:apply`, `infra:fmt-fix`, `repo:fmt-fix` (shfmt in place), `infra:tg`
   (manual Terragrunt, refuses `CI=true`), `infra:bootstrap-plan` and
   `infra:bootstrap-apply` (the bootstrap units in apply order, local only,
-  refuse `CI=true`). These targets are the only definition of the commands:
-  change them there and keep the workflow a thin caller. **What stays outside
-  Nx** (the complete list): published actions (including `plan-comment`, the
-  drift issue steps, `title`, `ci`); install and bootstrap of the toolchain
+  refuse `CI=true`), `infra:state-move` (the one-off state move of #253, local
+  only, refuses `CI=true`). These targets are the only definition of the
+  commands: change them there and keep the workflow a thin caller. **What stays
+  outside Nx** (the complete list): published actions (including `plan-comment`,
+  the drift issue steps, `title`, `ci`); install and bootstrap of the toolchain
   (`cachix/install-nix-action`, `nicknovitski/nix-develop`, `bun install`, the
   `setup-nx` composite), since Nx is installed by it; the glue scripts
   `nx-affected-projects.sh`, `find-open-issue.sh`, `render-drift-issue.sh` and
@@ -822,20 +823,20 @@ mistake made twice is added here in the same pull request that fixes it):
   every mode for one exact command only, the reviewer's issue filing, checked on
   the raw line before the parse and only inside the `reviewer` subagent; when
   part of a command cannot be parsed or the program is computed, it asks if the
-  command mentions a gated tool. Apart from the three repository scripts
-  (`terragrunt-bootstrap.sh`, `terragrunt-local.sh`, `terragrunt-ci.sh`) and
-  aliases or functions defined in the same line, it does not follow scripts,
-  aliases or programs the command runs. The other hooks see only Claude Code's
-  file tools: a file written through `Bash` is not checked, and no hook sees
-  commands run outside the `Bash` tool (the user's own terminal, MCP tools). A
-  hook is not a permission rule: the formatting hook runs the scoped `fmt-fix`
-  target even though `permissions.allow` does not list it. A new hook adds a
-  script and a `hooks` entry, and is tested by piping sample hook input (one
-  allowed and one blocked case at least; the approval gate keeps at least 15 of
-  each in `.claude/hooks/approval-gate.test.ts`, run with
-  `bun test ./.claude/hooks/approval-gate.test.ts` on every change to it) into
-  the script; the `repo` project's `fmt` target formats them with Prettier, and
-  nothing else checks them (no `lint` or test target).
+  command mentions a gated tool. Apart from the four repository scripts
+  (`terragrunt-bootstrap.sh`, `terragrunt-local.sh`, `terragrunt-ci.sh`,
+  `state-move.sh`) and aliases or functions defined in the same line, it does
+  not follow scripts, aliases or programs the command runs. The other hooks see
+  only Claude Code's file tools: a file written through `Bash` is not checked,
+  and no hook sees commands run outside the `Bash` tool (the user's own
+  terminal, MCP tools). A hook is not a permission rule: the formatting hook
+  runs the scoped `fmt-fix` target even though `permissions.allow` does not list
+  it. A new hook adds a script and a `hooks` entry, and is tested by piping
+  sample hook input (one allowed and one blocked case at least; the approval
+  gate keeps at least 15 of each in `.claude/hooks/approval-gate.test.ts`, run
+  with `bun test ./.claude/hooks/approval-gate.test.ts` on every change to it)
+  into the script; the `repo` project's `fmt` target formats them with Prettier,
+  and nothing else checks them (no `lint` or test target).
 - **Repository-owned skills**: Skills written for this repository live under
   `.claude/skills/<name>/SKILL.md` (today `terragrunt-unit` and `ci-workflow`),
   never under `.agents/skills` or another generated directory, so
