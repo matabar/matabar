@@ -39,6 +39,15 @@ Conventions, "Local checks", and `docs/development/nx-and-checks.md`):
   plan lives in the pull request body"), with the versions of any local tool
   that differs from `flake.lock` (CI installs from it and stays the arbiter),
   and the `ci` check is green.
+- **Cloud-session exception for `home:image`**: a Claude Code cloud session
+  without Docker, or behind the outbound TLS-re-signing proxy (where the
+  Dockerfile's `bun install` fails with `SELF_SIGNED_CERT_IN_CHAIN`), cannot run
+  `home:image`. It runs every other target locally, states in the Verification
+  section that `image` was not run locally and why, and links the green `image`
+  job of the pull request's `ci` run for the exact head instead. No CA is added
+  to the Dockerfile or the published image, and the `image` target is not
+  weakened or skipped in CI; CI stays the arbiter. The exception covers `image`
+  only.
 - When a check or test fails, fix the code, not the test: never weaken, skip or
   delete a test, check or rule to make it pass. Change a test only when the
   intended behaviour changed, and say so in the plan.
