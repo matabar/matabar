@@ -103,7 +103,6 @@ mistake made twice is added here in the same pull request that fixes it):
   `gh api -X GET repos/matabar/matabar/pulls/<n>` (the reviewer's step 2, #181,
   and the verifier, #211).
 
-
 ## Planning & Strategy
 
 - **Intent lives in GitHub issues**: The GitHub issue is the source of truth for
