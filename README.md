@@ -16,9 +16,10 @@ The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`,
 `REVIEW.md`, `docs/`, `CODEOWNERS`, `flake.nix`, `flake.lock`, `.envrc`,
 `lefthook.yml`, `package.json`, `bun.lock`, `nx.json`, `CLAUDE.md`,
 `project.json`, `tsconfig.common.json`, `eslint.config.mjs`, `.prettierrc.json`,
-`.prettierignore`, `.editorconfig`, `.shellcheckrc`, `.gitignore`,
-`.env.example`). Each project lives in its own directory with a short README;
-the guides live under [`docs/`](docs/index.md). This file stays a map.
+`.prettierignore`, `.editorconfig`, `.shellcheckrc`, `.markdownlint-cli2.jsonc`,
+`.gitignore`, `.dockerignore`, `.env.example`). Each project lives in its own
+directory with a short README; the guides live under [`docs/`](docs/index.md).
+This file stays a map.
 
 | Path             | Project                                                                                                         | Docs                                                |
 | ---------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
