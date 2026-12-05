@@ -60,7 +60,8 @@ comments.
 - Every `dependency` that feeds `inputs` has `mock_outputs` for each output it
   reads and the allowed commands from "Dependency mocks".
 - A unit that cannot run in CI skips itself with an `exclude` block keyed on an
-  environment variable ("Unit selection").
+  environment variable (`docs/infrastructure/plan-deploy-drift.md`, "Unit
+  selection").
 - Something that already exists is adopted with an `import` block, never
   recreated or fixed by hand ("Infrastructure as code, one exception").
 - No hand-written unit selection in workflows; the Git filter in

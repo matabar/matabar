@@ -28,7 +28,8 @@ affects it. All tools come from one dev shell, so a change to `flake.nix` or
 `flake.lock` affects every project.
 
 Every pull request starts with a `changes` job: it runs
-`nx show projects --affected` and the other jobs read the result.
+`nx show projects --affected` (script `nx-affected-projects.sh`), outputs the
+affected projects as JSON, and the other jobs read it in their `if:`.
 `nrwl/nx-set-shas` supplies the base: the merge base with the target branch.
 Branch pushes run no checks (they would repeat the pull request's run on the
 same commit), so open a pull request, a draft if it is not ready, to get them. A
@@ -41,28 +42,80 @@ critical path. Each check is its own job (`fmt`, `validate`, `tflint`, `trivy`,
 `lint`, `typecheck`, `test`, `build`, `image`, `links`) running
 `nx affected -t <target>`, so a failure shows under its own name and unaffected
 jobs are skipped. A final `ci` job always runs (`re-actors/alls-green`). It
-fails when any job that ran failed or was cancelled, and passes when the listed
-jobs were skipped. It is the one check to require: a new check job is added to
-its `needs`. Two jobs check the conventions without Nx: `title` (the pull
-request title) and `branch` (the branch name).
+fails when any job that ran failed or was cancelled, or when a job that is not
+in its `allowed-skips` was skipped, and passes when the listed jobs were
+skipped. Every job goes in the `needs` of `ci`, and in `allowed-skips` only if
+it may skip; `changes`, `branch` and `nx-config` must run, so they are not
+there. `ci` is the only required status check of the `protect-main` ruleset
+(`required_checks`); never add an individual job name there. Two jobs check the
+conventions without Nx: `title` (the pull request title, see AGENTS.md,
+"Commits") and `branch` (the branch name, AGENTS.md, "Branching"). The
+`nx-config` job runs `check-nx-config.sh` (see
+[Nx in credentialed jobs](../infrastructure/plan-deploy-drift.md#nx-in-credentialed-jobs),
+rule 5). The `links` job is advisory only: it checks external links on the
+prerendered HTML after a build, and a failing link check never fails the job.
+Only `plan-comment` may write to the pull request, and fork pull requests get no
+cloud credentials (the `plan` job condition stays).
 
 **Every task through Nx.** Checks, plan, apply, formatting, manual Terragrunt
 and the site build are Nx targets. Plan and apply run in jobs that hold cloud
-credentials, so those jobs follow the rules in
-[AGENTS.md](../../AGENTS.md#ci-workflows) ("Nx in credentialed jobs"): install
-Nx before authentication, run one `nx run infra:<mode>` after it, no
+credentials, so those jobs follow
+[Nx in credentialed jobs](../infrastructure/plan-deploy-drift.md#nx-in-credentialed-jobs):
+install Nx before authentication, run one `nx run infra:<mode>` after it, no
 `affected`/`show`/`graph`, no Nx Cloud, daemon, cache or dotenv loading, and an
 `nx-config` job that rejects `plugins` in `nx.json`. The few tasks that stay
 outside Nx are listed under [Outside Nx](#outside-nx).
 
 Adding or changing a workflow, job or CI script: the Claude Code skill
-[`ci-workflow`](../../.claude/skills/ci-workflow/SKILL.md) walks the rules in
-[AGENTS.md](../../AGENTS.md#ci-workflows) and ends with the checks that cover
-`.github/`. It only points there; the rules stay in `AGENTS.md`.
+[`ci-workflow`](../../.claude/skills/ci-workflow/SKILL.md) walks the rules under
+[Workflow rules](#workflow-rules) below, on this page, in
+[Plan, deploy and drift](../infrastructure/plan-deploy-drift.md) and in
+[AGENTS.md](../../AGENTS.md#ci-workflows), and ends with the checks that cover
+`.github/`. It only points there; the rules stay in those pages.
 
 The infra jobs (and `plan / terragrunt`) are described in
 [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md), the site jobs
 in [home docs](../apps/home.md#checks).
+
+## Workflow rules
+
+These hold for every workflow, job, composite action and CI script under
+`.github/`; [AGENTS.md](../../AGENTS.md#ci-workflows) keeps a one-line summary
+of each.
+
+- **Use published actions.** Workflows configure existing, well-maintained
+  published actions (`with`, `env`). Write custom code only when no suitable
+  action exists.
+- **No inline logic.** Custom code lives in `.github/scripts/` (or a local
+  action under `.github/actions/`), never inline. No workflow step has a
+  multi-line `run` block, inline `actions/github-script` code, or shell logic
+  such as `||` fallbacks; a step names a script or action and passes inputs.
+  Expressions (`||`, `==`) in `env` and `with` are configuration and fine.
+- **Local actions.** A composite `action.yml` follows the same rule: it calls
+  published actions or a script, not inline shell.
+- **Adopting an action.** Pin it to a full commit SHA with a version comment.
+  Dependabot's `github-actions` entry keeps it current; it scans
+  `.github/workflows` and, through the `/.github/actions/*` glob, every local
+  composite action, so a new one needs no `dependabot.yml` change. Give the job
+  minimal permissions, and pass secrets or cloud credentials only to the
+  official action for that purpose.
+- **Credentialed jobs.** A job that holds cloud credentials or a GitHub App
+  token follows
+  [Nx in credentialed jobs](../infrastructure/plan-deploy-drift.md#nx-in-credentialed-jobs).
+  The site's deploy job is the other credentialed job; its rules (published
+  actions only, no Nx, never `pull_request_target`, a file name the deploy
+  identity trusts) are in [home docs](../apps/home.md#deploy).
+- **Tools.** One dev shell defines every tool, in CI too (see
+  [Run the checks locally](#run-the-checks-locally)). The
+  `.github/actions/setup-nx` composite installs Nix, loads the dev shell, runs
+  `bun install --frozen-lockfile --ignore-scripts` and, unless `set_shas` is
+  `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`, with no Nix
+  cache anywhere. Nx always runs as `bun --bun nx`, because the
+  `#!/usr/bin/env node` shebang would otherwise pick the `node` preinstalled on
+  runners and developer machines; `--bun` works from any directory
+  (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in `pr-checks.yml` is a
+  safety net only. The `oven/bun` tag in `apps/home/Dockerfile` follows the dev
+  shell's Bun by hand ([home docs](../apps/home.md#checks)).
 
 ## Outside Nx
 
