@@ -4,8 +4,10 @@
 export const siteUrl = 'https://matabar.online';
 export const siteName = 'matabar.online';
 
-// A neutral placeholder; the wording of the description belongs to #186.
-export const siteDescription = 'matabar.online';
+// Placeholder wording for the owner to edit; it is the page description, the
+// link preview text and the landing page's line under the title.
+export const siteDescription =
+  'A personal site by matabar: apps and docs that share one sign-in with Google.';
 
 // Public pages, as paths from the root. The sitemap lists these and then every
 // /docs page, which lib/docs-markdown.ts reads from the docs/ folder. To add a
