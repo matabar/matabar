@@ -13,6 +13,13 @@ const wwwRedirect = {
   permanent: true,
 };
 
+// "Register" is a likely guess; there is one sign-in page for both (#185).
+const registerRedirect = {
+  source: '/register',
+  destination: '/login',
+  permanent: false,
+};
+
 // The Firebase sign-in helper, served from our own domain (Firebase's
 // "redirect best practices", option 3): authDomain is matabar.online, so the
 // popup and its storage stay first-party and Google shows matabar.online.
@@ -48,7 +55,7 @@ const nextConfig: NextConfig = {
   images: {unoptimized: true},
   poweredByHeader: false,
   headers: async () => securityHeaderRules,
-  redirects: async () => [wwwRedirect],
+  redirects: async () => [wwwRedirect, registerRedirect],
   rewrites: async () => firebaseRewrites,
 };
 
