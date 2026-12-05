@@ -60,8 +60,8 @@ merge flow"). Keep it to review instructions; project context stays in
    judge on its own; dependent work is stacked.
 3. **Bugs**: logic errors, broken behaviour, wrong paths or names, a reference
    to a file, target, job or section that does not exist.
-4. **Security** (`AGENTS.md`, "Secrets", "Public repository", "CI Workflows";
-   `docs/infrastructure/plan-deploy-drift.md`, "Nx in credentialed jobs"):
+4. **Security** (`AGENTS.md`, "Every task" (Secrets, Public repository) and
+   "CI"; `docs/infrastructure/plan-deploy-drift.md`, "Nx in credentialed jobs"):
    - No secrets, state, keys or personal data (email addresses, IPs) in the
      diff, the body or commit messages.
    - IAM, permissions and tokens are not widened beyond the need; secrets go
@@ -72,7 +72,7 @@ merge flow"). Keep it to review instructions; project context stays in
      documented exception ("Infrastructure as code, one exception").
    - Tasks run through Nx on Bun, never Node or `npx` ("Local checks", "Tools");
      no inline workflow logic ("No inline logic").
-   - Generated agent files untouched ("Nx Agent Support").
+   - Generated agent files untouched ("Agent tooling").
    - The commit messages explain what changed and why in their body when the
      change is more than one line ("Commits"); the checks cover only the first
      line.

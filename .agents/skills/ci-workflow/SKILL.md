@@ -16,15 +16,15 @@ when_to_use:
 # Adding or changing a CI workflow
 
 This skill is a checklist, not a rulebook. The rules live in the `docs/` pages
-named below and in `AGENTS.md`, "CI Workflows", which keeps a one-line summary
-of the invariants; read the sections and pages it names and follow them as
-written. If this list and those files disagree, the files win. Change a rule
-there, not here; update this list only when a page or section it names moves or
-is renamed, in the same pull request.
+named below and in `AGENTS.md`, "CI", which keeps a one-line summary of the
+invariants; read the sections and pages it names and follow them as written. If
+this list and those files disagree, the files win. Change a rule there, not
+here; update this list only when a page or section it names moves or is renamed,
+in the same pull request.
 
 ## 1. Read the rules first
 
-- `AGENTS.md`, "CI Workflows": the invariants every task keeps.
+- `AGENTS.md`, "CI": the invariants every task keeps.
 - `docs/development/nx-and-checks.md`, "Workflow rules": every bullet applies
   ("Use published actions", "No inline logic", "Local actions", "Adopting an
   action", "Credentialed jobs" and "Tools"). The same page describes the pull
