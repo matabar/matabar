@@ -121,19 +121,18 @@ What the owner decided for each gap the inventory left open (2026-12-03):
 - **Registrar name servers** (gap 12): stay manual with the DS record (above).
 - **The state move to `europe-west4`**
   ([#253](https://github.com/matabar/matabar/issues/253)): before the switch
-  merged, the owner ran `infra:state-move` once, which copied every state object
-  to the new bucket with `gcloud storage cp` and moved the local state of the
-  project and `github-wif` units to their new directories (see
-  [State Backend](state-backend.md#moving-to-europe-west4)). It changes no cloud
-  resource; the buckets themselves are code. Retiring the old bucket copies its
-  objects into the state bucket once, from the destroy's `final_backup` hook
-  (`gcloud storage rsync`); the bucket's deletion itself is code (see
-  [State Backend](state-backend.md#retiring-the-old-bucket)).
+  merged, the owner ran a one-off local target once (since removed), which
+  copied every state object to the new bucket with `gcloud storage cp` and moved
+  the local state of the project and `github-wif` units to their new
+  directories. Retiring the old bucket copied its objects into the state bucket
+  once, from the destroy's hook (`gcloud storage rsync`). Neither changed a
+  cloud resource; creating and deleting the buckets was code (see
+  [State Backend](state-backend.md#moving-to-europe-west4)).
 - **Seeding the state of a new CI unit** (gap 14): the plan identity creates a
   new unit's empty state through two conditional custom roles (see
   [State Backend](state-backend.md)); no hand `init`.
 - **The bootstrap tier** (gap 15): stays local and owner-applied, backed up
   automatically, run in order by `infra:bootstrap-plan` /
   `infra:bootstrap-apply` (see [Bootstrap and cutover](bootstrap.md)); no
-  scheduled local plan. Its state moves only with its units' directories, by
-  `infra:state-move` for the one move of #253 (above).
+  scheduled local plan. Its state moves only with its units' directories, as in
+  the one move of #253 (above).

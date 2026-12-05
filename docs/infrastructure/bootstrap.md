@@ -62,19 +62,13 @@ The bootstrap units keep **local** state in these gitignored files:
 
 - <!-- markdownlint-disable-next-line MD013 --> `infra/live/prod/gcp/europe-west4/projects/matabar-prod/project/terraform.tfstate`
 - `infra/live/prod/gcp/europe-west4/bootstrap/tfstate/terraform.tfstate`
-- `infra/live/prod/gcp/europe-west3/bootstrap/tfstate/terraform.tfstate` (the
-  old state bucket, being retired; not in `infra:bootstrap-*`, see
-  [State Backend](state-backend.md#retiring-the-old-bucket))
 - `infra/live/prod/gcp/europe-west4/bootstrap/github-wif/terraform.tfstate`
 
 **The backup is automatic.** Each of these units has a Terragrunt `after_hook`
 (`backup_state`) that copies its `terraform.tfstate` to the same path under the
 `bootstrap-backup/` prefix of the state bucket,
 `gs://matabar-online-prod-tfstate` (for example
-`bootstrap-backup/bootstrap/github-wif/terraform.tfstate`; the retiring
-`europe-west3` state bucket unit uses
-`bootstrap-backup/retired/europe-west3/bootstrap/tfstate/terraform.tfstate`, see
-[State Backend](state-backend.md#retiring-the-old-bucket)) after every `apply`,
+`bootstrap-backup/bootstrap/github-wif/terraform.tfstate`) after every `apply`,
 `destroy` and `import`, also when the command failed part-way (`run_on_error`).
 It runs `gcloud storage cp`, which uses the `gcloud auth login` account, not the
 Application Default Credentials OpenTofu uses: both logins are needed. `state`
@@ -91,9 +85,8 @@ exist and for 90 days: restore promptly. Two consequences:
   its hook then backs the state up. `infra:bootstrap-apply` stops at that first
   failure, so on a rebuild from nothing apply the units one by one with
   `infra:tg` (project, then `europe-west4/bootstrap/tfstate`, then
-  `bootstrap/github-wif`; never the retiring `europe-west3/bootstrap/tfstate`),
-  then the project unit's `apply -refresh-only`; use `infra:bootstrap-apply`
-  once the bucket exists.
+  `bootstrap/github-wif`), then the project unit's `apply -refresh-only`; use
+  `infra:bootstrap-apply` once the bucket exists.
 - Run these units only from the machine that holds their state. An apply from a
   fresh clone without the state file would try to create everything, fail, and
   overwrite the backup with a near-empty state (restore the previous object

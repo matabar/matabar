@@ -151,11 +151,11 @@ Node and never inline shell in the settings.
   mode, and `allow` in every mode for one exact command only, the reviewer's
   issue filing, checked on the raw line before the parse and only inside the
   `reviewer` subagent. When part of a command cannot be parsed or the program is
-  computed, it asks if the command mentions a gated tool. Apart from the four
+  computed, it asks if the command mentions a gated tool. Apart from the three
   repository scripts (`terragrunt-bootstrap.sh`, `terragrunt-local.sh`,
-  `terragrunt-ci.sh`, `state-move.sh`) and aliases or functions defined in the
-  same line, it does not follow scripts, aliases or programs the command runs.
-  The gated set, the modes and the known bypasses are in
+  `terragrunt-ci.sh`) and aliases or functions defined in the same line, it does
+  not follow scripts, aliases or programs the command runs. The gated set, the
+  modes and the known bypasses are in
   [Approval gate](../infrastructure/approval-gate.md).
 - **Limits**: the other hooks see only Claude Code's file tools: a file written
   through `Bash` is not checked, and no hook sees commands run outside the
