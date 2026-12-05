@@ -15,8 +15,8 @@ account):
   (see [Cloud Run foundation](cloud-run-foundation.md)).
 
 `github-tf-plan` and `github-tf-apply` get their state grants on every bucket in
-`state_buckets` (the state bucket and the old `europe-west3` one until it is
-retired, see [State Backend](state-backend.md#moving-to-europe-west4)).
+`state_buckets`: only the state bucket since the old `europe-west3` one lost its
+grants (see [State Backend](state-backend.md#retiring-the-old-bucket)).
 
 Each identity has its own pool provider (`github-plan`, `github-apply`,
 `github-deploy`). The service accounts are bound to a mapped attribute, never to

@@ -63,9 +63,9 @@ locals {
   state_bucket = "${local.project_id}-tfstate"
 
   # The europe-west3 bucket the state moved from (#253), created by
-  # europe-west3/bootstrap/tfstate. Nothing reads or writes state there any
-  # more; github-wif keeps CI's grants on it until the pull request that
-  # deletes it removes this value, its unit and the grants.
+  # europe-west3/bootstrap/tfstate, which is being retired: nothing reads or
+  # writes state there and CI has no grants on it. The owner destroys it in
+  # code; the pull request that then deletes that unit removes this value.
   old_state_bucket = "matabar-prod-tfstate"
 
   github_owner = "matabar"

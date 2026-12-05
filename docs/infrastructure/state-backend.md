@@ -14,8 +14,8 @@ bootstrap-tier units keep their state **local** to avoid a chicken-and-egg
 dependency on the bucket:
 
 - `projects/matabar-prod/project` (the project must exist before the bucket)
-- `bootstrap/tfstate` (creates the bucket itself; a second unit keeps the old
-  `europe-west3` bucket until it is retired, see below)
+- `bootstrap/tfstate` (creates the bucket itself; a second unit holds the old
+  `europe-west3` bucket while it is retired, see below)
 
 **A new CI unit needs no hand step for its state.** On the first `init` of a
 unit with no state, the gcs backend writes an empty `default.tfstate`: it
@@ -63,7 +63,7 @@ same module and settings as the old one. It takes three pull requests:
    unit backs its own local state up into the new bucket. After the merge, the
    owner runs `bun --bun nx run infra:bootstrap-apply` once
    ([Bootstrap](bootstrap.md)).
-2. **Switch (this step).** `state_bucket` becomes the new bucket, every unit
+2. **Switch (done, #285).** `state_bucket` becomes the new bucket, every unit
    under `europe-west3/` but the old bucket's own moves under `europe-west4/` (a
    unit's state key is its path), and the provider default region becomes
    `europe-west4`. Before the pull request merges, the owner checks out its
@@ -90,5 +90,42 @@ same module and settings as the old one. It takes three pull requests:
    units against the copied state, so it applies nothing, and the old keys are
    removed units, which Deploy never destroys.
 
-3. **Retire.** The old bucket's unit, its grants and the `europe-west3/` tree
-   go, and the owner's bootstrap apply deletes the old bucket.
+3. **Retire (this step).** The old bucket loses its CI grants and is deleted in
+   code; see below. A last pull request then deletes its unit and the
+   `europe-west3/` tree.
+
+## Retiring the old bucket
+
+The old bucket's unit, `infra/live/prod/gcp/europe-west3/bootstrap/tfstate`,
+stays in code only long enough to delete the bucket, because OpenTofu needs the
+unit's code and local state to destroy it. The module keeps `prevent_destroy` on
+every state bucket; this unit alone generates an override file
+(`retire_override.tf`) that lifts it, and sets `force_destroy`, so the destroy
+also deletes the objects and their versions. The provider reads `force_destroy`
+from state when it destroys, so an apply has to write it first. The unit is not
+in `infra:bootstrap-plan` or `infra:bootstrap-apply`, so no routine run
+recreates the bucket. `bootstrap/github-wif` grants CI only on the state bucket
+now (`state_buckets`), and its `moved` blocks for the old grants are gone.
+
+After the merge, the owner runs from `infra/`, in this order:
+
+<!-- markdownlint-disable MD013 -->
+
+```bash
+bun --bun nx run infra:bootstrap-plan    # github-wif: 6 grants on the old bucket to destroy; project and tfstate: no changes
+bun --bun nx run infra:bootstrap-apply
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/bootstrap/tfstate apply     # 1 to change: force_destroy false -> true
+bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west3/bootstrap/tfstate destroy   # 1 to destroy: google_storage_bucket.bucket
+```
+
+<!-- markdownlint-enable MD013 -->
+
+The grants go first, so the destroy never leaves CI bindings on a missing
+bucket. The destroy's `final_backup` hook first copies every live object of the
+old bucket (the old state keys under `live/` and its `bootstrap-backup/`) into
+the state bucket under `retired/matabar-prod-tfstate/`, outside `live/`, and a
+failed copy stops the destroy; noncurrent versions are not copied. The unit's
+own local state is backed up to
+`bootstrap-backup/retired/europe-west3/bootstrap/tfstate/terraform.tfstate` in
+the state bucket. Until the last pull request deletes the unit, do not apply it
+again: that would recreate an empty bucket.
