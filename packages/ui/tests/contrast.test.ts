@@ -222,6 +222,8 @@ const shared: Pair[] = [
     min: TEXT,
   },
   {name: 'input boundary', fg: {token: 'input'}, bg: on(), min: UI},
+  // The focus outline is drawn 2px off the element, so it sits on the page.
+  {name: 'focus ring', fg: {token: 'ring'}, bg: on(), min: UI},
   {
     name: 'sidebar text',
     fg: {token: 'sidebar-foreground'},
@@ -350,6 +352,18 @@ test('the Button draws the fills these pairs assume', () => {
   ]) {
     expect(button).toContain(cls);
   }
+});
+
+test('one global :focus-visible outline, and the Button keeps it', () => {
+  expect(css).toMatch(
+    /:focus-visible \{\s*outline: 2px solid var\(--ring\);\s*outline-offset: 2px;/,
+  );
+  const button = readFileSync(
+    join(import.meta.dir, '../src/components/button.tsx'),
+    'utf8',
+  );
+  expect(button).not.toContain('outline-none');
+  expect(button).not.toContain('focus-visible:ring');
 });
 
 test('every light token is redefined for the dark scheme', () => {
