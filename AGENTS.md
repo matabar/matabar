@@ -139,7 +139,8 @@ mistake made twice is added here in the same pull request that fixes it):
 ## Code Style & Conventions
 
 - **Tooling**: Use `opentofu` and `terragrunt`.
-- **Formatting**: Mandatory `terragrunt hclfmt`.
+- **Formatting**: `bun --bun nx run infra:fmt-fix` (the `format-hcl` and
+  pre-commit hooks already run it); never `terragrunt hclfmt` directly.
 - **Naming**: kebab-case for resources, underscores for variables.
 - **Local checks**: Run <!-- markdownlint-disable-next-line MD013 -->
   `bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image`
@@ -287,13 +288,14 @@ mistake made twice is added here in the same pull request that fixes it):
   switch of #253) after every `apply`, `destroy` and `import`; keep it. The
   project and the state bucket must exist before GCS-backed state is usable, and
   CI must not rewrite its own Workload Identity trust.
-- **Apply Order**: project -> tfstate buckets -> github-wif ->
-  dns/matabar-online and github/repos. The project, tfstate and github-wif units
-  are bootstrap-tier (local state). `github-wif` is excluded from CI `plan` and
-  `apply`. DNS and GitHub use the GCS backend and are applied by the Deploy
-  workflow after merge. The owner applies the bootstrap tier locally
-  (`nx run infra:bootstrap-apply`, or `infra:tg` for one unit); never from a
-  cloud agent.
+- **Apply Order**: The bootstrap units come first, in this order: project,
+  tfstate buckets, github-wif (local state, applied by the owner). Every other
+  unit uses GCS state, takes its order from its `dependencies` block (add one
+  where a unit needs another), and is applied by the Deploy workflow after
+  merge. `github-wif` is excluded from CI `plan` and `apply`. The owner applies
+  the bootstrap tier locally (`bun --bun nx run infra:bootstrap-apply`, or
+  `infra:tg` for one unit); never from a cloud agent. Details:
+  `docs/infrastructure/bootstrap.md`.
 - **Approval gate**: An agent never applies, destroys, imports or changes state,
   cloud settings or GitHub settings on its own. Locally those commands go
   through the owner's explicit approval: the `approval-gate.ts` Claude Code hook
@@ -363,16 +365,16 @@ mistake made twice is added here in the same pull request that fixes it):
   TypeScript and ESLint configuration for every JavaScript project. Every
   project has a `project.json` with tags (`type:app|package|infra|repo`,
   `scope:<name>`) and check targets. A new project adds a directory and a
-  `project.json`; nothing existing moves (see the root README, "Adding a
-  project"). Boundaries between tags are enforced by the
-  `@nx/enforce-module-boundaries` ESLint rule in the root `eslint.config.mjs`
-  (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no `nx.json` plugin), so
-  the existing `lint` targets and the `lint` job fail on a violation: `type:app`
-  may depend on `type:package`; `type:package` only on `type:package`;
-  `type:infra` and `type:repo` on none. The rule covers JS/TS imports only (the
-  licensed Conformance plugin is not used). Inside a project, import its own
-  files relatively, never through its package name. Terragrunt runs from
-  `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
+  `project.json`; nothing existing moves (see
+  `docs/development/adding-a-project.md`). Boundaries between tags are enforced
+  by the `@nx/enforce-module-boundaries` ESLint rule in the root
+  `eslint.config.mjs` (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no
+  `nx.json` plugin), so the existing `lint` targets and the `lint` job fail on a
+  violation: `type:app` may depend on `type:package`; `type:package` only on
+  `type:package`; `type:infra` and `type:repo` on none. The rule covers JS/TS
+  imports only (the licensed Conformance plugin is not used). Inside a project,
+  import its own files relatively, never through its package name. Terragrunt
+  runs from `infra/`, and `get_repo_root()` paths carry the `infra/` prefix.
 - **Live Layout**: Units live under `infra/live/prod/gcp/europe-west3/`
   (`projects/matabar-prod/` and `bootstrap/`) and, for Cloud Run (Cloud Run
   domain mappings are not offered in `europe-west3`), under
