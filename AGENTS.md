@@ -5,8 +5,9 @@
 The day-one essentials. Where a line names a section below, that section holds
 the full rule; if they ever disagree, that section wins.
 
-**Commands** (run from the repository root unless noted; details in Code Style &
-Conventions, "Local checks", and `docs/development/nx-and-checks.md`):
+**Commands** (run from the repository root unless noted; the targets of each
+project and the rest of the commands are in
+`docs/development/nx-and-checks.md`):
 
 - Setup, once per clone: `nix develop` (or direnv with nix-direnv, which loads
   `.envrc`) puts every pinned tool on the `PATH`; then
@@ -140,59 +141,15 @@ mistake made twice is added here in the same pull request that fixes it):
 - **Formatting**: `bun --bun nx run infra:fmt-fix` (the `format-hcl` and
   pre-commit hooks already run it); never `terragrunt hclfmt` directly.
 - **Naming**: kebab-case for resources, underscores for variables.
-- **Local checks**: Run <!-- markdownlint-disable-next-line MD013 -->
-  `bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image`
-  (affected projects) or <!-- markdownlint-disable-next-line MD013 -->
-  `bun --bun nx run-many -t fmt validate tflint trivy lint typecheck test build image`
-  (every project) from the repository root before pushing, with the dev shell's
-  tools on the `PATH` (`nix develop` or direnv; Nix is required); both pass
-  `-t <targets>` and no project list, so every project with a target is covered.
-  `bun run check` and `bun run check:all` (root `package.json` scripts) run the
-  same two commands. Inside the dev shell the tools match `flake.lock`; if a
-  tool came from elsewhere (unsupported), state its version in the Verification
-  section. CI, which installs from `flake.lock`, stays the arbiter. The checks
-  are Nx targets declared in each project's `project.json` (`infra`: `fmt`,
-  `validate`, `tflint`, `trivy`; `home`: `lint`, `typecheck`, `test`, `build`,
-  `image`, advisory `links-external`; `ui`: `lint`, `typecheck`, `test`; `auth`:
-  `lint`, `typecheck`, `test`; `repo`, the root project for repo-wide files:
-  `fmt` (shfmt, Prettier) and `lint` (ShellCheck, markdownlint-cli2) on every
-  tracked shell script or Markdown file, and the `docs/` sidebar JSON). So is
-  every other task that works on the repo's own files: `infra:plan`,
-  `infra:apply`, `infra:fmt-fix`, `repo:fmt-fix` (shfmt in place), `infra:tg`
-  (manual Terragrunt, refuses `CI=true`), `infra:bootstrap-plan` and
-  `infra:bootstrap-apply` (the bootstrap units in apply order, local only,
-  refuse `CI=true`). These targets are the only definition of the commands:
-  change them there and keep the workflow a thin caller. **What stays outside
-  Nx** (the complete list): published actions (including `plan-comment`, the
-  drift issue steps, `title`, `ci`); install and bootstrap of the toolchain
-  (`cachix/install-nix-action`, `nicknovitski/nix-develop`, `bun install`, the
-  `setup-nx` composite), since Nx is installed by it; the glue scripts
-  `nx-affected-projects.sh`, `find-open-issue.sh`, `render-drift-issue.sh` and
-  `deploy-blocked-issue.sh` (they write workflow outputs, call `gh`, or render
-  the drift issue body in the `issue` job of `drift.yml` and the blocked deploy
-  issue in the `report` job of `deploy.yml`, neither of which installs Nx); the
-  glue script `delete-leftover-branches.sh` (the `cleanup` job of
-  `branch-cleanup.yml`, which deletes leftover branches with the job token and
-  installs no Nx, see `docs/development/branch-cleanup.md`); the glue script
-  `nix-drop-access-token.sh` (it removes the job token that
-  `cachix/install-nix-action` writes into the Nix configuration, once the dev
-  shell is realised, and fails if the configuration is missing); the `nx.json`
-  config check `check-nx-config.sh` (it guards Nx's own configuration, so it
-  must not run Nx); the Lefthook hooks (`lefthook.yml`: in `pre-commit` the
-  refuse-commits-on-`main` guard and `format-staged.sh`, which skips unsafe
-  paths and then calls `infra:fmt-fix`; in `commit-msg`
-  `check-commit-message.sh`; in `pre-push` `check-branch-name.sh`; hook glue);
-  the convention scripts `check-branch-name.sh` (also the `branch` job) and
-  `check-commit-message.sh` (also the `title` job; plain bash, so they run
-  before any install); the hook launcher `dev-shell.sh` (it runs the pre-commit
-  formatter and the Claude Code hooks with the dev shell's tools when they start
-  outside it, through `nix develop`, so it must not run Nx itself); and the
-  Claude Code hook scripts under `.claude/hooks/` (agent glue that must answer
-  in milliseconds; the formatting hook still formats through `infra:fmt-fix`).
-  `flake.lock` is the place for tool versions (see Tools); Nx and the JavaScript
-  dependencies are pinned by the root `bun.lock` (installed with
-  `bun install --frozen-lockfile --ignore-scripts`). Run tasks through Nx on Bun
-  (`bun --bun nx run`, `run-many`, `affected`), not the underlying tool.
+- **Local checks**: Run the check commands under "Start here" before pushing,
+  inside the dev shell; if a tool came from elsewhere (unsupported), state its
+  version in the Verification section. Every check, and every other task on the
+  repo's own files (plan, apply, formatting, manual Terragrunt, bootstrap), is
+  an Nx target in its project's `project.json`, the only definition of the
+  command: run it through Nx, not the underlying tool, change it there, and keep
+  the workflow a thin caller. The targets of each project are in the table in
+  `docs/development/nx-and-checks.md`; the few tasks that stay outside Nx, and
+  why, are in its "Outside Nx" list, where a new one is added.
 - **Style guides**: The repository follows the
   [Google style guides](https://google.github.io/styleguide/) that apply to its
   files, each enforced by a tool from the dev shell or `bun.lock`, never by
@@ -544,15 +501,13 @@ mistake made twice is added here in the same pull request that fixes it):
   moves the Bun, the tag follows by hand). `flake.nix` and `flake.lock` are in
   the `default` Nx input, so a change affects every project. Nx comes from the
   root `bun.lock` via `bun install --frozen-lockfile --ignore-scripts`. **Bun,
-  not Node**: always run Nx as `bun --bun nx ...` (never `npx`, `bunx` or the
-  bin directly): the `#!/usr/bin/env node` shebang would otherwise pick the
-  `node` preinstalled on runners and developer machines. `--bun` works from any
-  directory (`bunfig.toml` does not) and `BUN_OPTIONS: "--bun"` in
-  `pr-checks.yml` is a safety net only. Checks that also run locally are Nx
-  targets, so CI and the local checks (the Nx commands under "Start here", or
-  `bun run check`) share one definition. The `.github/actions/setup-nx`
-  composite installs Nix and the dev shell and Nx and, unless `set_shas` is
-  `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`.
+  not Node**: `bun --bun nx` ("Start here") because the `#!/usr/bin/env node`
+  shebang would otherwise pick the `node` preinstalled on runners and developer
+  machines. `--bun` works from any directory (`bunfig.toml` does not) and
+  `BUN_OPTIONS: "--bun"` in `pr-checks.yml` is a safety net only. The
+  `.github/actions/setup-nx` composite installs Nix and the dev shell and Nx
+  and, unless `set_shas` is `"false"`, sets the Nx base and head with
+  `nrwl/nx-set-shas`.
 - **CI skill**: `.claude/skills/ci-workflow/SKILL.md` is a checklist for adding
   or changing a workflow, job, step, composite action or CI script. It points to
   the rules in this section, in "PR Checks", "Nx in credentialed jobs" and "Unit
