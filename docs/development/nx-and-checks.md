@@ -159,8 +159,8 @@ CI installs Nix with `cachix/install-nix-action`, loads the dev shell with
 `nicknovitski/nix-develop` (no cache) and Nx with
 `bun install --frozen-lockfile --ignore-scripts`. Nx and the JavaScript
 dependencies are pinned by `bun.lock`, and Dependabot (`bun` ecosystem) bumps
-them. Node is still used only by GitHub's runtime for JavaScript actions and by
-the generated Nx agent files (see `AGENTS.md`).
+them. Node is still used only by GitHub's runtime for JavaScript actions (see
+`AGENTS.md`, Nx Agent Support).
 
 Provider lock files: the tracked `.terraform.lock.hcl` is the one in the module
 (for example `infra/modules/github/repos/`). Terragrunt copies the unit's
