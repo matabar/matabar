@@ -22,10 +22,8 @@ case "${mode}" in
     ;;
 esac
 
-# Apply order (AGENTS.md, "Apply Order"): project, state buckets, Workload
-# Identity. The retiring europe-west3 bucket unit is left out on purpose: it is
-# applied and destroyed once by hand (#253), and an apply here after that would
-# recreate the bucket.
+# Apply order (AGENTS.md, "Apply Order"): project, state bucket, Workload
+# Identity.
 units=(
   live/prod/gcp/europe-west4/projects/matabar-prod/project
   live/prod/gcp/europe-west4/bootstrap/tfstate

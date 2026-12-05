@@ -57,9 +57,6 @@ repositories, including the private archive, have been deleted.
     (Cloud Run domain mappings are not offered in `europe-west3`)
   - `infra/live/prod/gcp/europe-west4/bootstrap/tfstate/`: GCS state bucket
     (local backend)
-  - `infra/live/prod/gcp/europe-west3/`: only the old state bucket's unit, being
-    retired, and its `region.hcl`; a later pull request deletes the tree (local
-    backend; see [State Backend](state-backend.md#retiring-the-old-bucket))
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/project/`: GCP
     project (local backend, bootstrap tier)
   - `infra/live/prod/gcp/europe-west4/bootstrap/github-wif/`: GitHub Actions
