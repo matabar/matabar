@@ -45,15 +45,15 @@ is renamed, in the same pull request.
 ## 2. Decide what kind of change it is
 
 - A check that also runs locally: an Nx target in the project's `project.json`
-  first, then a thin job that calls it ("Local checks", and the pull request
-  checks in `nx-and-checks.md`). The command lives in the target, not the
-  workflow.
+  first, then a thin job that calls it (`AGENTS.md`, "Local checks", and the
+  pull request checks in `nx-and-checks.md`). The command lives in the target,
+  not the workflow.
 - Glue that has no published action: a script under `.github/scripts/` or a
-  composite action under `.github/actions/` ("No inline logic", "Local
-  actions"). Prefer configuring an existing published action ("Use published
-  actions").
-- A job that holds cloud credentials or a GitHub App token: every rule in "Nx in
-  credentialed jobs" (`plan-deploy-drift.md`) applies, in order.
+  composite action under `.github/actions/` (`nx-and-checks.md`, "No inline
+  logic", "Local actions"). Prefer configuring an existing published action
+  (`nx-and-checks.md`, "Use published actions").
+- A job that runs Nx with cloud credentials or a GitHub App token: every rule in
+  "Nx in credentialed jobs" (`plan-deploy-drift.md`) applies, in order.
 - `deploy-home.yml`: its file name is part of the deploy identity's trust
   (`docs/apps/home.md`, "Deploy"); renaming or splitting it needs a
   bootstrap-tier `github-wif` apply by the owner.
@@ -65,16 +65,16 @@ Check each item against the rule it names; do not restate the rule in comments.
 - Each new action is pinned to a full commit SHA with a version comment, so the
   `github-actions` entry in `.github/dependabot.yml` can keep it current; that
   holds in a workflow and in a composite action under `.github/actions/`
-  ("Adopting an action").
+  (`nx-and-checks.md`, "Adopting an action").
 - Job `permissions` are minimal; secrets and cloud credentials go only to the
-  official action for that purpose ("Adopting an action").
+  official action for that purpose (`nx-and-checks.md`, "Adopting an action").
 - No multi-line `run`, no inline `actions/github-script` code, no shell `||`
-  fallbacks in a step; expressions in `env` and `with` are fine ("No inline
-  logic").
+  fallbacks in a step; expressions in `env` and `with` are fine
+  (`nx-and-checks.md`, "No inline logic").
 - Nx runs as `bun --bun nx ...`, never `npx` or `bunx`; tools come from
   `flake.lock` through the dev shell that `setup-nx` loads
   (`cachix/install-nix-action`, `nicknovitski/nix-develop`), not a hand-written
-  list ("Tools").
+  list (`nx-and-checks.md`, "Tools").
 - A new project job in `pr-checks.yml` is gated on the `changes` output. Every
   new job goes in the `needs` of the final `ci` job, and in its `allowed-skips`
   only if it may skip (`nx-config` may not). `ci` stays the only required check;
@@ -85,8 +85,8 @@ Check each item against the rule it names; do not restate the rule in comments.
 - Unit selection stays Terragrunt's Git filter; never add path filters or
   hand-written selection (`plan-deploy-drift.md`, "Unit selection").
 - A new `apps/<name>` or `packages/<name>` project adds its scope to `AGENTS.md`
-  and to the `title` job's `scopes` together ("Commit scopes"); a new tool pin
-  follows "Tools".
+  and to the `title` job's `scopes` together (`AGENTS.md`, "Commit scopes"); a
+  new tool pin follows `nx-and-checks.md`, "Tools".
 
 ## 4. Document
 
