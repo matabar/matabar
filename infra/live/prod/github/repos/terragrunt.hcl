@@ -106,7 +106,6 @@ inputs = {
   repository_name        = local.repository_name
   repository_description = "Monorepo: GCP foundation, DNS, GitHub config and the matabar.online site"
   homepage_domain        = local.env.domain
-  reviewer_username      = local.env.github_owner
   required_checks        = ["ci"]
   actions_variables      = local.actions_variables
 

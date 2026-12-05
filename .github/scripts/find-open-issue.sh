@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Find the open issue with exactly the given title and write `number=<n>` to
-# $GITHUB_OUTPUT (empty when there is none). The drift workflow uses it to
-# pick between creating, updating and closing; no published action looks an
-# issue up by title.
+# $GITHUB_OUTPUT (empty when there is none). The drift workflow (`issue` job)
+# and the Deploy workflow (`report` job) use it to pick between creating,
+# updating and closing; no published action looks an issue up by title.
 #
 # Env: TITLE      exact issue title
 #      GH_TOKEN   token that can read issues

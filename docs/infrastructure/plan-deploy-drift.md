@@ -41,12 +41,11 @@ there exactly as in a normal checkout.
   it to a token of the plan App (plan) or the apply App (apply); a plan gets the
   plan App's key only in the `github-plan` environment (drift and Deploy plans
   on `main`), so pull request plans run with it empty and leave the GitHub unit
-  out; a GitHub change is first planned by the Deploy plan, before the
-  `production` approval. A drift or Deploy plan without the key fails at the
-  token step instead of leaving the unit out. An apply without the apply App's
-  key fails at the token step instead of skipping the unit after an approved
-  plan; that blocks every apply, also one that touches no GitHub resource, until
-  the key is stored.
+  out; a GitHub change is first planned by the Deploy plan, before the Deploy
+  apply. A drift or Deploy plan without the key fails at the token step instead
+  of leaving the unit out. An apply without the apply App's key fails at the
+  token step instead of skipping the unit after a clean plan; that blocks every
+  apply, also one that touches no GitHub resource, until the key is stored.
 - `plan` and `apply` are Nx targets (`infra:plan`, `infra:apply`, uncached).
   Each checks the Workload Identity settings (`require-workload-identity.sh`),
   then runs `terragrunt-ci.sh`. The reusable workflow `terragrunt-run.yml`
@@ -60,11 +59,11 @@ there exactly as in a normal checkout.
   `TG_FILTER=... PROVIDER=x SERVICE_ACCOUNT=y bun --bun nx run infra:plan` (it
   writes `.github/ci-out/plan.md`; a failing unit exits non-zero).
 - `terragrunt-ci.sh` is the only custom code that runs Terragrunt. It runs
-  `terragrunt run --all`, sets the `changes` output by searching the log for
-  `Plan: N to ...`, and renders `plan.md`. The run report has per-unit results
-  but no "has changes" field, and `-detailed-exitcode` cannot be used: the
-  aggregate exit code is 2 even when another unit failed with 1, which would
-  hide the failure.
+  `terragrunt run --all`, sets the `changes` and `destroys` outputs by searching
+  the log for `Plan: N to ...` (and `N to destroy`), and renders `plan.md`. The
+  run report has per-unit results but no "has changes" field, and
+  `-detailed-exitcode` cannot be used: the aggregate exit code is 2 even when
+  another unit failed with 1, which would hide the failure.
 
 A separate `plan-comment` job, which has no cloud credentials, posts the log on
 the pull request with `marocchino/sticky-pull-request-comment`, updating one
@@ -88,19 +87,50 @@ A push to `main` runs Deploy. Its `base` job, which holds no cloud credentials
 and runs no Nx, finds the commit of the last successful Deploy run on a push to
 `main` among the latest 100 commits (`nrwl/nx-set-shas`, which needs
 `actions: read`). The `plan` job plans the units changed since that commit with
-the read-only identity, so the plan is in the run before anyone approves. When
-it has changes, the `apply` job runs in the `production` environment, waits for
-the required reviewer, locks remote state, and applies the same units with
+the read-only identity, so the plan is in the run before anything applies. When
+it has changes and destroys nothing, the `apply` job runs in the `production`
+environment, locks remote state, and applies the same units with
 `WIF_APPLY_PROVIDER` and `WIF_APPLY_SERVICE_ACCOUNT`. A plan with no changes
 skips the apply. A manual run from the Actions tab (`workflow_dispatch`), or a
 push with no successful run among the latest 100 commits, has no base revision
 and plans every unit. The concurrency group `production-apply` runs one Deploy
-at a time and never cancels a run that is already planning, waiting for approval
-or applying. GitHub keeps only the newest pending run in the group and cancels
-the one pending before it. That is why the base is the last successful run and
-not the previous commit: the next run also covers the units of a cancelled run,
-and of a run whose plan failed or whose apply was rejected or failed (#239;
-before the fix, such units were never applied).
+at a time and never cancels a run that is already planning or applying. GitHub
+keeps only the newest pending run in the group and cancels the one pending
+before it. That is why the base is the last successful run and not the previous
+commit: the next run also covers the units of a cancelled run, and of a run
+whose plan failed, whose apply was blocked or failed, or whose apply was
+rejected under the former approval (#239; before the fix, such units were never
+applied).
+
+**No human approval; the plan is the guard.** The `production` environment has
+no required reviewer (#241): a change on `main` was already reviewed and passed
+`ci`, so a click on every apply only added a wait. The environment stays, only
+`main` may deploy to it, it holds the apply App's key, and the apply identity
+accepts only its `environment` claim from `refs/heads/main` (see
+[GitHub Actions identity](github-actions-identity.md)). Instead of a person,
+`terragrunt-ci.sh` sets a `destroys` output when any planned unit's summary has
+a non-zero `to destroy` (a replacement counts there too). Then the `apply` job
+does not run, and the `report` job opens or updates the issue "Deploy blocked:
+the plan destroys or replaces resources" (`deploy-blocked-issue.sh`, in the
+shape of the intent form, with the units and the plan log) and fails the run, so
+GitHub notifies the owner. Because the run failed, the next push plans those
+units again and stays blocked until either a pull request removes the destroy,
+or the owner runs Deploy by hand with `allow_destroy` ticked (Actions tab, or
+`gh workflow run deploy.yml --ref main -f allow_destroy=true`). That manual run
+plans every unit: read its `plan` job, since `allow_destroy` lets every destroy
+in that plan through. The next run that applies, or has nothing to apply, closes
+the issue. Limits: the guard reads the `plan` job's plan, and the `apply` job
+plans again before it applies (a saved plan is not used). So the guard holds
+only while the apply sees the same inputs as the plan job. Two cases break that.
+A resource changed outside code in the minutes between the two jobs can turn an
+update into a replacement, and once it has applied nothing reports it (state
+then matches the code again). And a unit that reads another unit's outputs (a
+`dependency` block) is planned with the old outputs, so if an upstream change
+alters them, the downstream replacement appears only in the apply and applies.
+Today no unit has a `dependency` block (units order themselves with
+`dependencies` and take shared values from `env.hcl`), so only the first case
+applies; adding a `dependency` block whose outputs can change needs a guard in
+the apply itself first (AGENTS.md, "Dependency mocks").
 
 **Project checks.** The CI unit
 `europe-west3/projects/matabar-prod/project-checks` has no resources, only a
@@ -112,16 +142,16 @@ compares them with `project_bootstrap_services` plus `project_services` in
 `Check block assertion failed` warning that names the extra and the missing APIs
 (an HTTP error status, such as a 403, fails it too; a network error fails the
 plan). `terragrunt-ci.sh` counts a failed check as a change, so the daily drift
-plan opens the drift issue and a Deploy plan asks for the `production` approval.
-**The unit is never applied** (an `exclude` on `apply`): an apply would store
-the data sources, including the applying identity's access token, in remote
-state, which the plan identity can read. Never apply it by hand either, not even
-with `infra:tg` (a single-unit apply ignores the `exclude`): that would store
-the owner's token there. A failing check names the differing APIs in the plan,
-which lands in public pull-request comments and the drift issue; that is not
-secret. Fix the project or the list, never the check. The unit lists `project`
-and `github-wif` in `dependencies` for ordering only. Its remote state was
-seeded once by hand with `init` (2026-12-03), before the plan identity could
+plan opens the drift issue and a Deploy run starts its `apply` job (which skips
+this unit). **The unit is never applied** (an `exclude` on `apply`): an apply
+would store the data sources, including the applying identity's access token, in
+remote state, which the plan identity can read. Never apply it by hand either,
+not even with `infra:tg` (a single-unit apply ignores the `exclude`): that would
+store the owner's token there. A failing check names the differing APIs in the
+plan, which lands in public pull-request comments and the drift issue; that is
+not secret. Fix the project or the list, never the check. The unit lists
+`project` and `github-wif` in `dependencies` for ordering only. Its remote state
+was seeded once by hand with `init` (2026-12-03), before the plan identity could
 create a new unit's state (see [State Backend](state-backend.md)).
 
 A daily plan, also available from the Actions tab, plans every CI-managed unit.
