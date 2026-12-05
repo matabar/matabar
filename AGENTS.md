@@ -563,41 +563,46 @@ because a change elsewhere can break them too:
   without `--agents claude`, since the interactive prompt offers every agent. Nx
   writes `.agents/skills` only for Codex, Cursor or Gemini, so the Claude
   refresh leaves it as committed: those skills are a frozen snapshot on purpose,
-  kept as the owner asked, and no command refreshes or checks them. **Project
-  permissions**: `.claude/settings.json` is no longer only generated content.
-  Its `permissions` block is hand-written: `allow` pre-approves the read-only
-  and local-check loop (`bun run check` and `bun run check:all`, the two merged
-  `bun --bun nx affected` and `run-many` check commands from Commands, the exact
-  `bun --bun nx` check commands for each tool group and each project's check
-  targets by name, `nx show`, a few exact read-only `git` commands such as
-  `git status` and `git diff` with no arguments, the `gh` view, list, diff and
-  checks subcommands, and the reviewer subagent's REST reads: `gh api -X GET` on
-  this repository's pull requests, issues, issue lists and check runs).
-  `bun run check` and `bun run check:all` only run the two Nx commands; they
-  install nothing. `ask` makes those `gh api` rules prompt again when the rest
-  of the line sets another method or another host, adds a header, or reads a
-  local file into the request (`-F`, `--field`, `--input`), because `*` in a
-  Bash rule matches any text. The reviewer's issue `POST` has no allow rule: the
-  approval gate allows that exact call itself and asks for every other shape
-  (Approval gate under Infrastructure Conventions). `deny` is the secret-file
-  list under Secrets. Nothing else that installs, and nothing that applies,
-  deploys, pushes, merges or changes cloud or GitHub state is allowed: no
-  `infra:plan`, `infra:apply`, `infra:tg`, bootstrap or `fmt-fix` target, no
-  wildcard `nx run`, no other `gh api` call, no `gcloud` or `git push`, and no
-  `git` wildcard (`git diff`, `log` and `show` take `--output=<file>`, and
-  `git diff --no-index` or `git blame --contents` print any file, denied ones
-  included). Allow only exact read-only or check commands; Claude Code merges
-  the lists with user and managed settings, and a deny anywhere wins. Keep the
-  block when refreshing the generated files. `CLAUDE.md` holds only the
-  `@AGENTS.md` import, inside the `nx configuration` markers: Nx then writes its
-  rules into `AGENTS.md` and leaves `CLAUDE.md` alone, so there is one copy.
-  **Node exception**: the generated `monitor-ci` skill under `.agents/skills`
-  still calls `node` because Nx does not switch to Bun; it is left as generated.
-  The other Node use is GitHub's own runtime for JavaScript actions
-  (`actions/checkout`, `google-github-actions/auth` and so on), which this repo
-  cannot replace. Do not hand-edit the generated files or the block between the
-  `nx configuration` markers below (the `protect-files` hook refuses such
-  edits).
+  kept as the owner asked, and no command refreshes or checks them. Only the
+  skills useful here are kept (`nx-workspace` and `link-workspace-packages`);
+  #265 removed the rest and gives the reason for each: `monitor-ci`,
+  `nx-cloud-api`, `nx-cloud-cache-investigator` and `nx-cloud-ci-failure-review`
+  need Nx Cloud (`neverConnectToCloud`); `nx-plugins` and `nx-import` add
+  `plugins` to `nx.json`, which `check-nx-config.sh` refuses; `nx-generate`
+  needs plugin generators, and projects are added by hand
+  (`docs/development/adding-a-project.md`); `nx-run-tasks` repeats Commands with
+  `npx`. Do not restore them. **Project permissions**: `.claude/settings.json`
+  is no longer only generated content. Its `permissions` block is hand-written:
+  `allow` pre-approves the read-only and local-check loop (`bun run check` and
+  `bun run check:all`, the two merged `bun --bun nx affected` and `run-many`
+  check commands from Commands, the exact `bun --bun nx` check commands for each
+  tool group and each project's check targets by name, `nx show`, a few exact
+  read-only `git` commands such as `git status` and `git diff` with no
+  arguments, the `gh` view, list, diff and checks subcommands, and the reviewer
+  subagent's REST reads: `gh api -X GET` on this repository's pull requests,
+  issues, issue lists and check runs). `bun run check` and `bun run check:all`
+  only run the two Nx commands; they install nothing. `ask` makes those `gh api`
+  rules prompt again when the rest of the line sets another method or another
+  host, adds a header, or reads a local file into the request (`-F`, `--field`,
+  `--input`), because `*` in a Bash rule matches any text. The reviewer's issue
+  `POST` has no allow rule: the approval gate allows that exact call itself and
+  asks for every other shape (Approval gate under Infrastructure Conventions).
+  `deny` is the secret-file list under Secrets. Nothing else that installs, and
+  nothing that applies, deploys, pushes, merges or changes cloud or GitHub state
+  is allowed: no `infra:plan`, `infra:apply`, `infra:tg`, bootstrap or `fmt-fix`
+  target, no wildcard `nx run`, no other `gh api` call, no `gcloud` or
+  `git push`, and no `git` wildcard (`git diff`, `log` and `show` take
+  `--output=<file>`, and `git diff --no-index` or `git blame --contents` print
+  any file, denied ones included). Allow only exact read-only or check commands;
+  Claude Code merges the lists with user and managed settings, and a deny
+  anywhere wins. Keep the block when refreshing the generated files. `CLAUDE.md`
+  holds only the `@AGENTS.md` import, inside the `nx configuration` markers: Nx
+  then writes its rules into `AGENTS.md` and leaves `CLAUDE.md` alone, so there
+  is one copy. **Node exception**: the only Node use is GitHub's own runtime for
+  JavaScript actions (`actions/checkout`, `google-github-actions/auth` and so
+  on), which this repo cannot replace. Do not hand-edit the generated files or
+  the block between the `nx configuration` markers below (the `protect-files`
+  hook refuses such edits).
 - **Claude Code hooks**: Deterministic guardrails behind the skills, registered
   in the `hooks` block of `.claude/settings.json` (hand-written, like
   `permissions`; keep it when refreshing the generated files). Each hook is one
@@ -691,8 +696,6 @@ because a change elsewhere can break them too:
   and picks up a new or changed definition without a restart. They point to
   `REVIEW.md` and this file instead of copying rules; change a rule there, not
   in a definition.
-- **Nx Cloud**: The generated skills mention Nx Cloud features. They do not
-  apply: this repo never connects to it.
 
 In the generated block below, "the workspace's package manager" means
 `bun --bun nx`; never `pnpm`, `npm exec`, `npx` or `bunx`.
