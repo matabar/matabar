@@ -44,7 +44,7 @@ state_info() {
       console.log("none 0 0");
     } else {
       const s = JSON.parse(text);
-      console.log(`${s.lineage ?? "none"} ${s.serial ?? 0} ${(s.resources ?? []).length}`);
+      console.log([s.lineage ?? "none", s.serial ?? 0, (s.resources ?? []).length].join(" "));
     }
   '
 }
@@ -92,9 +92,10 @@ copy_object() {
 # Outputs: progress on stdout; exits on a held lock or a conflict
 copy_remote() {
   local -a objects
-  local obj key
-  mapfile -t objects < <(gcloud storage ls --project="${project_id}" "gs://${old_bucket}/live/**")
-  if ((${#objects[@]} == 0)); then
+  local listing obj key
+  listing="$(gcloud storage ls --project="${project_id}" "gs://${old_bucket}/live/**")"
+  mapfile -t objects <<< "${listing}"
+  if [[ -z "${listing}" ]]; then
     echo "No state under gs://${old_bucket}/live/: nothing to copy." >&2
     exit 1
   fi
