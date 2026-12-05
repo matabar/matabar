@@ -81,7 +81,7 @@ export default tseslint.config(
     // Fumadocs MDX read their configuration from a default export.
     files: ['**/*.{ts,tsx,js,jsx,mjs}'],
     ignores: [
-      'apps/home/app/**/{page,layout,loading,error,not-found,template,default}.tsx',
+      'apps/home/app/**/{page,layout,loading,error,global-error,not-found,template,default}.tsx',
       'apps/home/app/**/{robots,sitemap}.ts',
       'apps/home/app/**/opengraph-image.tsx',
       'apps/home/next.config.ts',
