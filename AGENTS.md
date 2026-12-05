@@ -28,7 +28,8 @@ Conventions, "Local checks", and `docs/development/nx-and-checks.md`):
   `home:test`); it runs from the repository root with the tools on the `PATH`.
 - `bun --bun nx run infra:fmt-fix` (`--files=a,b` for some files): format HCL
   and Terraform in place.
-- Never `npx`, `bunx` or the `nx` bin: always `bun --bun nx`.
+- Never `npx`, `bunx`, `npm exec`, `pnpm` or the `nx` bin: always
+  `bun --bun nx`.
 
 **Verifying your work** (definition of done):
 
@@ -116,13 +117,11 @@ mistake made twice is added here in the same pull request that fixes it):
   form's sections, with the drifting units and the plan log as evidence, so a
   drift finding is triaged like any other intent (fix now, schedule, or
   dismiss). No `intent.md` (or `spec.md`) files are committed.
-- **Phased Planning**: Every non-trivial task MUST start with a phased
-  implementation plan.
-- **Structure**: Plans must be broken down into Chapters/Phases, each
-  specifying:
-  - Dedicated feature branches.
-  - Atomic commits (following Conventional Commits).
-  - Documentation updates per step.
+- **Plan first**: Before coding, write the plan in the pull request template's
+  four sections (below). A change that needs more than one pull request lists
+  them in Order of work, one branch each, stacked (Workflow & Git, "Stack
+  dependent work"). Commits are atomic and follow Conventional Commits, and
+  documentation updates are part of each step.
 - **The plan lives in the pull request body**: The pull request template
   (`.github/pull_request_template.md`) holds the `Closes #<n>` link to the
   intent issue, the plan in four sections (Files that change, Order of work,
@@ -132,9 +131,8 @@ mistake made twice is added here in the same pull request that fixes it):
   implementation departs from it, update the plan in the pull request body in
   the same pull request, so the body always matches the diff. No `plan.md` files
   are committed.
-- **Abstraction**: Plans should focus on architectural decisions and workflow,
-  AVOIDING literal code snippets to prevent redundancy and keep plans focused on
-  intent.
+- **Abstraction**: A plan states architectural decisions and workflow. It holds
+  no code; the diff holds it.
 
 ## Code Style & Conventions
 
@@ -572,21 +570,20 @@ mistake made twice is added here in the same pull request that fixes it):
     1.1.0, exactly: `<type>/<description>`. The type is one of `feature` (or
     `feat`), `bugfix` (or `fix`), `hotfix`, `release` or `chore`. The spec's
     optional AI agent source prefixes (`ai/`, `claude/`, `codex/`, `copilot/`,
-    `cursor/`) are never used here, by the owner's decision, and the check
-    rejects them. The description uses only lowercase letters, digits, hyphens
-    and dots; hyphens and dots never appear consecutively, and it neither starts
-    nor ends with one. Include the ticket or issue number when there is one, in
-    lowercase (`feature/issue-123-new-login`); `release/` branches carry the
-    version (`release/v1.2.0`). Keep names short. The spec's trunk names
-    (`master`, `develop`) are not used, and `main` is never a work branch.
-    Agents name their branches by purpose like everyone else (`feature/<name>`,
-    `fix/<name>` and so on): a Claude Code cloud session can push them, so there
-    is no `claude/` exception. Only Dependabot uses `dependabot/...`, because it
-    names its own branches that way and cannot be configured otherwise; the
-    check lets them pass only when Dependabot is the author. An open pull
-    request on a name that breaks the rule is moved to a valid name before its
-    next push (`git branch -m <name>`, push, open a new pull request, close the
-    old one).
+    `cursor/`) are never used here, by the owner's decision: agents, including
+    Claude Code cloud sessions, push spec-named branches (`feature/<name>`,
+    `fix/<name>` and so on), and the check rejects the prefixes. The description
+    uses only lowercase letters, digits, hyphens and dots; hyphens and dots
+    never appear consecutively, and it neither starts nor ends with one. Include
+    the ticket or issue number when there is one, in lowercase
+    (`feature/issue-123-new-login`); `release/` branches carry the version
+    (`release/v1.2.0`). Keep names short. The spec's trunk names (`master`,
+    `develop`) are not used, and `main` is never a work branch. Only Dependabot
+    uses `dependabot/...`, because it names its own branches that way and cannot
+    be configured otherwise; the check lets them pass only when Dependabot is
+    the author. An open pull request on a name that breaks the rule is moved to
+    a valid name before its next push (`git branch -m <name>`, push, open a new
+    pull request, close the old one).
   - **One concern per pull request**. Do not mix unrelated changes. A PR must be
     reviewable on its own.
   - **Pull request body**: Fill in the pull request template (plan, issue link,
@@ -710,10 +707,8 @@ mistake made twice is added here in the same pull request that fixes it):
   - Use the **git branch name** as the worktree directory name (the slash in
     `<type>/<description>` nests the directory: `feature/dns-zone`).
   - Do **not** prefix with PR numbers (`pr1-`, `pr2-`, etc.).
-  - Path pattern: `~/.cursor/worktrees/<WORKTREE_ID>/<branch-name>/` (e.g.
-    `feature/dns-zone`, not `pr1-dns-zone`).
-  - For multi-repo batches under one `WORKTREE_ID`, keep the branch-name leaf;
-    do not insert numeric PR ordinals.
+  - Path pattern: `.claude/worktrees/<branch-name>/` (gitignored), e.g.
+    `.claude/worktrees/feature/dns-zone`, not `pr1-dns-zone`.
 
 ## Nx Agent Support
 
@@ -868,6 +863,9 @@ mistake made twice is added here in the same pull request that fixes it):
   in a definition.
 - **Nx Cloud**: The generated skills mention Nx Cloud features. They do not
   apply: this repo never connects to it.
+
+In the generated block below, "the workspace's package manager" means
+`bun --bun nx`; never `pnpm`, `npm exec`, `npx` or `bunx`.
 
 <!-- prettier-ignore-start -->
 <!-- markdownlint-disable -->
