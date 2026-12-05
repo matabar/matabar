@@ -68,8 +68,8 @@ outside Nx are listed under [Outside Nx](#outside-nx).
 
 Adding or changing a workflow, job or CI script: the Claude Code skill
 [`ci-workflow`](../../.claude/skills/ci-workflow/SKILL.md) walks the rules under
-[Workflow rules](#workflow-rules) below, on this page, in
-[Plan, deploy and drift](../infrastructure/plan-deploy-drift.md) and in
+[Workflow rules](#workflow-rules) below and the pull request checks above, in
+[Plan, deploy and drift](../infrastructure/plan-deploy-drift.md), and in
 [AGENTS.md](../../AGENTS.md#ci-workflows), and ends with the checks that cover
 `.github/`. It only points there; the rules stay in those pages.
 
@@ -99,12 +99,12 @@ of each.
   composite action, so a new one needs no `dependabot.yml` change. Give the job
   minimal permissions, and pass secrets or cloud credentials only to the
   official action for that purpose.
-- **Credentialed jobs.** A job that holds cloud credentials or a GitHub App
-  token follows
+- **Credentialed jobs.** A job that runs Nx with cloud credentials or a GitHub
+  App token (today `terragrunt-run.yml`) follows
   [Nx in credentialed jobs](../infrastructure/plan-deploy-drift.md#nx-in-credentialed-jobs).
-  The site's deploy job is the other credentialed job; its rules (published
-  actions only, no Nx, never `pull_request_target`, a file name the deploy
-  identity trusts) are in [home docs](../apps/home.md#deploy).
+  The site's deploy job is the other credentialed job and runs no Nx; its rules
+  (published actions only, no Nx, never `pull_request_target`, a file name the
+  deploy identity trusts) are in [home docs](../apps/home.md#deploy).
 - **Tools.** One dev shell defines every tool, in CI too (see
   [Run the checks locally](#run-the-checks-locally)). The
   `.github/actions/setup-nx` composite installs Nix, loads the dev shell, runs

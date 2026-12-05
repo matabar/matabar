@@ -189,8 +189,10 @@ only applies labels that already exist; the GitHub unit manages them
 ## Nx in credentialed jobs
 
 `terragrunt-run.yml` (plan and apply) runs Nx with cloud credentials. These
-rules are mandatory for it and for any other job that holds cloud credentials or
-a GitHub App token (the `ci-workflow` skill walks them):
+rules are mandatory for it and for any other job that would run Nx with cloud
+credentials or a GitHub App token (the `ci-workflow` skill walks them). The
+site's deploy job holds credentials but runs no Nx; its rules are in
+[home docs](../apps/home.md#deploy).
 
 1. No Nx in jobs that run untrusted code: fork pull requests get no credentials
    (the `plan` job condition in `pr-checks.yml` stays).

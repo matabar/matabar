@@ -385,7 +385,8 @@ because a change elsewhere can break them too:
   shell `||` fallback in a step.
 - **Pinned actions**: workflows configure published actions, each pinned to a
   full commit SHA with a version comment.
-- **Nx in credentialed jobs**: a job that holds cloud credentials runs only
+- **Nx in credentialed jobs**: where Nx runs in a job that holds cloud
+  credentials (`terragrunt-run.yml`), it runs only as
   `bun --bun nx run <project>:<target>`, after the install and with
   authentication last; never `nx affected`, `show` or `graph`, and never Nx
   Cloud.
