@@ -14,7 +14,7 @@ test('robots.txt allows the site, skips signed-in routes and names the sitemap',
   if (!rule) throw new Error('robots has no rule');
   expect(rule.allow).toBe('/');
   expect(rule.disallow).toEqual(['/account', '/logout', '/api/']);
-  // The planned /docs section must stay crawlable.
+  // The /docs section must stay crawlable.
   expect(rule.disallow).not.toContain('/docs');
   expect(r.sitemap).toBe(`${siteUrl}/sitemap.xml`);
 });
