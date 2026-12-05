@@ -20,8 +20,8 @@ locals {
 # deploy has somewhere to push.
 dependencies {
   paths = [
-    "../../../../../europe-west3/projects/matabar-prod/project",
-    "../../../../../europe-west3/bootstrap/github-wif",
+    "../../project",
+    "../../../../bootstrap/github-wif",
     "../../artifact-registry",
   ]
 }

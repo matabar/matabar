@@ -29,7 +29,8 @@ merge flow"). Keep it to review instructions; project context stays in
   removed. The name in it is the GitHub login only, as `AGENTS.md`, "Public
   repository" sets out. Flag any personal name in a pull request body or commit
   message as Important.
-- Skip generated files (`.agents/skills/`, the `nx configuration` block in
+- Skip generated files (the Nx skills `.agents/skills/nx-workspace/` and
+  `.agents/skills/link-workspace-packages/`, the `nx configuration` block in
   `AGENTS.md` and `CLAUDE.md`) except to flag that they were hand-edited. Flag
   any config for an AI tool other than Claude Code (`.codex/`, `.cursor/`,
   `.gemini/`, `.opencode/`, `opencode.json`, `GEMINI.md`, Copilot files under

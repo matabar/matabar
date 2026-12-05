@@ -52,15 +52,15 @@ dependencies {
   paths = [
     "../../projects/matabar-prod/project",
     "../tfstate",
-    "../../../europe-west4/bootstrap/tfstate",
+    "../../../europe-west3/bootstrap/tfstate",
   ]
 }
 
 # The bucket grants became one per state bucket (#253). These moves keep the
 # existing grants on the old bucket instead of replacing them; the pull
 # request that deletes the old bucket removes them. The old bucket's name is
-# written out, not read from env.hcl state_bucket, because the switch changes
-# state_bucket to the new bucket.
+# written out, not read from env.hcl, so these addresses never move with a
+# variable.
 generate "moved" {
   path      = "moved.tf"
   if_exists = "overwrite_terragrunt"
@@ -76,8 +76,9 @@ generate "moved" {
 
 inputs = {
   project_id = local.env.project_id
-  # Both buckets while the state moves to europe-west4 (#253).
-  state_buckets     = [local.env.state_bucket, local.env.next_state_bucket]
+  # The old bucket keeps its grants until the pull request that deletes it
+  # (#253).
+  state_buckets     = [local.env.old_state_bucket, local.env.state_bucket]
   github_repository = "matabar/matabar"
   github_owner      = "matabar"
 

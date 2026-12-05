@@ -7,13 +7,13 @@ inputs; `nx.json` holds the shared named inputs (`flake.nix` and `flake.lock`,
 CI config, `nx.json`). Nx Cloud is never connected (`neverConnectToCloud`);
 caching is local only (`.nx/`, gitignored).
 
-| Project                      | Targets                                                                                                                                                                                                                                              | Tags                           |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `infra`                      | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only, refuses `CI=true`); `bootstrap-plan`, `bootstrap-apply` (the bootstrap units in apply order, local only, refuse `CI=true`) | `type:infra`, `scope:platform` |
-| `home`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network)                                                                            | `type:app`, `scope:home`       |
-| `ui`                         | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test` (theme contrast guard)                                                                                                                                                                      | `type:package`, `scope:ui`     |
-| `auth`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`                                                                                                                                                                                             | `type:package`, `scope:auth`   |
-| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2); `fmt-fix` (all in place)                                                       | `type:repo`, `scope:repo`      |
+| Project                      | Targets                                                                                                                                                                                                                                                                                                                            | Tags                           |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `infra`                      | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only, refuses `CI=true`); `bootstrap-plan`, `bootstrap-apply` (the bootstrap units in apply order, local only, refuse `CI=true`); `state-move` (the one-off state move of #253, local only, refuses `CI=true`) | `type:infra`, `scope:platform` |
+| `home`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network)                                                                                                                                                          | `type:app`, `scope:home`       |
+| `ui`                         | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test` (theme contrast guard)                                                                                                                                                                                                                                                    | `type:package`, `scope:ui`     |
+| `auth`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`                                                                                                                                                                                                                                                                           | `type:package`, `scope:auth`   |
+| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2); `fmt-fix` (all in place)                                                                                                                                     | `type:repo`, `scope:repo`      |
 
 **Affected detection.** A project is affected when a changed file is in its
 root, or is a shared input: `flake.nix`, `flake.lock`, `.github/workflows`,
@@ -67,7 +67,7 @@ install Nx before authentication, run one `nx run infra:<mode>` after it, no
 outside Nx are listed under [Outside Nx](#outside-nx).
 
 Adding or changing a workflow, job or CI script: the Claude Code skill
-[`ci-workflow`](../../.claude/skills/ci-workflow/SKILL.md) walks the rules under
+[`ci-workflow`](../../.agents/skills/ci-workflow/SKILL.md) walks the rules under
 [Workflow rules](#workflow-rules) below and the pull request checks above, in
 [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md), and in
 [AGENTS.md](../../AGENTS.md#ci-workflows), and ends with the checks that cover

@@ -16,23 +16,28 @@ commit, push, merge, or change cloud or GitHub state.
 
 1. Read `AGENTS.md`, "Start here" ("Verifying your work") and "Local checks",
    for what the checks are.
-2. Read the pull request body with `gh pr view <n>` and take the commands from
-   its Verification section (and the Proof section of the plan). Check out
-   nothing: run in the current checkout and confirm with
+2. Read the pull request through REST, as the reviewer does:
+   `gh api -X GET repos/matabar/matabar/pulls/<n> --jq .body` gives the body,
+   and take the commands from its Verification section (and the Proof section of
+   the plan). Check out nothing: run in the current checkout and confirm with
    `git branch --show-current` and `git rev-parse HEAD` that it is the pull
-   request's head (`gh pr view <n> --json headRefOid`); if it is not, stop and
-   say so.
+   request's head, which
+   `gh api -X GET repos/matabar/matabar/pulls/<n> --jq .head.sha` gives; if it
+   is not, stop and say so. Do not use `gh pr view`, `gh pr checks` or
+   `gh issue` in these sessions: they fail (GraphQL 403).
 3. Run only check commands that `permissions.allow` in `.claude/settings.json`
    lists: `bun run check`, `bun run check:all`,
    <!-- markdownlint-disable-next-line MD013 -->
    `bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image`,
    <!-- markdownlint-disable-next-line MD013 -->
    `bun --bun nx run-many -t fmt validate tflint trivy lint typecheck test build image`,
-   and the exact `bun --bun nx` check commands and targets there. Never run
-   `infra:plan`, `infra:apply`, `infra:tg`, bootstrap or `fmt-fix` targets,
-   `gh api`, `gcloud`, `git push` or anything that installs. If the Verification
-   section names a command outside that list, do not run it; report it as not
-   verified.
+   and the exact `bun --bun nx` check commands and targets there. Use `gh api`
+   only for the two REST reads of step 2
+   (`-X GET repos/matabar/matabar/pulls/<n>`, with the `--jq` filter written as
+   shown); no other `gh api` call. Never run `infra:plan`, `infra:apply`,
+   `infra:tg`, bootstrap or `fmt-fix` targets, `gcloud`, `git push` or anything
+   that installs. If the Verification section names a command outside that list,
+   do not run it; report it as not verified.
 4. Compare each command's real result (pass or fail, which projects and targets
    ran) with the pasted output. Note missing commands, placeholder or summarised
    output, and checks that do not cover the changed projects.

@@ -139,7 +139,7 @@ applies; adding a `dependency` block whose outputs can change needs a guard in
 the apply itself first (AGENTS.md, "Dependency mocks").
 
 **Project checks.** The CI unit
-`europe-west3/projects/matabar-prod/project-checks` has no resources, only a
+`europe-west4/projects/matabar-prod/project-checks` has no resources, only a
 `check` block: it lists the project's enabled APIs through the Service Usage API
 (`data "http"` with the plan identity's token, which is sensitive and redacted
 in plan output; `serviceusage.services.list` comes from `planRunReader`) and
