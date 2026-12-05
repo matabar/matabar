@@ -28,12 +28,13 @@ is renamed, in the same pull request.
   "Application deploy" and "Tools".
 - `AGENTS.md`, "Infrastructure Conventions": "PR Checks", "Nx in credentialed
   jobs" and "Unit selection".
-- `AGENTS.md`, "Code Style & Conventions", "Local checks": what is an Nx target
-  and the complete list of what stays outside Nx.
+- `AGENTS.md`, "Code Style & Conventions", "Local checks": every task is an Nx
+  target. `docs/development/nx-and-checks.md`: the targets of each project and,
+  under "Outside Nx", the complete list of what stays outside Nx (a new script
+  outside Nx is added there).
 - `AGENTS.md`, "Workflow & Git" (branch, scope `ci`, one concern per pull
   request) and "Secrets" / "Public repository".
-- `docs/development/nx-and-checks.md`;
-  `docs/infrastructure/plan-deploy-drift.md` and
+- `docs/infrastructure/plan-deploy-drift.md` and
   `docs/infrastructure/github-actions-identity.md`; `docs/apps/home.md`,
   "Deploy" and "Roll back", for the workflow you touch.
 
