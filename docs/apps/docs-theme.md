@@ -85,10 +85,11 @@ stock Fumadocs preset (the docs would not look like the site).
 
 Monospace stays for the brand mark, headings, navigation, code and small UI
 labels. Paragraph text uses a system sans stack on the site and in the docs
-alike, as #190 describes. Both stacks live in the one `packages/ui` theme file:
-the existing `--font-mono` stack moves there from the `@theme inline` block of
-`apps/home/app/globals.css`, and #190 defines `--font-sans`, which names no
-fonts today. No web font is downloaded.
+alike, as #190 describes. Both stacks live in the one `packages/ui` theme file
+(`--font-sans` and `--font-mono`); the base layer sets the body in sans and
+every `h1` to `h4` in `--font-heading`, which is the mono stack, and the brand
+mark, header, prompt lines and the "last updated" line add the `font-mono`
+utility. No web font is downloaded.
 
 Rejected: all monospace (dense for long docs and legal text) and sans in the
 docs only (the docs would look like another site).
