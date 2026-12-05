@@ -18,6 +18,8 @@
 # Env (stop):   ISSUE     number of the issue that was opened or updated
 # Env (both):   GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID (Actions)
 set -euo pipefail
+# Keep `set -e` inside command substitutions (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 readonly repo_url="${GITHUB_SERVER_URL:-}/${GITHUB_REPOSITORY:-}"
 readonly run_url="${repo_url}/actions/runs/${GITHUB_RUN_ID:-}"
