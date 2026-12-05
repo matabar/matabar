@@ -119,10 +119,18 @@ What the owner decided for each gap the inventory left open (2026-12-03):
 - **CI's GitHub token** (gap 10): two GitHub Apps replaced `GH_ADMIN_TOKEN`
   (above, and [GitHub repositories](github-repositories.md)).
 - **Registrar name servers** (gap 12): stay manual with the DS record (above).
+- **The state move to `europe-west4`**
+  ([#253](https://github.com/matabar/matabar/issues/253)): before the switch
+  merged, the owner ran `infra:state-move` once, which copied every state object
+  to the new bucket with `gcloud storage cp` and moved the local state of the
+  project and `github-wif` units to their new directories (see
+  [State Backend](state-backend.md#moving-to-europe-west4)). It changes no cloud
+  resource; the buckets themselves are code.
 - **Seeding the state of a new CI unit** (gap 14): the plan identity creates a
   new unit's empty state through two conditional custom roles (see
   [State Backend](state-backend.md)); no hand `init`.
 - **The bootstrap tier** (gap 15): stays local and owner-applied, backed up
   automatically, run in order by `infra:bootstrap-plan` /
   `infra:bootstrap-apply` (see [Bootstrap and cutover](bootstrap.md)); no
-  scheduled local plan and no move of its state.
+  scheduled local plan. Its state moves only with its units' directories, by
+  `infra:state-move` for the one move of #253 (above).

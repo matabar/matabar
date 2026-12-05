@@ -21,7 +21,8 @@ set -euo pipefail
 # Keep `set -e` inside command substitutions (ShellCheck SC2311).
 shopt -s inherit_errexit
 
-readonly project_id="matabar-online-prod"
+# Every gcloud call names the project literally (AGENTS.md, "Things agents get
+# wrong"): matabar-online-prod.
 readonly old_bucket="matabar-prod-tfstate"
 readonly new_bucket="matabar-online-prod-tfstate"
 readonly old_dir="live/prod/gcp/europe-west3/"
@@ -50,18 +51,18 @@ state_info() {
 }
 
 # Copy one state object to its new key, or check the copy that is there.
-# Globals: project_id, work
+# Globals: work
 # Arguments: source URL, destination URL
 # Outputs: one line per object on stdout; exits on a conflict
 copy_object() {
   local src="$1" dst="$2"
   local src_info dst_info generation
   local -a src_fields dst_fields
-  gcloud storage cp --project="${project_id}" "${src}" "${work}/src" --quiet
+  gcloud storage cp --project=matabar-online-prod "${src}" "${work}/src" --quiet
   src_info="$(state_info "${work}/src")"
   read -r -a src_fields <<< "${src_info}"
   rm -f "${work}/dst"
-  if gcloud storage cp --project="${project_id}" "${dst}" "${work}/dst" --quiet 2> /dev/null; then
+  if gcloud storage cp --project=matabar-online-prod "${dst}" "${work}/dst" --quiet 2> /dev/null; then
     if cmp -s "${work}/src" "${work}/dst"; then
       echo "ok (already copied)  ${dst}  lineage ${src_fields[0]} serial ${src_fields[1]}"
       return
@@ -74,12 +75,12 @@ copy_object() {
       echo "  source lineage ${src_fields[0]} serial ${src_fields[1]}). Nothing was overwritten." >&2
       exit 1
     fi
-    generation="$(gcloud storage objects describe --project="${project_id}" "${dst}" --format='value(generation)')"
-    gcloud storage cp --project="${project_id}" --if-generation-match="${generation}" "${src}" "${dst}" --quiet
+    generation="$(gcloud storage objects describe --project=matabar-online-prod "${dst}" --format='value(generation)')"
+    gcloud storage cp --project=matabar-online-prod --if-generation-match="${generation}" "${src}" "${dst}" --quiet
   else
-    gcloud storage cp --project="${project_id}" --if-generation-match=0 "${src}" "${dst}" --quiet
+    gcloud storage cp --project=matabar-online-prod --if-generation-match=0 "${src}" "${dst}" --quiet
   fi
-  gcloud storage cp --project="${project_id}" "${dst}" "${work}/check" --quiet
+  gcloud storage cp --project=matabar-online-prod "${dst}" "${work}/check" --quiet
   if ! cmp -s "${work}/src" "${work}/check"; then
     echo "check failed: ${dst} differs from ${src} after the copy." >&2
     exit 1
@@ -88,12 +89,12 @@ copy_object() {
 }
 
 # Copy every state object under live/ to the new bucket.
-# Globals: project_id, old_bucket, new_bucket, old_dir, new_dir
+# Globals: old_bucket, new_bucket, old_dir, new_dir
 # Outputs: progress on stdout; exits on a held lock or a conflict
 copy_remote() {
   local -a objects
   local listing obj key
-  listing="$(gcloud storage ls --project="${project_id}" "gs://${old_bucket}/live/**")"
+  listing="$(gcloud storage ls --project=matabar-online-prod "gs://${old_bucket}/live/**")"
   mapfile -t objects <<< "${listing}"
   if [[ -z "${listing}" ]]; then
     echo "No state under gs://${old_bucket}/live/: nothing to copy." >&2
@@ -119,7 +120,7 @@ copy_remote() {
 }
 
 # Move the local state of the bootstrap units that moved, and back it up.
-# Globals: project_id, new_bucket, old_dir, new_dir, local_units, work
+# Globals: new_bucket, old_dir, new_dir, local_units, work
 # Outputs: progress on stdout; exits when a state is missing or both exist
 move_local() {
   local unit src dst info backup verb
@@ -146,8 +147,8 @@ move_local() {
     fi
     info="$(state_info "${dst}")"
     backup="gs://${new_bucket}/bootstrap-backup/${unit}/terraform.tfstate"
-    gcloud storage cp --project="${project_id}" "${dst}" "${backup}" --quiet
-    gcloud storage cp --project="${project_id}" "${backup}" "${work}/check" --quiet
+    gcloud storage cp --project=matabar-online-prod "${dst}" "${backup}" --quiet
+    gcloud storage cp --project=matabar-online-prod "${backup}" "${work}/check" --quiet
     if ! cmp -s "${dst}" "${work}/check"; then
       echo "check failed: ${backup} differs from ${dst}." >&2
       exit 1
