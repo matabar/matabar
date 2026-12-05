@@ -93,14 +93,10 @@ mistake made twice is added here in the same pull request that fixes it):
   outputs").
 - A file path passed unquoted to a shell target allowed command injection
   (#146): pass only validated plain paths to `nx:run-commands` targets.
-- A new wrapper (`nix`, `nix-shell`, `direnv`) was taught to the approval gate
-  by parsing its usual forms, and five review rounds of #158 found bypasses: for
-  a wrapper with many forms, check every command it could run plus a
-  tool-and-verb backstop, and test flags after the installable, expressions and
-  package-name aliases. #199 missed xargs option forms twice (a bare
-  `--replace`, then `-rI{}`, `-i%` and `--repl=`): parse a wrapper's options as
-  its own getopt does (grouped short options, attached and optional values,
-  long-option prefixes) and test each form.
+- A new wrapper for the approval gate (`nix`, `xargs` and the like) was taught
+  by parsing its usual forms and missed bypasses in review: parse its options as
+  its own getopt does and test each form
+  (`docs/infrastructure/approval-gate.md`, "Lessons").
 
 ## Planning & Strategy
 
