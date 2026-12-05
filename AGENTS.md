@@ -282,13 +282,15 @@ mistake made twice is added here in the same pull request that fixes it):
 - **State Backend**: All units use the GCS backend (`matabar-prod-tfstate`)
   defined in `infra/root.hcl`. The state is moving to `next_state_bucket` in
   `europe-west4` (#253, `docs/infrastructure/state-backend.md`, "Moving to
-  europe-west4"); until the switch, nothing reads or writes state there.
+  europe-west4"); until the switch, no CI unit's remote state is there, and only
+  the new bucket's own unit backs its local state up into it.
 - **Bootstrap Tier**: `projects/matabar-prod/project`, `bootstrap/tfstate` (one
   unit per state bucket while the state moves: `europe-west3` and
   `europe-west4`), and `bootstrap/github-wif` intentionally override
   `remote_state` to a **local** backend. Do NOT remove these overrides. Their
   `backup_state` `after_hook` copies the local state to `bootstrap-backup/` in
-  the state bucket after every `apply`, `destroy` and `import`; keep it. The
+  the state bucket (the `europe-west4` tfstate unit: its own bucket, until the
+  switch of #253) after every `apply`, `destroy` and `import`; keep it. The
   project and the state bucket must exist before GCS-backed state is usable, and
   CI must not rewrite its own Workload Identity trust.
 - **Apply Order**: project -> tfstate buckets -> github-wif ->

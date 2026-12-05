@@ -8,14 +8,15 @@ account):
 - `github-tf-plan` can read the project and the state bucket. Pull-request plans
   use it and do not lock state. It may also create the empty state of a new CI
   unit (see [State Backend](state-backend.md)).
-- `github-tf-apply` can write state and lock it. Both get their state grants on
-  every bucket in `state_buckets` (two while the state moves to `europe-west4`,
-  see [State Backend](state-backend.md#moving-to-europe-west4)). Only a token
-  minted for `refs/heads/main` in the `production` GitHub environment can
-  impersonate it.
+- `github-tf-apply` can write state and lock it. Only a token minted for
+  `refs/heads/main` in the `production` GitHub environment can impersonate it.
 - `github-deploy-home` pushes the app image and deploys Cloud Run revisions.
   Only a token from the deploy workflow on `refs/heads/main` can impersonate it
   (see [Cloud Run foundation](cloud-run-foundation.md)).
+
+`github-tf-plan` and `github-tf-apply` get their state grants on every bucket in
+`state_buckets` (two while the state moves to `europe-west4`, see
+[State Backend](state-backend.md#moving-to-europe-west4)).
 
 Each identity has its own pool provider (`github-plan`, `github-apply`,
 `github-deploy`). The service accounts are bound to a mapped attribute, never to
