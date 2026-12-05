@@ -115,9 +115,10 @@ them. Node is still used only by GitHub's runtime for JavaScript actions and by
 the generated Nx agent files (see `AGENTS.md`).
 
 Provider lock files: the tracked `.terraform.lock.hcl` is the one in the module
-(for example `infra/modules/github/repos/`). Units under `infra/live/` copy it
-on `init` and their own copies are gitignored. A unit-level lock file left in a
-clone from before a provider was added lists only the old providers, so `init`
-stops with "Provider dependency changes detected" even after a fresh
-`.terragrunt-cache`. Delete the stale unit-level `.terraform.lock.hcl` (and the
-unit's `.terragrunt-cache`) and run again; never edit it.
+(for example `infra/modules/github/repos/`). Terragrunt copies the unit's
+directory over the module in its cache, so a unit-level copy under `infra/live/`
+wins; those copies are gitignored. A copy left in a clone from before a provider
+was added lists only the old providers, so `init` stops with "Provider
+dependency changes detected" even after a fresh `.terragrunt-cache`. Delete the
+stale unit-level `.terraform.lock.hcl` (and the unit's `.terragrunt-cache`) and
+run again; never edit it.
