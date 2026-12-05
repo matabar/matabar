@@ -19,7 +19,7 @@ locals {
 # readable in CI. Shared values come from env.hcl.
 dependencies {
   paths = [
-    "../../../../europe-west3/projects/matabar-prod/project",
+    "../project",
   ]
 }
 

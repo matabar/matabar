@@ -6,9 +6,11 @@ include "provider" {
   path = "${get_repo_root()}/infra/live/prod/gcp/provider.hcl"
 }
 
-# Bootstrap-tier: this unit creates the bucket that backs remote state, so it
-# keeps its own state local. Apply it with user credentials after the project
-# unit. CI does not apply this unit.
+# The europe-west3 bucket that held the state until it moved to europe-west4
+# (#253). No unit reads or writes state here any more; the pull request that
+# retires it deletes this unit and the bucket. Bootstrap-tier: local state,
+# applied by the owner with user credentials after the project unit; CI does
+# not apply this unit.
 exclude {
   if      = get_env("CI", "false") == "true"
   actions = ["plan", "apply"]
@@ -31,10 +33,12 @@ terraform {
   # bootstrap-backup/ after every apply, destroy or import, also when the
   # command failed part-way. Bucket versioning keeps the history. Uses the
   # owner's gcloud CLI login (the unit never runs in CI). Not on "state": that
-  # would also fire on read-only state list/show and churn versions.
+  # would also fire on read-only state list/show and churn versions. The
+  # backup stays in this bucket, so it never overwrites the new state bucket
+  # unit's backup, which has the same key.
   after_hook "backup_state" {
     commands     = ["apply", "destroy", "import"]
-    execute      = ["gcloud", "storage", "cp", "--project=${local.env.project_id}", "${get_terragrunt_dir()}/terraform.tfstate", "gs://${local.env.state_bucket}/bootstrap-backup/bootstrap/tfstate/terraform.tfstate"]
+    execute      = ["gcloud", "storage", "cp", "--project=${local.env.project_id}", "${get_terragrunt_dir()}/terraform.tfstate", "gs://${local.env.old_state_bucket}/bootstrap-backup/bootstrap/tfstate/terraform.tfstate"]
     run_on_error = true
   }
 }
@@ -47,11 +51,13 @@ locals {
 # Ordering only. The project unit keeps local state, so its outputs are not
 # readable in CI or on a fresh clone. The project id comes from env.hcl.
 dependencies {
-  paths = ["../../projects/matabar-prod/project"]
+  paths = ["../../../europe-west4/projects/matabar-prod/project"]
 }
 
 inputs = {
-  name       = local.env.state_bucket
+  # Explicit, since the provider's default region is europe-west4.
+  gcp_region = local.region_vars.locals.region
+  name       = local.env.old_state_bucket
   project_id = local.env.project_id
   location   = local.region_vars.locals.region
   # Old versions of deleted objects (removed units) and of lock files are

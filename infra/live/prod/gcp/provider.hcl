@@ -5,7 +5,7 @@ generate "gcp_provider" {
 variable "gcp_region" {
   type        = string
   description = "Region passed to the Google provider. Individual resources may still be global."
-  default     = "europe-west3"
+  default     = "europe-west4"
 }
 
 provider "google" {
