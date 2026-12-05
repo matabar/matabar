@@ -120,3 +120,15 @@ test('/register redirects to /login and the error pages are noindex', async () =
   ).text();
   expect(global).toContain('name="robots" content="noindex');
 });
+
+test('the landing page says what the site is and links to the docs', () => {
+  expect(signedOut).toContain('A personal site by matabar');
+  expect(signedOut).toContain('href="/docs"');
+});
+
+test('the account-deleted note is a status region, only when signed out', () => {
+  const gone = renderToStaticMarkup(<Landing user={null} deleted />);
+  expect(gone).toContain('role="status"');
+  expect(gone).toContain('Your account has been deleted.');
+  expect(signedOut).not.toContain('role="status"');
+});

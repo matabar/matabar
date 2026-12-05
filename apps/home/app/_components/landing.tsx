@@ -1,4 +1,7 @@
 import type {User} from '@workspace/auth';
+import Link from 'next/link';
+
+import {siteDescription} from '../../lib/site';
 
 /** The landing page content; `user` is the signed-in visitor or null. */
 export function Landing({
@@ -24,8 +27,22 @@ export function Landing({
             aria-hidden="true"
           />
         </h1>
+        <p className="mx-auto mt-4 max-w-[40ch] text-sm">{siteDescription}</p>
+        <p className="mt-4 text-sm">
+          <Link
+            href="/docs"
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            Read the docs
+          </Link>
+        </p>
         {deleted && !user ? (
-          <p className="mt-4 text-sm">Your account has been deleted.</p>
+          <p
+            role="status"
+            className="mx-auto mt-4 max-w-[40ch] border border-primary px-3 py-2 text-sm"
+          >
+            Your account has been deleted.
+          </p>
         ) : null}
       </div>
     </main>
