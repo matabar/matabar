@@ -53,12 +53,13 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   `app/apple-icon.png` (180x180) and `app/favicon.ico` (16, 32 and 48 px) are
   plain files. `app/robots.ts` allows everything except `/account`, `/logout`
   and `/api/`, and names the sitemap; it does not block `/docs`.
-  `app/sitemap.ts` lists the paths in `sitePages` in `lib/site.ts`, the one list
-  to extend; the `/docs` pages join it in a later change of
-  [#207](https://github.com/matabar/matabar/issues/207). Next.js merges metadata
-  one level deep, so a page that sets `openGraph` or `twitter` repeats the
-  fields it keeps (`documentMetadata` and the home page do). The description is
-  a placeholder until [#186](https://github.com/matabar/matabar/issues/186).
+  `app/sitemap.ts` lists the paths in `sitePages` in `lib/site.ts`, then every
+  `/docs` page, read from the Markdown files under `docs/` (`docsPages` in
+  `lib/docs-markdown.ts`), so a new docs file is listed without an edit here.
+  Next.js merges metadata one level deep, so a page that sets `openGraph` or
+  `twitter` repeats the fields it keeps (`documentMetadata` and the home page
+  do). The description is a placeholder until
+  [#186](https://github.com/matabar/matabar/issues/186).
 - `lib/`: `site.ts` (address, name, description, sitemap pages) and server code
   for sign-in (`session.ts`: the session, logout, account deletion, revocation
   check and "who am I" logic, independent of Next.js; `identity-toolkit.ts`: the
