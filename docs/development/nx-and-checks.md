@@ -90,6 +90,14 @@ bun --bun nx run repo:fmt-fix                        # format shell scripts (shf
 bun --bun nx graph --file=graph.html                 # project graph
 ```
 
+**Cloud sessions and `home:image`.** `image` needs Docker, and behind the
+outbound TLS-re-signing proxy of Claude Code cloud sessions its `bun install`
+fails with `SELF_SIGNED_CERT_IN_CHAIN`. Such a session runs every other target
+locally and, in the pull request's Verification section, says `image` was not
+run locally and links the green `image` job of the `ci` run for the exact head.
+No CA goes into the Dockerfile or the published image (AGENTS.md, "Verifying
+your work").
+
 The Nx commands need bun, OpenTofu, Terragrunt, TFLint, Trivy, lychee,
 ShellCheck, shfmt and markdownlint-cli2 on the `PATH`: install
 [Nix](https://nixos.org/download/) with flakes enabled and run the commands
