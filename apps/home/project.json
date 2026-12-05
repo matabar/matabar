@@ -90,6 +90,13 @@
     "image": {
       "executor": "nx:run-commands",
       "cache": false,
+      "inputs": [
+        "default",
+        "^default",
+        "jsTooling",
+        "jsConfig",
+        "{workspaceRoot}/docs/**/*"
+      ],
       "options": {
         "cwd": "{workspaceRoot}",
         "command": "apps/home/scripts/check-bun-tag.sh && apps/home/scripts/image-smoke.sh"

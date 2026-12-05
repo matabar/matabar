@@ -259,8 +259,9 @@ the same on GitHub and on the site; how the docs share the site's theme is
 - `fumadocs-mdx` writes its generated index to `.source/` (ignored by Git,
   Prettier and ESLint) on `next dev` and `next build`; the `typecheck` target
   runs it first, since `bun install --ignore-scripts` skips its postinstall.
-- The `lint`, `typecheck`, `test` and `build` targets take `docs/**` as an
-  input, so a docs change affects `home` and redeploys the site. The
+- The `lint`, `typecheck`, `test`, `build` and `image` targets take `docs/**` as
+  an input, so a docs change affects `home`, runs the `image` check (which
+  requests a `/docs` page and `/api/search`) and redeploys the site. The
   `Dockerfile` copies `docs/` into the build stage.
 
 ## Develop
