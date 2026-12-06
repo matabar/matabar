@@ -12,8 +12,9 @@ client. It is built in two tiers, like sign-in:
    no role that sets project IAM.
 2. **The `firestore` unit**
    ([#303](https://github.com/matabar/matabar/issues/303)): the database, its
-   TTL policy and the rules release, applied by Deploy after merge. Its plan
-   fails with 403 until the bootstrap change is applied.
+   TTL policy and the rules release, applied by Deploy after merge (see
+   [The `firestore` unit](#the-firestore-unit)). Its plan fails with 403 until
+   the bootstrap change is applied.
 
 ## Bootstrap change
 
@@ -100,3 +101,54 @@ new APIs as missing: the daily drift plan opens or updates the
 `Drift detected in matabar` issue, and every Deploy run starts its `apply` job
 (which skips this unit). The owner's apply clears it; the next drift plan with
 no change closes the issue.
+
+The owner's apply of [#311](https://github.com/matabar/matabar/pull/311) turned
+on no dependent API (`datastore.googleapis.com` stayed off), so the `firestore`
+unit's pull request left `project_services` as it was.
+
+## The `firestore` unit
+
+`europe-west4/projects/matabar-prod/firestore`, from the module
+`infra/modules/gcp/firestore`, is applied by Deploy after merge (see
+[Plan, deploy and drift](plan-deploy-drift.md)). Its `dependencies` list
+`project` and `bootstrap/github-wif` for order only; the project id and the
+region come from `env.hcl` and `region.hcl`. It manages:
+
+- **The database** (`google_firestore_database`): `(default)`, Firestore Native,
+  in `europe-west4`, with pessimistic concurrency and App Engine integration
+  off. `(default)` is the only database Firestore's free tier covers, and the
+  `home-run` grant's condition names it (`database_id` in the unit must match
+  `firestore_database_id` in `github-wif`).
+  - **Recovery copies**: point-in-time recovery is on, which keeps 7 days of
+    versions, and there is no backup schedule (the owner's decision in the
+    Accounts design), so the site's own copies of erased data are gone within 7
+    days.
+  - **Delete protection** is on, so Google refuses to delete the database, and
+    the apply identity has no delete permission anyway.
+  - `deletion_policy = "ABANDON"`: removing the resource from code drops it from
+    state and keeps the data. `prevent_destroy` makes a change that would
+    replace the database (location, type, id) fail at plan instead.
+- **TTL policies** (`google_firestore_field` with `ttl_config`), one per entry
+  of the module's `ttl_fields` input. The unit sets one, on `profiles.expireAt`:
+  the marker an account deletion leaves is removed by Firestore if the app's own
+  delete fails, usually within 24 hours of `expireAt`. Indexing of the field
+  stays the database default.
+- **Security rules**: a ruleset from the module's `firestore.rules`, which
+  denies every read and write, and the `cloud.firestore` release that points the
+  database at it. Rules apply only to client SDKs; the app's server credentials
+  (IAM) are not subject to them. They matter because signed-in browsers hold
+  Firebase ID tokens, which Firestore would otherwise accept from clients. A
+  changed ruleset is created before the release moves to it and the old one is
+  deleted.
+
+The plan identity refreshes all of it with the metadata reads in
+`planRunReader`, and the apply identity changes it with `firestoreConfigAdmin`
+(see [Bootstrap change](#bootstrap-change)); neither can read a document.
+
+The first apply creates the database, which takes a minute or two, then the TTL
+policy (a long-running field update) and the rules release. Check it
+(read-only):
+
+```bash
+gcloud firestore databases describe --database='(default)' --project=matabar-online-prod
+```
