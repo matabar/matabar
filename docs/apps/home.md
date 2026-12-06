@@ -218,9 +218,9 @@ package again.
   Before a sensitive action, check revocation server-side:
   `currentUnrevokedUser` in `lib/auth/session.ts` does this for every account
   POST and the account pages, through `lib/account` (its runtime account has the
-  custom role `homeAuthUsers`). The header does not call Identity Platform: it
-  reads the profile, whose `sessionsValidSince` logout sets (see
-  [Display names](#display-names)).
+  custom role `homeAuthUsers`). The header calls Identity Platform only for a
+  cookie that has no profile; otherwise it reads the profile, whose
+  `sessionsValidSince` logout sets (see [Display names](#display-names)).
 - **Cookie tossing.** The `__Host-` prefix makes browsers refuse the name with a
   `Domain` attribute, so no subdomain can set or overwrite the session cookie
   for `matabar.online`.
@@ -281,8 +281,9 @@ name can neither hide text nor reverse the page around it, and it is trimmed;
 the joiners U+200C and U+200D stay, because emoji and some scripts need them. It
 must then have 1 to 40 grapheme clusters, counted with `Intl.Segmenter`, so an
 emoji or a letter with its marks counts once (input over 1,000 code units is
-refused first). It is rendered as text with `dir="auto"` (in the header inside
-`<bdi>`), never as a link, so a Hebrew name reads right to left.
+refused first). It is rendered as escaped text with `dir="auto"` (in the header
+inside `<bdi>`, as the text of the `/account` link), never as markup or an
+address, so a Hebrew name reads right to left.
 
 - **Welcome step.** After every sign-in, `/login` continues to
   `/account/welcome`, which goes straight on for a person with a profile and

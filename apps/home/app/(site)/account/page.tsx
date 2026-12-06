@@ -126,8 +126,8 @@ function FinishDeletion() {
       <h1 className="mb-4 text-2xl font-bold">Your account is being deleted</h1>
       <p className="mb-8">
         Your display name is already erased, but the deletion could not finish
-        yet. It finishes by itself the next time you open any page, or now with
-        the button below.
+        yet. It finishes by itself the next time you open a page of the site in
+        this browser (other than the docs), or now with the button below.
       </p>
       <form method="post" action="/api/account/delete">
         <input type="hidden" name="confirm" value="delete" />
