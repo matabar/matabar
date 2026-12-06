@@ -450,3 +450,24 @@ export async function accountView(
   if (!isSessionCurrent(profile, user)) return {kind: 'signed-out'};
   return {kind: 'profile', user, profile};
 }
+
+/**
+ * Where /login sends a visitor who is already signed in, or null to show the
+ * sign-in. It uses the account pages' own check (`accountView`), not the
+ * header's, so a cookie that Identity Platform revoked but the profile still
+ * accepts gets the sign-in instead of bouncing between /login and /account.
+ */
+export function signedInDestination(
+  view: AccountView,
+  returnTo: string,
+): string | null {
+  switch (view.kind) {
+    case 'signed-out':
+    case 'deleted':
+      return null;
+    case 'new':
+      return welcomePath(returnTo);
+    default:
+      return returnTo;
+  }
+}

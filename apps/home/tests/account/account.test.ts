@@ -7,6 +7,7 @@ import {
   headerAccount,
   renameAccount,
   saveWelcome,
+  signedInDestination,
   signOut,
 } from '../../lib/account';
 import {memoryDatabase, type MemoryDatabase} from '../../lib/db/memory';
@@ -443,5 +444,43 @@ describe('the account pages', () => {
         deps(revoked, [], {db}),
       ),
     ).toEqual({kind: 'signed-out'});
+  });
+});
+
+describe('the login page', () => {
+  test('shows the sign-in to a cookie that Identity Platform revoked, even with a profile the header accepts', async () => {
+    const {db, cookie} = await withProfile();
+    const revoked = fakeToolkit();
+    revoked.record = {disabled: false, validSince: nowSeconds};
+    const d = deps(revoked, [], {db});
+    const request = new Request(origin, {headers: cookie});
+    // The header still shows the name: it checks only the profile.
+    expect(await headerAccount(request, d)).toEqual({displayName: 'Ada'});
+    // /account sends this cookie to /login, so /login must not send it back.
+    const view = await accountView(request, d);
+    expect(view).toEqual({kind: 'signed-out'});
+    expect(signedInDestination(view, `${origin}/account`)).toBeNull();
+  });
+
+  test('sends a signed-in visitor on, and one without a profile to the welcome step', async () => {
+    const {db, toolkit, cookie} = await withProfile();
+    const d = deps(toolkit, [], {db});
+    const back = `${origin}/docs`;
+    expect(
+      signedInDestination(
+        await accountView(new Request(origin, {headers: cookie}), d),
+        back,
+      ),
+    ).toBe(back);
+    expect(
+      signedInDestination(
+        await accountView(
+          new Request(origin, {headers: await browser('uid-2')}),
+          d,
+        ),
+        back,
+      ),
+    ).toBe('/account/welcome?return=https%3A%2F%2Fmatabar.online%2Fdocs');
+    expect(signedInDestination({kind: 'deleted'}, back)).toBeNull();
   });
 });
