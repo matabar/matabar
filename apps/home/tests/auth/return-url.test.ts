@@ -8,11 +8,7 @@ const fallback = 'https://matabar.online/';
 describe('safeReturnUrl', () => {
   test.each([
     ['https://matabar.online/account', 'https://matabar.online/account'],
-    [
-      'https://app.matabar.online/x?y=1#z',
-      'https://app.matabar.online/x?y=1#z',
-    ],
-    ['https://a.b.matabar.online/', 'https://a.b.matabar.online/'],
+    ['https://matabar.online/x?y=1#z', 'https://matabar.online/x?y=1#z'],
     ['https://MATABAR.online/', 'https://matabar.online/'],
     ['/account', 'https://matabar.online/account'],
     ['/account?tab=1', 'https://matabar.online/account?tab=1'],
@@ -25,6 +21,9 @@ describe('safeReturnUrl', () => {
     undefined,
     '',
     'https://evil.example/',
+    'https://app.matabar.online/',
+    'https://a.b.matabar.online/x',
+    'https://www.matabar.online/',
     'https://matabar.online.evil.example/',
     'https://evilmatabar.online/',
     'http://matabar.online/',
@@ -60,8 +59,14 @@ describe('loginUrl', () => {
   const config = {loginUrl: 'https://matabar.online/login', domain};
 
   test('carries an allowed return address', () => {
+    expect(loginUrl('https://matabar.online/page', config)).toBe(
+      'https://matabar.online/login?return=https%3A%2F%2Fmatabar.online%2Fpage',
+    );
+  });
+
+  test('replaces a subdomain return address with the home page', () => {
     expect(loginUrl('https://app.matabar.online/page', config)).toBe(
-      'https://matabar.online/login?return=https%3A%2F%2Fapp.matabar.online%2Fpage',
+      'https://matabar.online/login?return=https%3A%2F%2Fmatabar.online%2F',
     );
   });
 
