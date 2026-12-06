@@ -1,8 +1,9 @@
 // The account's handlers (sign-in's photo refresh, the account POSTs, the
-// photo), what the header and the account pages know of the signed-in person,
-// and account deletion, independent of Next.js so the tests can call them with
-// plain Requests. app/api/session/route.ts, app/api/account/**/route.ts,
-// app/api/logout/route.ts and lib/server.ts wire them up.
+// photo and its upload), what the header and the account pages know of the
+// signed-in person, and account deletion, independent of Next.js so the tests
+// can call them with plain Requests. app/api/session/route.ts,
+// app/api/account/**/route.ts, app/api/logout/route.ts and lib/server.ts wire
+// them up.
 import {clearedSessionCookie, safeReturnUrl, type User} from '../auth';
 import {
   createSession,
@@ -28,6 +29,12 @@ import {
   type GooglePhotoOptions,
 } from '../photos/google';
 import {
+  claimUploadSlot,
+  discardBody,
+  readUpload,
+  type UploadErrorReason,
+} from '../photos/upload';
+import {
   asProfile,
   canChangePhoto,
   createProfile,
@@ -39,6 +46,7 @@ import {
   renameProfile,
   storePhoto,
   type DisplayNameError,
+  type StorePhotoResult,
 } from '../profiles';
 import {contentSecurityPolicy, photoDirectives} from '../security-headers';
 
@@ -46,6 +54,8 @@ export interface AccountDeps extends SessionDeps {
   db: Database;
   /** The Google photo fetch; tests pass a fake fetch and a short timeout. */
   googlePhoto?: GooglePhotoOptions;
+  /** How long an upload's body may take; tests pass a short one. */
+  uploadTimeoutMs?: number;
   /** `encodePhoto` of lib/photos, loaded on first use; tests pass their own. */
   encodePhoto?: (bytes: Uint8Array) => Promise<Uint8Array>;
 }
@@ -104,36 +114,31 @@ export function welcomePath(returnTo: string, error?: DisplayNameError) {
   return `/account/welcome?${query}`;
 }
 
+/** What an account POST's handler is given once the checks pass. */
+type AccountHandler<Body> = (
+  user: User,
+  body: Body,
+  profile: Profile | null,
+  record: UserRecord,
+) => Promise<Response>;
+
 /**
- * The frame of every account POST: the `Origin` check, the form, a deletion
- * that is still running (any request of its account finishes it), then
+ * The checks of every account POST, given its form once read (an upload runs
+ * them before reading its body, with no form): a deletion that is still
+ * running (any request of its account finishes it), then
  * `currentUnrevokedUser`, so a revoked, disabled or deleted account's cookie
  * changes nothing, and a session signed out everywhere through the profile is
  * refused too. A request without a live session loses its cookie and goes to
  * the login page. `unavailable` is the answer when the database or Identity
  * Platform fails, here or in `handle`; the failure is logged by status only.
  */
-export async function accountPost(
+async function checkedAccount<Body>(
   request: Request,
   deps: AccountDeps,
   unavailable: string,
-  handle: (
-    user: User,
-    form: FormData,
-    profile: Profile | null,
-    record: UserRecord,
-  ) => Promise<Response>,
+  body: Body,
+  handle: AccountHandler<Body>,
 ): Promise<Response> {
-  if (!isSameOrigin(request, deps.origin))
-    return text(403, 'cross-site request');
-
-  let form = new FormData();
-  try {
-    form = await request.formData();
-  } catch {
-    // No form body: the handler sees no fields.
-  }
-
   try {
     const signedIn = await deps.auth.getUser(request);
     if (!signedIn) return clearedTo(deps, `https://${deps.domain}/login`);
@@ -144,11 +149,33 @@ export async function accountPost(
     const profile = asProfile(document);
     if (!account || (profile && !isSessionCurrent(profile, account.user)))
       return clearedTo(deps, `https://${deps.domain}/login`);
-    return await handle(account.user, form, profile, account.record);
+    return await handle(account.user, body, profile, account.record);
   } catch (error) {
     logOf(deps)(`account: ${describeError(error)}`);
     return text(502, unavailable);
   }
+}
+
+/**
+ * The frame of every account POST with a small form: the `Origin` check, the
+ * form, then the checks of {@link checkedAccount}.
+ */
+export async function accountPost(
+  request: Request,
+  deps: AccountDeps,
+  unavailable: string,
+  handle: AccountHandler<FormData>,
+): Promise<Response> {
+  if (!isSameOrigin(request, deps.origin))
+    return text(403, 'cross-site request');
+
+  let form = new FormData();
+  try {
+    form = await request.formData();
+  } catch {
+    // No form body: the handler sees no fields.
+  }
+  return checkedAccount(request, deps, unavailable, form, handle);
 }
 
 /**
@@ -366,8 +393,16 @@ async function googlePhotoOf(
   deps: AccountDeps,
 ): Promise<Uint8Array> {
   const bytes = await fetchGooglePhoto(record.googlePhotoUrl, deps.googlePhoto);
+  return encodeWith(bytes, deps);
+}
+
+/** `bytes` through `encodePhoto` (the centre square); throws its `PhotoError`. */
+async function encodeWith(
+  bytes: Uint8Array,
+  deps: AccountDeps,
+): Promise<Uint8Array> {
   if (deps.encodePhoto) return deps.encodePhoto(bytes);
-  // Loaded here, not at start-up: only a fetched photo needs sharp.
+  // Loaded here, not at start-up: only a photo to store needs sharp.
   const {encodePhoto} = await import('../photos');
   return encodePhoto(bytes);
 }
@@ -379,12 +414,17 @@ async function googlePhotoOf(
  */
 function photoErrorMessage(error: unknown): string | null {
   if (error instanceof GooglePhotoError) return error.message;
+  return pipelineErrorReason(error) === null ? null : (error as Error).message;
+}
+
+/** The reason of lib/photos' `PhotoError`, by its shape, or null. */
+function pipelineErrorReason(error: unknown): string | null {
   if (
     error instanceof Error &&
     typeof (error as {reason?: unknown}).reason === 'string' &&
     /^photo: [a-z-]+$/.test(error.message)
   )
-    return error.message;
+    return (error as Error & {reason: string}).reason;
   return null;
 }
 
@@ -483,19 +523,127 @@ export function switchToGooglePhoto(
         nowOf(deps),
       );
       if (result.stored) return photoResult(deps, 'saved=photo');
-      if (result.reason === 'limit')
-        return photoResult(deps, 'error=photo-limit');
-      if (
-        result.reason === 'gone' &&
-        result.document &&
-        isDeletionMarker(result.document)
-      )
-        return finishDeletion(user.uid, deps);
-      return seeOther(
-        `${deps.origin}${welcomePath(`https://${deps.domain}/account`)}`,
-      );
+      return notStored(result, user.uid, deps);
     },
   );
+}
+
+/** Where a stored photo's write ends when it was not stored. */
+function notStored(
+  result: Exclude<StorePhotoResult, {stored: true}>,
+  uid: string,
+  deps: AccountDeps,
+): Promise<Response> | Response {
+  if (result.reason === 'limit') return photoResult(deps, 'error=photo-limit');
+  if (
+    result.reason === 'gone' &&
+    result.document &&
+    isDeletionMarker(result.document)
+  )
+    return finishDeletion(uid, deps);
+  return seeOther(
+    `${deps.origin}${welcomePath(`https://${deps.domain}/account`)}`,
+  );
+}
+
+/** The account page's error code for each refused upload. */
+const UPLOAD_ERRORS: Record<UploadErrorReason, string> = {
+  'too-big': 'photo-too-big',
+  missing: 'photo-missing',
+  heic: 'photo-heic',
+  type: 'photo-type',
+  slow: 'photo-slow',
+  // Nobody is left to read it; the browser shows its own error.
+  aborted: 'photo-missing',
+};
+
+/** The account page's error code for each photo the pipeline refused. */
+const PIPELINE_ERRORS: Record<string, string> = {
+  'too-large': 'photo-pixels',
+};
+
+/**
+ * POST /api/account/photo (a multipart form with the file in `photo`):
+ * stores an uploaded photo and makes `upload` the source. The account checks,
+ * the daily limit and a place among the uploads in flight
+ * (`claimUploadSlot`) come before the body is read; then `readUpload` (the
+ * 10 MiB limit, declared and read, and JPEG, PNG or WebP by their first
+ * bytes), `encodePhoto` with the centre square, and `storePhoto`, whose
+ * transaction checks the limit again and that no deletion has started. Every
+ * refusal comes back to `/account#photo` with its code; only a failing
+ * database or Identity Platform answers 502.
+ */
+export async function uploadAccountPhoto(
+  request: Request,
+  deps: AccountDeps,
+): Promise<Response> {
+  if (!isSameOrigin(request, deps.origin)) {
+    await request.body?.cancel().catch(() => undefined);
+    return text(403, 'cross-site request');
+  }
+  const response = await checkedAccount(
+    request,
+    deps,
+    'account service unavailable; the photo was not changed, please try again',
+    undefined,
+    async (user, _body, profile) => {
+      if (!profile)
+        return seeOther(
+          `${deps.origin}${welcomePath(`https://${deps.domain}/account`)}`,
+        );
+      if (!canChangePhoto(profile, nowOf(deps)))
+        return photoResult(deps, 'error=photo-limit');
+      const release = claimUploadSlot();
+      if (!release) {
+        logOf(deps)('photo upload: busy');
+        return photoResult(deps, 'error=photo-busy');
+      }
+      try {
+        return await storeUpload(request, user, deps);
+      } finally {
+        release();
+      }
+    },
+  );
+  // An answer given before the upload was read (no session, the limit, no
+  // place, a failing database): drop the rest of it, so the browser gets the
+  // answer.
+  if (!request.bodyUsed) await discardBody(request.body);
+  return response;
+}
+
+/** Reads, checks, encodes and stores an upload, once it has its place. */
+async function storeUpload(
+  request: Request,
+  user: User,
+  deps: AccountDeps,
+): Promise<Response> {
+  const upload = await readUpload(request, deps.uploadTimeoutMs);
+  if (!upload.ok) {
+    logOf(deps)(`photo upload: ${upload.reason}`);
+    return photoResult(deps, `error=${UPLOAD_ERRORS[upload.reason]}`);
+  }
+  let bytes: Uint8Array;
+  try {
+    bytes = await encodeWith(upload.bytes, deps);
+  } catch (error) {
+    const reason = pipelineErrorReason(error);
+    if (reason === null) throw error;
+    logOf(deps)(`photo upload: ${reason}`);
+    return photoResult(
+      deps,
+      `error=${PIPELINE_ERRORS[reason] ?? 'photo-unreadable'}`,
+    );
+  }
+  const result = await storePhoto(
+    deps.db,
+    user.uid,
+    bytes,
+    'upload',
+    nowOf(deps),
+  );
+  if (result.stored) return photoResult(deps, 'saved=photo');
+  return notStored(result, user.uid, deps);
 }
 
 /**

@@ -41,8 +41,11 @@ export default function Privacy() {
         <li>
           your profile photo: a 256 × 256 copy of your Google profile photo,
           fetched by the site&apos;s server when you first continue and again at
-          each sign-in, unless you remove it, with where it comes from and how
-          many times you changed it that day.
+          each sign-in, or of a photo you upload, unless you remove it, with
+          where it comes from and how many times you changed it that day. An
+          uploaded photo is cut to its centre square and saved again as a new
+          image: the file you sent, its name and its metadata (such as where and
+          when it was taken) are not kept.
         </li>
       </ul>
       <p>

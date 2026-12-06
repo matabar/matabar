@@ -22,6 +22,8 @@ test('the privacy page says what is stored and how to delete it, with no contact
     'display name',
     'profile photo',
     '256 × 256',
+    'a photo you upload',
+    'its metadata',
     'Firestore',
     'europe-west4',
     'recovery copies expire within 7 days',
@@ -34,6 +36,12 @@ test('the privacy page says what is stored and how to delete it, with no contact
   expect(html).not.toContain('apps share one sign-in');
   expect(html).not.toContain('keeps no account database');
   expect(html).not.toMatch(/mailto:|@[a-z0-9-]+\.[a-z]/i);
+});
+
+test('the terms say an uploaded photo must be yours to use and lawful', () => {
+  expect(pages['/terms']).toContain('Photos you upload');
+  expect(pages['/terms']).toContain('must be yours to use');
+  expect(pages['/terms']).toContain('lawful');
 });
 
 test('every internal link on the text pages points to an existing route', () => {
