@@ -1,8 +1,9 @@
 // The account's handlers (sign-in's photo refresh, the account POSTs, the
-// photo and its upload), what the header and the account pages know of the signed-in person,
-// and account deletion, independent of Next.js so the tests can call them with
-// plain Requests. app/api/session/route.ts, app/api/account/**/route.ts,
-// app/api/logout/route.ts and lib/server.ts wire them up.
+// photo and its upload), what the header and the account pages know of the
+// signed-in person, and account deletion, independent of Next.js so the tests
+// can call them with plain Requests. app/api/session/route.ts,
+// app/api/account/**/route.ts, app/api/logout/route.ts and lib/server.ts wire
+// them up.
 import {clearedSessionCookie, safeReturnUrl, type User} from '../auth';
 import {
   createSession,
@@ -28,6 +29,7 @@ import {
   type GooglePhotoOptions,
 } from '../photos/google';
 import {
+  claimUploadSlot,
   discardBody,
   readUpload,
   type UploadErrorReason,
@@ -556,8 +558,9 @@ const PIPELINE_ERRORS: Record<string, string> = {
 
 /**
  * POST /api/account/photo (a multipart form with the file in `photo`):
- * stores an uploaded photo and makes `upload` the source. The account checks
- * and the daily limit come before the body is read; then `readUpload` (the
+ * stores an uploaded photo and makes `upload` the source. The account checks,
+ * the daily limit and a place among the uploads in flight
+ * (`claimUploadSlot`) come before the body is read; then `readUpload` (the
  * 10 MiB limit, declared and read, and JPEG, PNG or WebP by their first
  * bytes), `encodePhoto` with the centre square, and `storePhoto`, whose
  * transaction checks the limit again and that no deletion has started. Every
@@ -584,38 +587,57 @@ export async function uploadAccountPhoto(
         );
       if (!canChangePhoto(profile, nowOf(deps)))
         return photoResult(deps, 'error=photo-limit');
-      const upload = await readUpload(request);
-      if (!upload.ok) {
-        logOf(deps)(`photo upload: ${upload.reason}`);
-        return photoResult(deps, `error=${UPLOAD_ERRORS[upload.reason]}`);
+      const release = claimUploadSlot();
+      if (!release) {
+        logOf(deps)('photo upload: busy');
+        return photoResult(deps, 'error=photo-busy');
       }
-      let bytes: Uint8Array;
       try {
-        bytes = await encodeWith(upload.bytes, deps);
-      } catch (error) {
-        const reason = pipelineErrorReason(error);
-        if (reason === null) throw error;
-        logOf(deps)(`photo upload: ${reason}`);
-        return photoResult(
-          deps,
-          `error=${PIPELINE_ERRORS[reason] ?? 'photo-unreadable'}`,
-        );
+        return await storeUpload(request, user, deps);
+      } finally {
+        release();
       }
-      const result = await storePhoto(
-        deps.db,
-        user.uid,
-        bytes,
-        'upload',
-        nowOf(deps),
-      );
-      if (result.stored) return photoResult(deps, 'saved=photo');
-      return notStored(result, user.uid, deps);
     },
   );
-  // An answer given before the upload was read (no session, the limit, a
-  // failing database): drop the rest of it, so the browser gets the answer.
+  // An answer given before the upload was read (no session, the limit, no
+  // place, a failing database): drop the rest of it, so the browser gets the
+  // answer.
   if (!request.bodyUsed) await discardBody(request.body);
   return response;
+}
+
+/** Reads, checks, encodes and stores an upload, once it has its place. */
+async function storeUpload(
+  request: Request,
+  user: User,
+  deps: AccountDeps,
+): Promise<Response> {
+  const upload = await readUpload(request);
+  if (!upload.ok) {
+    logOf(deps)(`photo upload: ${upload.reason}`);
+    return photoResult(deps, `error=${UPLOAD_ERRORS[upload.reason]}`);
+  }
+  let bytes: Uint8Array;
+  try {
+    bytes = await encodeWith(upload.bytes, deps);
+  } catch (error) {
+    const reason = pipelineErrorReason(error);
+    if (reason === null) throw error;
+    logOf(deps)(`photo upload: ${reason}`);
+    return photoResult(
+      deps,
+      `error=${PIPELINE_ERRORS[reason] ?? 'photo-unreadable'}`,
+    );
+  }
+  const result = await storePhoto(
+    deps.db,
+    user.uid,
+    bytes,
+    'upload',
+    nowOf(deps),
+  );
+  if (result.stored) return photoResult(deps, 'saved=photo');
+  return notStored(result, user.uid, deps);
 }
 
 /**

@@ -20,6 +20,7 @@ const PHOTO_ERRORS = [
   'photo-type',
   'photo-pixels',
   'photo-unreadable',
+  'photo-busy',
 ] as const;
 
 export type PhotoError = (typeof PHOTO_ERRORS)[number];
@@ -39,6 +40,8 @@ const ERRORS: Record<PhotoError, string> = {
     'That photo has too many pixels (over 25 megapixels), so nothing changed. Scale it down or choose another.',
   'photo-unreadable':
     'That photo could not be read (it may be damaged), so nothing changed.',
+  'photo-busy':
+    'The site is busy with other photos right now, so nothing changed. Try again in a moment.',
 };
 
 const SAVED: Record<PhotoSaved, string> = {
@@ -74,8 +77,9 @@ function describe(profile: Profile): string {
  * The account page's photo: the photo (or initials), what it is, and plain
  * forms for an upload, "Use my Google photo" and "Remove photo", so it works
  * without JavaScript. The upload is a multipart form whose file picker offers
- * JPEG, PNG and WebP; the server checks size and type again. A result comes back as a code in the query and is shown in a
- * status line, an error with `role="alert"`.
+ * JPEG, PNG and WebP; the server checks size and type again. A result comes
+ * back as a code in the query and is shown in a status line, an error with
+ * `role="alert"`.
  */
 export function PhotoSection({
   profile,

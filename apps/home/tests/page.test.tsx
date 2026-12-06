@@ -273,6 +273,7 @@ describe('the account page photo section', () => {
         new RegExp(`over ${MAX_INPUT_PIXELS / 1_000_000} megapixels`),
       ],
       ['photo-unreadable', /could not be read/],
+      ['photo-busy', /busy with other photos/],
     ];
     for (const [code, text] of messages) {
       expect(photoError(code)).toBe(code);

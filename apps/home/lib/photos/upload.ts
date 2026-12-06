@@ -20,6 +20,32 @@ export const UPLOAD_FIELD = 'photo';
 /** The types a browser's file picker is offered (`accept`). */
 export const UPLOAD_ACCEPT = 'image/jpeg,image/png,image/webp';
 
+/**
+ * The most uploads an instance reads, encodes and stores at once. Each holds
+ * up to about three copies of a 10 MiB file while it waits for the
+ * one-at-a-time encode, and Cloud Run sends an instance up to 80 requests at
+ * once, so without this one person's parallel uploads could exhaust its
+ * memory. More are refused before their body is read.
+ */
+export const MAX_UPLOADS_IN_FLIGHT = 2;
+
+let uploadsInFlight = 0;
+
+/**
+ * Claims one of the {@link MAX_UPLOADS_IN_FLIGHT} places; returns the
+ * function that gives it back (once), or null when all are taken.
+ */
+export function claimUploadSlot(): (() => void) | null {
+  if (uploadsInFlight >= MAX_UPLOADS_IN_FLIGHT) return null;
+  uploadsInFlight++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    uploadsInFlight--;
+  };
+}
+
 export type ImageKind = 'jpeg' | 'png' | 'webp' | 'heic';
 
 const ascii = (bytes: Uint8Array, start: number, end: number) =>

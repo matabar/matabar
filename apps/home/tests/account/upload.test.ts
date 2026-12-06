@@ -5,9 +5,11 @@ import {signIn, uploadAccountPhoto} from '../../lib/account';
 import {memoryDatabase, type MemoryDatabase} from '../../lib/db/memory';
 import type {Photo, Profile} from '../../lib/db/types';
 import type {Fetch} from '../../lib/photos/google';
+import {encodePhoto} from '../../lib/photos';
 import {
   MAX_UPLOAD_BODY_BYTES,
   MAX_UPLOAD_BYTES,
+  MAX_UPLOADS_IN_FLIGHT,
   UPLOAD_FIELD,
 } from '../../lib/photos/upload';
 import {PHOTO_CHANGES_PER_DAY} from '../../lib/profiles';
@@ -300,6 +302,51 @@ describe('the size limit is kept while reading', () => {
     // never more than the limit.
     expect(sent.cancelled).toBe(true);
     expect(sent.bytes).toBeLessThan(MAX_UPLOAD_BODY_BYTES + 256 * 1024);
+  });
+});
+
+describe('uploads in flight are limited per instance', () => {
+  test('one more than the limit is refused before its body is read', async () => {
+    const {db, d, logs, profile} = world();
+    await seed(db, profile);
+    let finish = () => {};
+    const held = new Promise<void>(resolve => {
+      finish = resolve;
+    });
+    const slow = {
+      ...d,
+      encodePhoto: async (bytes: Uint8Array) => {
+        await held;
+        return encodePhoto(bytes);
+      },
+    };
+    const running = await Promise.all(
+      Array.from({length: MAX_UPLOADS_IN_FLIGHT}, () => uploadPost(JPEG)),
+    ).then(requests =>
+      requests.map(request => uploadAccountPhoto(request, slow)),
+    );
+    // Let the running uploads reach the held encode.
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    const extra = await uploadAccountPhoto(await uploadPost(PNG), slow);
+    expect(location(extra)).toBe('/account?error=photo-busy#photo');
+    expect(logs).toContain('photo upload: busy');
+
+    finish();
+    for (const response of await Promise.all(running))
+      expect(location(response)).toBe('/account?saved=photo#photo');
+    // The places are given back, refused or not.
+    const after = await uploadAccountPhoto(await uploadPost(PNG), d);
+    expect(location(after)).toBe('/account?saved=photo#photo');
+  });
+
+  test('a refused upload gives its place back', async () => {
+    const {db, d, profile} = world();
+    await seed(db, profile);
+    for (let i = 0; i <= MAX_UPLOADS_IN_FLIGHT; i++)
+      await uploadAccountPhoto(await uploadPost(RENAMED), d);
+    const response = await uploadAccountPhoto(await uploadPost(JPEG), d);
+    expect(location(response)).toBe('/account?saved=photo#photo');
   });
 });
 
