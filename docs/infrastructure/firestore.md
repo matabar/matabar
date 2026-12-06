@@ -138,8 +138,14 @@ region come from `env.hcl` and `region.hcl`. It manages:
   database at it. Rules apply only to client SDKs; the app's server credentials
   (IAM) are not subject to them. They matter because signed-in browsers hold
   Firebase ID tokens, which Firestore would otherwise accept from clients. A
-  changed ruleset is created before the release moves to it and the old one is
-  deleted.
+  ruleset cannot change in place, so any edit to `firestore.rules`, even
+  whitespace, plans the ruleset as a replacement (the new one is created before
+  the release moves to it, then the old one is deleted). Deploy's guard counts a
+  replacement as a destroy, so after such a merge the `apply` job does not run,
+  the "Deploy blocked" issue opens, and the change lands only when the owner
+  runs Deploy with `allow_destroy` (see
+  [Plan, deploy and drift](plan-deploy-drift.md), "No human approval; the plan
+  is the guard"). Plan a rules change with that run in mind.
 
 The plan identity refreshes all of it with the metadata reads in
 `planRunReader`, and the apply identity changes it with `firestoreConfigAdmin`
