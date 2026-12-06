@@ -97,10 +97,6 @@ check_subject() {
     fail "Could not read the types and scopes from ${WORKFLOW} (title job)."
   fi
 
-  if [[ "${subject}" =~ ^[Mm]erge ]]; then
-    fail "'${subject}' is a hand-written merge subject. Keep Git's own (git merge --no-edit origin/main, subject starting \"Merge \") or rebase."
-  fi
-
   pattern="^(${types})(\((${scopes})\))?!?: (.*)$"
   if [[ ! "${subject}" =~ ${pattern} ]]; then
     fail "'${subject}' is not <type>(<scope>): <description>. Types: ${types//|/, }. Scopes (optional): ${scopes//|/, }."
@@ -156,6 +152,9 @@ main() {
     return 0
   fi
 
+  if [[ "${subject}" =~ ^[Mm]erge ]]; then
+    fail "'${subject}' is a hand-written merge subject. Keep Git's own (git merge --no-edit origin/main, subject starting \"Merge \") or rebase."
+  fi
   check_subject "${subject}"
   if [[ "${second}" =~ [^[:space:]] ]]; then
     fail "Leave a blank line between the first line and the body."
