@@ -17,6 +17,7 @@ import {StatusPage} from '../app/_components/status-page';
 import {ThemeSwitch} from '../app/_components/theme-switch';
 import type {Profile} from '../lib/db/types';
 import {MAX_INPUT_PIXELS} from '../lib/photos';
+import {FRAMING_FIELDS} from '../lib/photos/framing';
 
 const named = {displayName: 'Ada Lovelace', photoVersion: null};
 const signedOut = renderToStaticMarkup(<Landing signedIn={false} />);
@@ -259,7 +260,36 @@ describe('the account page photo section', () => {
         expect(input).toContain(attribute);
       expect(html).toContain('up to 10 MB');
       expect(html).toContain('href="/terms"');
+      // Without JavaScript no framing is sent, so the server uses the centre
+      // square; the cropper's dialog stays closed and adds no field.
+      expect(html).toContain('the centre square is used');
+      const form = html.match(
+        /<form[^>]*action="\/api\/account\/photo" [^>]*>[\s\S]*?<\/form>/,
+      )?.[0];
+      expect(form).toBeDefined();
+      for (const field of Object.values(FRAMING_FIELDS))
+        expect(form).not.toContain(`name="${field}"`);
+      expect(html).toMatch(
+        /<dialog [^>]*aria-labelledby="photo-frame-heading"/,
+      );
+      expect(html).not.toMatch(/<dialog [^>]* open/);
     }
+  });
+
+  test('the cropper offers each control by name', () => {
+    const html = render({});
+    for (const text of [
+      '>Frame your photo<',
+      '>Rotate left<',
+      '>Rotate right<',
+      '>Cancel<',
+      '>Save photo<',
+      '<label for="photo-zoom"',
+    ])
+      expect(html).toContain(text);
+    expect(html).toMatch(/<input id="photo-zoom" type="range"/);
+    expect(html).toMatch(/<canvas [^>]*tabindex="0"[^>]*aria-label="[^"]+"/);
+    expect(html).toMatch(/aria-live="polite"/);
   });
 
   test('names each refused upload, as an alert', () => {
@@ -275,6 +305,8 @@ describe('the account page photo section', () => {
       ['photo-unreadable', /could not be read/],
       ['photo-busy', /busy with other photos/],
       ['photo-slow', /took too long/],
+      ['photo-framing', /framing of that photo could not be read/],
+      ['photo-small-crop', /less than 64 × 64 pixels/],
     ];
     for (const [code, text] of messages) {
       expect(photoError(code)).toBe(code);

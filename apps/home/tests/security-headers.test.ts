@@ -57,6 +57,18 @@ describe('security headers', () => {
     expect(policy).not.toMatch(/(^| )\*( |;|$)|https:( |;|$)/);
   });
 
+  test('images come only from the site and data: addresses, never blob:', () => {
+    // The photo cropper draws on a canvas and makes no blob: address (#309).
+    for (const policy of [
+      reportOnlyPolicy(),
+      reportOnlyPolicy({dev: true}),
+      contentSecurityPolicy(siteDirectives),
+    ]) {
+      expect(sources(policy, 'img-src')).toEqual(["'self'", 'data:']);
+      expect(policy).not.toContain('blob:');
+    }
+  });
+
   test('eval is reported as allowed only under next dev', () => {
     expect(sources(reportOnlyPolicy({dev: true}), 'script-src')).toContain(
       "'unsafe-eval'",

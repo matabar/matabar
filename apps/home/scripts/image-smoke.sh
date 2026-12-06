@@ -93,11 +93,13 @@ main() {
     exit 1
   fi
 
-  # lib/photos runs in the image with its native sharp: the script and the
-  # module go into one directory owned by the container's user.
+  # lib/photos runs in the image with its native sharp: the script, the
+  # module and the framing arithmetic it imports go into one directory owned
+  # by the container's user.
   photo_dir="$(mktemp -d)"
   cp apps/home/scripts/photo-smoke.ts "${photo_dir}/photo-smoke.ts"
   cp apps/home/lib/photos/index.ts "${photo_dir}/photos.ts"
+  cp apps/home/lib/photos/framing.ts "${photo_dir}/framing.ts"
   docker exec "${name}" mkdir /tmp/photo-smoke
   docker cp "${photo_dir}/." "${name}:/tmp/photo-smoke"
   # --no-install: Bun must resolve sharp from the image, never fetch it; the

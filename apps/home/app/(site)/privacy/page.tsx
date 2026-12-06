@@ -43,9 +43,10 @@ export default function Privacy() {
           fetched by the site&apos;s server when you first continue and again at
           each sign-in, or of a photo you upload, unless you remove it, with
           where it comes from and how many times you changed it that day. An
-          uploaded photo is cut to its centre square and saved again as a new
-          image: the file you sent, its name and its metadata (such as where and
-          when it was taken) are not kept.
+          uploaded photo is turned and cut to the square you chose (the centre
+          square, without JavaScript) and saved again as a new image: the file
+          you sent, its name, how you framed it and its metadata (such as where
+          and when it was taken) are not kept.
         </li>
       </ul>
       <p>

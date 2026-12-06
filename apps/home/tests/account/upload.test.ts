@@ -6,6 +6,7 @@ import {memoryDatabase, type MemoryDatabase} from '../../lib/db/memory';
 import type {Photo, Profile} from '../../lib/db/types';
 import type {Fetch} from '../../lib/photos/google';
 import {encodePhoto} from '../../lib/photos';
+import {framingFields} from '../../lib/photos/framing';
 import {
   MAX_UPLOAD_BODY_BYTES,
   MAX_UPLOAD_BYTES,
@@ -88,10 +89,18 @@ async function uploadPost(
     name = 'photo.jpg',
     type = 'image/jpeg',
     headers = {},
-  }: {name?: string; type?: string; headers?: Record<string, string>} = {},
+    fields = {},
+  }: {
+    name?: string;
+    type?: string;
+    headers?: Record<string, string>;
+    /** Other form fields, such as the cropper's framing. */
+    fields?: Record<string, string>;
+  } = {},
 ) {
   const form = new FormData();
   form.set(UPLOAD_FIELD, new File([bytes], name, {type}));
+  for (const [field, value] of Object.entries(fields)) form.set(field, value);
   return new Request(`${origin}/api/account/photo`, {
     method: 'POST',
     headers: {origin, ...(await browser()), ...headers},
@@ -137,6 +146,69 @@ describe('an upload is stored', () => {
       d,
     );
     expect(location(response)).toBe('/account?saved=photo#photo');
+  });
+
+  test('with the cropper’s framing, its turn and square are used', async () => {
+    const {db, d, profile} = world();
+    await seed(db, profile);
+    // 300 x 200, left half red and right half blue; turned a quarter
+    // clockwise it is 200 x 300, red over blue, and the lowest 150 px square
+    // is all blue.
+    const halves = new Uint8Array(
+      await create(300, 200)
+        .composite([
+          {
+            input: await sharp({
+              create: {
+                width: 150,
+                height: 200,
+                channels: 3,
+                background: {r: 0, g: 0, b: 255},
+              },
+            })
+              .png()
+              .toBuffer(),
+            left: 150,
+            top: 0,
+          },
+        ])
+        .png()
+        .toBuffer(),
+    );
+    const fields = framingFields({
+      turns: 1,
+      crop: {left: 25, top: 150, size: 150},
+      width: 300,
+      height: 200,
+    });
+    const response = await uploadAccountPhoto(
+      await uploadPost(halves, {name: 'p.png', type: 'image/png', fields}),
+      d,
+    );
+    expect(location(response)).toBe('/account?saved=photo#photo');
+    const {data} = await sharp(photoOf(db)!.bytes)
+      .raw()
+      .toBuffer({resolveWithObject: true});
+    // Every pixel blue: the centre square would have been half red.
+    for (let at = 0; at < data.length; at += 3) {
+      expect(data[at]!).toBeLessThan(60);
+      expect(data[at + 2]!).toBeGreaterThan(190);
+    }
+  });
+
+  test('without the framing fields (no JavaScript) the centre square is used', async () => {
+    const {db, d, profile} = world();
+    let options: unknown = 'not called';
+    const spy = {
+      ...d,
+      encodePhoto: async (bytes: Uint8Array, given?: unknown) => {
+        options = given;
+        return encodePhoto(bytes);
+      },
+    };
+    await seed(db, profile);
+    await uploadAccountPhoto(await uploadPost(JPEG), spy);
+    expect(options).toEqual({});
   });
 
   test('a sign-in never replaces it with the Google photo', async () => {
@@ -205,6 +277,42 @@ describe('an upload is refused with its reason, and nothing changes', () => {
       }),
       'photo-missing',
     );
+  });
+
+  test('forged framing fields', async () => {
+    const fields = framingFields({
+      turns: 0,
+      crop: {left: 0, top: 0, size: 100},
+      width: 300,
+      height: 200,
+    });
+    const logs = await refused(
+      await uploadPost(JPEG, {fields: {...fields, rotate: '45'}}),
+      'photo-framing',
+    );
+    expect(logs).toEqual(['photo upload: framing']);
+    await refused(
+      await uploadPost(JPEG, {fields: {...fields, cropX: '-5'}}),
+      'photo-framing',
+    );
+    const partial = {...fields};
+    delete partial.cropSize;
+    await refused(await uploadPost(JPEG, {fields: partial}), 'photo-framing');
+  });
+
+  test('a framed square under 64 pixels', async () => {
+    const logs = await refused(
+      await uploadPost(JPEG, {
+        fields: framingFields({
+          turns: 0,
+          crop: {left: 0, top: 0, size: 63},
+          width: 300,
+          height: 200,
+        }),
+      }),
+      'photo-small-crop',
+    );
+    expect(logs).toEqual(['photo upload: small-crop']);
   });
 
   test('a file over 10 MiB', async () => {

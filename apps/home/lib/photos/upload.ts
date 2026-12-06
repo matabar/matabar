@@ -1,9 +1,12 @@
 // Reading an uploaded photo from a multipart form: the size limit (a declared
 // length over it is refused before reading, and reading stops at it), the
 // file field, and the type by the file's first bytes (JPEG, PNG and WebP;
-// HEIC named on its own). Loads no image library: the bytes then go through
+// HEIC named on its own), and the framing the cropper sends with it
+// (lib/photos/framing.ts). Loads no image library: the bytes then go through
 // `encodePhoto` like any other photo. Independent of Next.js so the tests can
 // call it with plain Requests.
+
+import {parseFraming, type Framing} from './framing';
 
 /** The largest photo file accepted: 10 MiB. */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -110,10 +113,18 @@ export type UploadErrorReason =
   /** The body did not arrive within {@link UPLOAD_READ_TIMEOUT_MS}. */
   | 'slow'
   /** Reading the body failed: the browser stopped sending. */
-  | 'aborted';
+  | 'aborted'
+  /** Framing fields that no cropper sends (`parseFraming`'s 'invalid'). */
+  | 'framing';
 
 export type UploadResult =
-  | {ok: true; bytes: Uint8Array; kind: Exclude<ImageKind, 'heic'>}
+  | {
+      ok: true;
+      bytes: Uint8Array;
+      kind: Exclude<ImageKind, 'heic'>;
+      /** The cropper's framing, or null for the centre square (no script). */
+      framing: Framing | null;
+    }
   | {ok: false; reason: UploadErrorReason};
 
 /**
@@ -216,7 +227,8 @@ export async function discardBody(
 /**
  * Reads the photo of an upload form: refuses a declared length over the
  * limit before reading, stops reading at the limit or the deadline, then
- * takes the {@link UPLOAD_FIELD} file and checks its first bytes. The
+ * takes the {@link UPLOAD_FIELD} file and checks its first bytes, and the
+ * framing fields, all of them or none (`parseFraming`). The
  * multipart form is parsed only once the whole body is in memory and under
  * the limit. A body that is not a multipart form is cancelled unread: no
  * browser sends one from the upload form.
@@ -238,15 +250,15 @@ export async function readUpload(
   if (!read.ok) return read;
   const body = read.bytes;
 
-  let file: FormDataEntryValue | null;
+  let form: FormData;
   try {
-    const form = await new Response(body, {
+    form = await new Response(body, {
       headers: {'content-type': type},
     }).formData();
-    file = form.get(UPLOAD_FIELD);
   } catch {
     return {ok: false, reason: 'missing'};
   }
+  const file = form.get(UPLOAD_FIELD);
   if (file === null || typeof file === 'string' || file.size === 0)
     return {ok: false, reason: 'missing'};
   if (file.size > MAX_UPLOAD_BYTES) return {ok: false, reason: 'too-big'};
@@ -255,5 +267,7 @@ export async function readUpload(
   const kind = sniffImage(bytes);
   if (kind === 'heic') return {ok: false, reason: 'heic'};
   if (kind === null) return {ok: false, reason: 'type'};
-  return {ok: true, bytes, kind};
+  const framing = parseFraming(form);
+  if (framing === 'invalid') return {ok: false, reason: 'framing'};
+  return {ok: true, bytes, kind, framing};
 }

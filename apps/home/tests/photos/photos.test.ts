@@ -142,6 +142,88 @@ describe('profile photos', () => {
     ).toBe('bad-crop');
   });
 
+  describe('with a framing from the cropper', () => {
+    // The EXIF-oriented photo is 100 x 200, red over blue, so the cropper
+    // measures 100 x 200 and every square is measured after its turn.
+    const framed = (
+      turns: 0 | 1 | 2 | 3,
+      crop: {left: number; top: number; size: number},
+      size = {width: 100, height: 200},
+    ) => ({framing: {turns, crop, ...size}});
+    const colours = async (photo: Uint8Array) => [
+      ...(await topAndBottom(photo)),
+      named(await pixel(photo, 10, PHOTO_SIZE / 2)),
+      named(await pixel(photo, PHOTO_SIZE - 10, PHOTO_SIZE / 2)),
+    ];
+
+    test('apply each turn after the EXIF orientation, then the square', async () => {
+      const input = await sidewaysJpeg();
+      const first = {left: 0, top: 0, size: 100};
+      // Unturned: the upper square is red, the lower blue.
+      expect(await colours(await encodePhoto(input, framed(0, first)))).toEqual(
+        ['red', 'red', 'red', 'red'],
+      );
+      expect(
+        await colours(
+          await encodePhoto(input, framed(0, {left: 0, top: 100, size: 100})),
+        ),
+      ).toEqual(['blue', 'blue', 'blue', 'blue']);
+      // A quarter clockwise: 200 x 100, blue left and red right.
+      expect(await colours(await encodePhoto(input, framed(1, first)))).toEqual(
+        ['blue', 'blue', 'blue', 'blue'],
+      );
+      expect(
+        await colours(
+          await encodePhoto(input, framed(1, {left: 100, top: 0, size: 100})),
+        ),
+      ).toEqual(['red', 'red', 'red', 'red']);
+      // A half turn: blue on top.
+      expect(await colours(await encodePhoto(input, framed(2, first)))).toEqual(
+        ['blue', 'blue', 'blue', 'blue'],
+      );
+      // Three quarters (a quarter anticlockwise): red left, blue right.
+      expect(await colours(await encodePhoto(input, framed(3, first)))).toEqual(
+        ['red', 'red', 'red', 'red'],
+      );
+      // A square across the middle of the half-turned photo: blue over red.
+      expect(
+        await topAndBottom(
+          await encodePhoto(input, framed(2, {left: 0, top: 50, size: 100})),
+        ),
+      ).toEqual(['blue', 'red']);
+    });
+
+    test('use the centre square when the browser measured other dimensions', async () => {
+      // A browser that ignored the orientation measures 200 x 100; its
+      // lower-right square means nothing in the upright photo.
+      const photo = await encodePhoto(
+        await sidewaysJpeg(),
+        framed(0, {left: 100, top: 0, size: 100}, {width: 200, height: 100}),
+      );
+      expect(await topAndBottom(photo)).toEqual(['red', 'blue']);
+    });
+
+    test('clamp a square that reaches outside the photo', async () => {
+      const photo = await encodePhoto(
+        await sidewaysJpeg(),
+        framed(0, {left: 900, top: 900, size: 900}),
+      );
+      // Cut to 100 and moved inside: the lower square, all blue.
+      expect(await topAndBottom(photo)).toEqual(['blue', 'blue']);
+    });
+
+    test('refuse a square under 64 pixels', async () => {
+      expect(
+        await refusal(
+          encodePhoto(
+            await sidewaysJpeg(),
+            framed(0, {left: 0, top: 0, size: 63}),
+          ),
+        ),
+      ).toBe('small-crop');
+    });
+  });
+
   test('accept JPEG, PNG and WebP', async () => {
     for (const format of ['jpeg', 'png', 'webp'] as const) {
       const input = await solid(300, 200).toFormat(format).toBuffer();

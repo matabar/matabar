@@ -5,15 +5,25 @@
 // in the app touches `sharp`. Independent of Next.js so the tests can call it.
 import sharp from 'sharp';
 
+import {
+  centreCrop,
+  MAX_INPUT_PIXELS,
+  resolveFraming,
+  type Crop,
+  type Framing,
+  type QuarterTurns,
+} from './framing';
+
+export {
+  centreCrop,
+  MAX_INPUT_PIXELS,
+  type Crop,
+  type Framing,
+  type QuarterTurns,
+};
+
 /** The stored photo's width and height in pixels. */
 export const PHOTO_SIZE = 256;
-
-/**
- * Inputs with more pixels than this are refused before they are decoded (the
- * header's dimensions decide). Decoding a 25-megapixel image is the peak
- * memory of the pipeline (docs/apps/home.md, "Profile photos").
- */
-export const MAX_INPUT_PIXELS = 25_000_000;
 
 /** The libvips loaders left on: JPEG, PNG and WebP, from memory only. */
 const ALLOWED_LOADERS = [
@@ -31,23 +41,16 @@ sharp.concurrency(1);
 sharp.block({operation: ['VipsForeignLoad']});
 sharp.unblock({operation: ALLOWED_LOADERS});
 
-/** Clockwise quarter turns applied after the EXIF orientation. */
-export type QuarterTurns = 0 | 1 | 2 | 3;
-
-/**
- * A square in the turned image (after the EXIF orientation and the quarter
- * turns), in whole pixels.
- */
-export interface Crop {
-  left: number;
-  top: number;
-  size: number;
-}
-
 export interface PhotoOptions {
   turns?: QuarterTurns;
   /** The centre square of the turned image when left out. */
   crop?: Crop;
+  /**
+   * A person's framing of an upload (lib/photos/framing.ts): its turn and
+   * square replace `turns` and `crop`, after `resolveFraming` checks them
+   * against the photo's own dimensions.
+   */
+  framing?: Framing;
 }
 
 export type PhotoErrorReason =
@@ -56,7 +59,9 @@ export type PhotoErrorReason =
   /** More than {@link MAX_INPUT_PIXELS} pixels. */
   | 'too-large'
   /** The crop is not a square inside the turned image. */
-  | 'bad-crop';
+  | 'bad-crop'
+  /** A framing's square is under `MIN_CROP_SIZE` pixels. */
+  | 'small-crop';
 
 /** Why a photo was refused; the message names the reason only. */
 export class PhotoError extends Error {
@@ -89,16 +94,6 @@ const load = (input: Uint8Array) =>
 const isPixelLimit = (error: unknown) =>
   error instanceof Error && /pixel limit/i.test(error.message);
 
-/** The centre square of a `width` x `height` image. */
-export function centreCrop(width: number, height: number): Crop {
-  const size = Math.min(width, height);
-  return {
-    left: Math.floor((width - size) / 2),
-    top: Math.floor((height - size) / 2),
-    size,
-  };
-}
-
 const isWhole = (value: number) => Number.isSafeInteger(value) && value >= 0;
 
 /** True when `crop` is a square of at least one pixel inside the image. */
@@ -115,8 +110,9 @@ function fits(crop: Crop, width: number, height: number): boolean {
 
 async function encode(
   input: Uint8Array,
-  {turns = 0, crop}: PhotoOptions,
+  options: PhotoOptions,
 ): Promise<Uint8Array> {
+  let {turns = 0, crop} = options;
   let width: number;
   let height: number;
   try {
@@ -128,6 +124,13 @@ async function encode(
     throw new PhotoError(isPixelLimit(error) ? 'too-large' : 'unreadable');
   }
   if (width * height > MAX_INPUT_PIXELS) throw new PhotoError('too-large');
+  if (options.framing) {
+    // Measured before the turn, like the framing's own width and height.
+    const framed = resolveFraming(options.framing, width, height);
+    if (framed === 'small-crop') throw new PhotoError('small-crop');
+    ({turns} = options.framing);
+    crop = framed;
+  }
   if (turns % 2 === 1) [width, height] = [height, width];
   const square = crop ?? centreCrop(width, height);
   if (!fits(square, width, height)) throw new PhotoError('bad-crop');
