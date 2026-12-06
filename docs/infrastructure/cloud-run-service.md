@@ -11,13 +11,15 @@ they rely on):
   without a grant.
 - `cloud-run/home`: the Cloud Run v2 service `home`: scale to zero, at most 2
   instances, 1 CPU and 512 Mi, runs as the runtime service account `home-run`
-  (created by `github-wif`; its only role is `homeAuthUsers`). **Unauthenticated
-  invocations are allowed on purpose** (`allUsers` has `roles/run.invoker`): it
-  is a public website. The Trivy checks in this repository have nothing for
-  Cloud Run, so no exception is needed; if a future Trivy version adds one, put
-  a single inline `#trivy:ignore` with this reason on that resource. The deploy
-  service account gets `roles/run.developer` on this service only (it cannot
-  change its IAM policy).
+  (created by `github-wif`; its roles are `homeAuthUsers` and
+  `roles/datastore.user` on the `(default)` Firestore database, see
+  [Firestore](firestore.md)). **Unauthenticated invocations are allowed on
+  purpose** (`allUsers` has `roles/run.invoker`): it is a public website. The
+  Trivy checks in this repository have nothing for Cloud Run, so no exception is
+  needed; if a future Trivy version adds one, put a single inline
+  `#trivy:ignore` with this reason on that resource. The deploy service account
+  gets `roles/run.developer` on this service only (it cannot change its IAM
+  policy).
 
 **Who owns the running image.** OpenTofu creates the service with Google's
 public `hello` image as a placeholder and ignores later changes to the image,

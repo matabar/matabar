@@ -36,6 +36,7 @@ Start with the [overview](infrastructure/index.md).
 - [GitHub Actions identity](infrastructure/github-actions-identity.md)
 - [Cloud Run foundation](infrastructure/cloud-run-foundation.md)
 - [Sign-in foundation](infrastructure/sign-in-foundation.md)
+- [Firestore](infrastructure/firestore.md)
 - [Firebase service account and Hosting permissions](infrastructure/firebase-service-account.md)
 - [Cloud Run service](infrastructure/cloud-run-service.md)
 - [The one console exception](infrastructure/console-exception.md)

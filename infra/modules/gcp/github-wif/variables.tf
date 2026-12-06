@@ -109,7 +109,7 @@ variable "runtime_service_account_id" {
 
 variable "plan_extra_permissions" {
   type        = list(string)
-  description = "Read-only permissions of the custom role for the plan service account that the predefined viewer roles lack: Cloud Run domain mappings, Artifact Registry repository IAM policies, the Identity Platform configuration including the Google provider's client secret (the predefined viewer roles lack getSecret and include user data), the Firebase Hosting site, and the list of enabled APIs."
+  description = "Read-only permissions of the custom role for the plan service account that the predefined viewer roles lack: Cloud Run domain mappings, Artifact Registry repository IAM policies, the Identity Platform configuration including the Google provider's client secret (the predefined viewer roles lack getSecret and include user data), the Firebase Hosting site, the list of enabled APIs, and Firestore database, field and rules metadata (no document data)."
   default = [
     "run.domainmappings.get",
     "run.domainmappings.list",
@@ -120,6 +120,16 @@ variable "plan_extra_permissions" {
     "firebasehosting.sites.get",
     # Drift check of the enabled API set (#100).
     "serviceusage.services.list",
+    # firestore unit (#303): database metadata (getMetadata, not get, which
+    # starts transactions), TTL field policies, and the rules release.
+    "datastore.databases.getMetadata",
+    "datastore.databases.list",
+    "datastore.schemas.get",
+    "datastore.schemas.list",
+    "firebaserules.releases.get",
+    "firebaserules.releases.list",
+    "firebaserules.rulesets.get",
+    "firebaserules.rulesets.list",
   ]
 }
 
@@ -163,6 +173,50 @@ variable "runtime_auth_permissions" {
     "firebaseauth.users.get",
     "firebaseauth.users.update",
     "firebaseauth.users.delete",
+  ]
+}
+
+variable "firestore_database_id" {
+  type        = string
+  description = "Id of the Firestore database the runtime service account may read and write (the IAM condition names it). Must match the database the firestore unit creates."
+  default     = "(default)"
+
+  validation {
+    condition     = can(regex("^(\\(default\\)|[a-z][a-z0-9-]{2,61}[a-z0-9])$", var.firestore_database_id))
+    error_message = "firestore_database_id must be (default) or a valid Firestore database id."
+  }
+}
+
+variable "firestore_config_permissions" {
+  type        = list(string)
+  description = "Permissions of the custom role that lets the apply service account manage the Firestore database, its TTL field policies and the Firebase security rules release. roles/datastore.owner and roles/firebaserules.admin would also give it every document, exports, imports and deleting the database."
+  default = [
+    # The database: create, read metadata, update (point-in-time recovery,
+    # delete protection). No datastore.databases.get, which starts
+    # transactions, and no delete: the unit abandons the database on destroy.
+    "datastore.databases.create",
+    "datastore.databases.getMetadata",
+    "datastore.databases.list",
+    "datastore.databases.update",
+    # TTL field policies (datastore.indexes.* in the TTL docs is an alias of
+    # datastore.schemas.*).
+    "datastore.schemas.get",
+    "datastore.schemas.list",
+    "datastore.schemas.update",
+    # Long-running operations of database creation and field updates.
+    "datastore.operations.get",
+    "datastore.operations.list",
+    # The deny-all rules: a ruleset is replaced on every change, and the
+    # release points cloud.firestore at it.
+    "firebaserules.rulesets.create",
+    "firebaserules.rulesets.delete",
+    "firebaserules.rulesets.get",
+    "firebaserules.rulesets.list",
+    "firebaserules.releases.create",
+    "firebaserules.releases.delete",
+    "firebaserules.releases.get",
+    "firebaserules.releases.list",
+    "firebaserules.releases.update",
   ]
 }
 
