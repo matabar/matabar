@@ -530,7 +530,7 @@ const PHOTO_MAX_AGE_SECONDS = 365 * 24 * 3600;
  * opened on its own, cached only by the browser. An address whose `v` is the
  * stored version keeps for a year; any other must be checked again.
  */
-function photoHeaders(current: boolean): HeadersInit {
+function photoResponseHeaders(current: boolean): HeadersInit {
   return {
     'content-type': 'image/webp',
     'x-content-type-options': 'nosniff',
@@ -563,7 +563,7 @@ export async function servePhoto(
     if (!photo) return text(404, 'no photo');
     const version = new URL(request.url).searchParams.get('v');
     return new Response(new Uint8Array(photo.bytes), {
-      headers: photoHeaders(version === String(photo.version)),
+      headers: photoResponseHeaders(version === String(photo.version)),
     });
   } catch (error) {
     logOf(deps)(`photo: ${describeError(error)}`);
