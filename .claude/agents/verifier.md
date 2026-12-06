@@ -3,8 +3,8 @@ name: verifier
 description:
   Re-runs the local checks named in a matabar/matabar pull request's
   Verification section and reports whether the real output matches what the pull
-  request claims. Use after implementing and before the reviewer subagent, with
-  the pull request number. It reports; it never fixes.
+  request claims. Use once ci is green on the head, in parallel with the
+  reviewer subagent, with the pull request number. It reports; it never fixes.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
 model: sonnet
