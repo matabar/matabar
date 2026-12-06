@@ -21,10 +21,7 @@ type Pair = {
   min: number;
 };
 
-const css = readFileSync(
-  join(import.meta.dir, '../../app/globals.css'),
-  'utf8',
-);
+const css = readFileSync(join(import.meta.dir, '../../app/theme.css'), 'utf8');
 
 /**
  * The custom properties of the first top-level rule with this selector. The
@@ -35,7 +32,7 @@ function tokens(selector: string): Map<string, string> {
   const start = css.search(
     new RegExp(`^${selector.replaceAll('.', '\\.')} \\{`, 'm'),
   );
-  if (start < 0) throw new Error(`no ${selector} rule in globals.css`);
+  if (start < 0) throw new Error(`no ${selector} rule in theme.css`);
   const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
   const map = new Map<string, string>();
   for (const [, name, value] of body.matchAll(/--([\w-]+):\s*([^;]+);/g)) {
