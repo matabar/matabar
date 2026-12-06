@@ -131,6 +131,13 @@ describe('the welcome step stores the Google photo', () => {
     expect(logs).toEqual(['photo: google photo: status']);
   });
 
+  test("bytes the pipeline refuses are logged by lib/photos' reason", async () => {
+    const {db, logs, d} = world(google(() => new Uint8Array([1, 2, 3])).fetch);
+    expect((await welcome(d)).status).toBe(303);
+    expect(photoOf(db)).toBeUndefined();
+    expect(logs).toEqual(['photo: photo: unreadable']);
+  });
+
   test('an address on another host is refused without a request', async () => {
     const {asked, fetch} = google();
     const {db, toolkit, logs, d} = world(fetch);
@@ -192,6 +199,27 @@ describe('each sign-in refreshes the Google photo', () => {
     const started = Date.now();
     expect((await signInAgain(toolkit, d)).status).toBe(204);
     expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  test('a photo that cannot be encoded, even for want of sharp, fails neither the welcome step nor a sign-in', async () => {
+    for (const failure of [
+      new Error('Could not load the "sharp" module'),
+      Object.assign(new Error('photo: unreadable'), {reason: 'unreadable'}),
+    ]) {
+      const {db, toolkit, logs, d} = world();
+      d.encodePhoto = async () => {
+        throw failure;
+      };
+      expect((await welcome(d)).status).toBe(303);
+      expect(profileOf(db)?.displayName).toBe('Ada');
+      expect(photoOf(db)).toBeUndefined();
+      expect((await signInAgain(toolkit, d)).status).toBe(204);
+      const line =
+        failure.message === 'photo: unreadable'
+          ? 'photo: photo: unreadable'
+          : 'photo: unexpected error';
+      expect(logs).toEqual([line, line]);
+    }
   });
 
   test('a failed refresh never fails the sign-in', async () => {

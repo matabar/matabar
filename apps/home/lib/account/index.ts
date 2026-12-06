@@ -46,6 +46,8 @@ export interface AccountDeps extends SessionDeps {
   db: Database;
   /** The Google photo fetch; tests pass a fake fetch and a short timeout. */
   googlePhoto?: GooglePhotoOptions;
+  /** `encodePhoto` of lib/photos, loaded on first use; tests pass their own. */
+  encodePhoto?: (bytes: Uint8Array) => Promise<Uint8Array>;
 }
 
 /**
@@ -364,16 +366,26 @@ async function googlePhotoOf(
   deps: AccountDeps,
 ): Promise<Uint8Array> {
   const bytes = await fetchGooglePhoto(record.googlePhotoUrl, deps.googlePhoto);
-  // Loaded here, not at start-up: only photo requests need sharp.
+  if (deps.encodePhoto) return deps.encodePhoto(bytes);
+  // Loaded here, not at start-up: only a fetched photo needs sharp.
   const {encodePhoto} = await import('../photos');
   return encodePhoto(bytes);
 }
 
-/** The photo errors' messages (the reason only), or null for any other error. */
-async function photoErrorMessage(error: unknown): Promise<string | null> {
+/**
+ * The photo errors' messages (the reason only), or null for any other error.
+ * lib/photos' `PhotoError` is recognised by its shape (a `reason` and a
+ * `photo: <reason>` message), so this loads nothing and cannot throw.
+ */
+function photoErrorMessage(error: unknown): string | null {
   if (error instanceof GooglePhotoError) return error.message;
-  const {PhotoError} = await import('../photos');
-  return error instanceof PhotoError ? error.message : null;
+  if (
+    error instanceof Error &&
+    typeof (error as {reason?: unknown}).reason === 'string' &&
+    /^photo: [a-z-]+$/.test(error.message)
+  )
+    return error.message;
+  return null;
 }
 
 /**
@@ -397,9 +409,7 @@ async function refreshGooglePhoto(
     await storePhoto(deps.db, uid, bytes, 'refresh', nowOf(deps));
   } catch (error) {
     if (error instanceof GooglePhotoError && error.reason === 'none') return;
-    logOf(deps)(
-      `photo: ${(await photoErrorMessage(error)) ?? describeError(error)}`,
-    );
+    logOf(deps)(`photo: ${photoErrorMessage(error) ?? describeError(error)}`);
   }
 }
 
@@ -460,7 +470,7 @@ export function switchToGooglePhoto(
       try {
         bytes = await googlePhotoOf(record, deps);
       } catch (error) {
-        const message = await photoErrorMessage(error);
+        const message = photoErrorMessage(error);
         if (message === null) throw error;
         logOf(deps)(`photo: ${message}`);
         return photoResult(deps, 'error=photo-google');
