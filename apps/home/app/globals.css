@@ -1,4 +1,5 @@
-@import '@workspace/ui/globals.css';
+@import './theme.css';
+
 /* Fumadocs' styles for /docs; its shadcn preset reads the theme tokens above. */
 @import 'fumadocs-ui/css/shadcn.css';
 @import 'fumadocs-ui/css/preset.css';

@@ -1,4 +1,4 @@
-# Build context: the repository root (the app imports packages/ui).
+# Build context: the repository root (the build reads the root workspace files and docs/).
 #   docker build -f apps/home/Dockerfile -t home .
 # Bun runs both the build and the server; there is no Node in either stage.
 # The Bun tag equals the Bun of the dev shell (flake.lock); apps/home/scripts/check-bun-tag.sh
@@ -7,10 +7,8 @@ FROM oven/bun:1.4.4-slim AS build
 WORKDIR /app
 COPY package.json bun.lock tsconfig.common.json ./
 COPY apps/home/package.json apps/home/package.json
-COPY packages/ui/package.json packages/ui/package.json
 RUN bun install --frozen-lockfile --ignore-scripts --filter home
 COPY apps/home apps/home
-COPY packages/ui packages/ui
 # The Markdown that /docs renders (apps/home/source.config.ts reads ../../docs).
 COPY docs docs
 RUN cd apps/home && bun --bun run next build

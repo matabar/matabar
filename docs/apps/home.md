@@ -1,7 +1,7 @@
 # home
 
-The site for `matabar.online`: a Next.js app built with shadcn/ui
-(`@workspace/ui`) and run by Bun in a container, with no Node anywhere. Commit
+The site for `matabar.online`: a Next.js app built with shadcn/ui (components in
+`components/ui/`) and run by Bun in a container, with no Node anywhere. Commit
 scope: `home`.
 
 `matabar.online` is served by this app as the Cloud Run service `home`
@@ -12,34 +12,34 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
 
 ## Layout
 
-- `app/`: the App Router routes and `globals.css` (Tailwind and the theme from
-  `@workspace/ui`, plus the page's own animation; both font stacks live in the
-  theme). The root layout wraps the pages in `next-themes`' `ThemeProvider`,
-  which sets the `dark` class on `<html>` from the system preference; the colour
-  tokens live in [`packages/ui`](../packages/ui.md), and how the planned docs
-  share them is this app's decision in
-  [Docs theme and navigation](docs-theme.md). Routes: `/` (landing page,
-  rendered per request), `/login`, `/logout` and `/account`, the API routes
-  under `app/api/` (see [Sign-in](#sign-in)), `/privacy` (what sign-in stores,
-  the one session cookie, self-service deletion, no contact address by design),
-  `/terms` (terms of use). The pages above sit in the `app/(site)` route group,
-  whose layout adds the shared chrome from `app/_components/site-chrome.tsx`: a
-  skip link, a `<header>` with the `$ matabar.online` mark, **Docs**, a
-  light/dark theme switch and **Sign in** (or the name and **Account** when
-  signed in), and a `<footer>` with the privacy and terms links. Every page has
-  one `<main id="main">`, and every header and footer control is at least 44px
-  high. The site says "Sign in" and "Sign out" throughout; `/docs` sits outside
-  the group with Fumadocs' own header. Unknown addresses get the branded
-  `app/not-found.tsx` (status 404, `noindex`, the shared chrome through
-  `SiteShell`, links home, to the docs and to sign-in); a failing site page
-  shows `app/(site)/error.tsx` (a **Try again** button calling `reset()`,
-  `noindex`), and `app/global-error.tsx` is the last resort when the root layout
-  itself fails (light theme only, as it replaces the layout). Both share
-  `app/_components/status-page.tsx`. `/register` redirects to `/login` (a
-  temporary redirect in `next.config.ts`; there is one sign-in page,
-  [#185](https://github.com/matabar/matabar/issues/185)). The two text pages
-  share `app/_components/document.tsx`; they are the privacy and terms links of
-  the Google OAuth consent screen
+- `app/`: the App Router routes and `globals.css` (which imports `theme.css`:
+  Tailwind, the shadcn theme and the page's own animation; both font stacks live
+  in the theme). The root layout wraps the pages in `next-themes`'
+  `ThemeProvider`, which sets the `dark` class on `<html>` from the system
+  preference; the colour tokens live in `app/theme.css` (see
+  [Components and theme](#components-and-theme)), and how the planned docs share
+  them is this app's decision in [Docs theme and navigation](docs-theme.md).
+  Routes: `/` (landing page, rendered per request), `/login`, `/logout` and
+  `/account`, the API routes under `app/api/` (see [Sign-in](#sign-in)),
+  `/privacy` (what sign-in stores, the one session cookie, self-service
+  deletion, no contact address by design), `/terms` (terms of use). The pages
+  above sit in the `app/(site)` route group, whose layout adds the shared chrome
+  from `app/_components/site-chrome.tsx`: a skip link, a `<header>` with the
+  `$ matabar.online` mark, **Docs**, a light/dark theme switch and **Sign in**
+  (or the name and **Account** when signed in), and a `<footer>` with the
+  privacy and terms links. Every page has one `<main id="main">`, and every
+  header and footer control is at least 44px high. The site says "Sign in" and
+  "Sign out" throughout; `/docs` sits outside the group with Fumadocs' own
+  header. Unknown addresses get the branded `app/not-found.tsx` (status 404,
+  `noindex`, the shared chrome through `SiteShell`, links home, to the docs and
+  to sign-in); a failing site page shows `app/(site)/error.tsx` (a **Try again**
+  button calling `reset()`, `noindex`), and `app/global-error.tsx` is the last
+  resort when the root layout itself fails (light theme only, as it replaces the
+  layout). Both share `app/_components/status-page.tsx`. `/register` redirects
+  to `/login` (a temporary redirect in `next.config.ts`; there is one sign-in
+  page, [#185](https://github.com/matabar/matabar/issues/185)). The two text
+  pages share `app/_components/document.tsx`; they are the privacy and terms
+  links of the Google OAuth consent screen
   ([#67](https://github.com/matabar/matabar/issues/67)).
   `/.well-known/security.txt` and `/api/csp-report` are described under
   [Security headers](#security-headers). `/docs` renders this documentation (see
@@ -69,12 +69,15 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   public client configuration), and for the security headers
   (`security-headers.ts`, `csp-report.ts`, `security-txt.ts`), and for the docs
   (`docs-source.ts`, `docs-markdown.ts`).
+- `components/ui/`: the shadcn/ui components (today `Button`), added with the
+  shadcn CLI from `components.json`; see
+  [Components and theme](#components-and-theme).
 - `source.config.ts`: the Fumadocs MDX configuration for [Docs](#docs).
 - `tests/`: `bun test` tests.
 - `next.config.ts`: `output: "standalone"`, a permanent redirect from
   `www.matabar.online` to the apex (host match, path and query kept;
-  `image-smoke.sh` checks it), `@workspace/ui` transpiled, the `/__/auth/*`
-  proxy to Firebase (see [Sign-in](#sign-in)), the security headers (see
+  `image-smoke.sh` checks it), the `/__/auth/*` proxy to Firebase (see
+  [Sign-in](#sign-in)), the security headers (see
   [Security headers](#security-headers)), image optimisation off (it needs
   `sharp`, a native module, and the page has no images), wrapped by Fumadocs
   MDX's `createMDX`.
@@ -285,6 +288,35 @@ managed in code (see
 prerendered at build time with `Expires` 180 days ahead, so every deploy moves
 the date forward.
 
+## Components and theme
+
+The shadcn/ui components sit in `components/ui/` (today the `Button`) and are
+imported as `@/components/ui/<name>`; `lib/utils.ts` holds the `cn` helper. A
+`components.json` lets the shadcn CLI add components: run
+`bun --bun run shadcn add <component>` from `apps/home`, which runs the `shadcn`
+package the lockfile pins (the theme imports `shadcn/tailwind.css`); review what
+it generates before committing it. The CLI's imports use the `@/` alias this app
+already has. Everything is one project, so the `fmt`, `lint`, `typecheck` and
+`test` targets of `home` check these files too.
+
+### Theme
+
+`app/theme.css` holds every colour token: light values in `:root` and dark
+values in `.dark`. The dark set applies when an ancestor carries the `dark`
+class (the root layout sets it on `<html>` from the system preference), and so
+do Tailwind's `dark:` variants. The values are the site's terminal palette:
+green on paper in light mode, green on near-black in dark mode. Text pairs reach
+WCAG 2.2 AA (4.5:1) and the input boundary and the focus ring 3:1 in both
+schemes, including the Button's primary and destructive variants at rest and on
+hover. `tests/ui/contrast.test.ts` computes those ratios from the theme file and
+fails when a token change drops one below its minimum; add a pair there when a
+component draws text on a new token. Keyboard focus is one global rule:
+`:focus-visible` draws a 2px `--ring` outline (the brand green) offset 2px, for
+links, buttons and form controls alike, and shows only for keyboard focus. The
+Button adds no ring of its own. The font stacks belong to
+[#190](https://github.com/matabar/matabar/issues/190), and the chart tokens are
+stock shadcn (no chart is drawn).
+
 ## Docs
 
 The repository's [`docs/`](../index.md) folder is served at
@@ -384,13 +416,13 @@ mode on Bun 1.4 in this image. The only `node` in the image is the symlink to
 ## Deploy
 
 `.github/workflows/deploy-home.yml` deploys on every push to `main` that changes
-the app, `packages/ui`, `docs/` (served at `/docs`), the root `package.json`,
-`bun.lock` or `tsconfig.common.json` (not its README), and on manual dispatch
-from the Actions tab (use it for the first deploy and to redeploy; run it from
-`main`, a dispatch from another branch is skipped). It builds the image from the
-Dockerfile, pushes it to Artifact Registry tagged with the commit SHA, and
-deploys it as a new Cloud Run revision of the service `home` in `europe-west4`.
-All of it uses published, SHA-pinned actions (`google-github-actions/auth`,
+the app, `docs/` (served at `/docs`), the root `package.json`, `bun.lock` or
+`tsconfig.common.json` (not its README), and on manual dispatch from the Actions
+tab (use it for the first deploy and to redeploy; run it from `main`, a dispatch
+from another branch is skipped). It builds the image from the Dockerfile, pushes
+it to Artifact Registry tagged with the commit SHA, and deploys it as a new
+Cloud Run revision of the service `home` in `europe-west4`. All of it uses
+published, SHA-pinned actions (`google-github-actions/auth`,
 `docker/login-action`, `docker/setup-buildx-action`, `docker/build-push-action`,
 `google-github-actions/deploy-cloudrun`) with no custom code and no Nx, so the
 job holds credentials but runs no repository code beyond the Docker build.

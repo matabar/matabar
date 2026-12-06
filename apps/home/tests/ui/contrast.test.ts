@@ -21,10 +21,7 @@ type Pair = {
   min: number;
 };
 
-const css = readFileSync(
-  join(import.meta.dir, '../src/styles/globals.css'),
-  'utf8',
-);
+const css = readFileSync(join(import.meta.dir, '../../app/theme.css'), 'utf8');
 
 /**
  * The custom properties of the first top-level rule with this selector. The
@@ -35,7 +32,7 @@ function tokens(selector: string): Map<string, string> {
   const start = css.search(
     new RegExp(`^${selector.replaceAll('.', '\\.')} \\{`, 'm'),
   );
-  if (start < 0) throw new Error(`no ${selector} rule in globals.css`);
+  if (start < 0) throw new Error(`no ${selector} rule in theme.css`);
   const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
   const map = new Map<string, string>();
   for (const [, name, value] of body.matchAll(/--([\w-]+):\s*([^;]+);/g)) {
@@ -341,7 +338,7 @@ describe.each(schemes)('$scheme scheme', ({vars}) => {
 
 test('the Button draws the fills these pairs assume', () => {
   const button = readFileSync(
-    join(import.meta.dir, '../src/components/button.tsx'),
+    join(import.meta.dir, '../../components/ui/button.tsx'),
     'utf8',
   );
   for (const cls of [
@@ -359,7 +356,7 @@ test('one global :focus-visible outline, and the Button keeps it', () => {
     /:focus-visible \{\s*outline: 2px solid var\(--ring\);\s*outline-offset: 2px;/,
   );
   const button = readFileSync(
-    join(import.meta.dir, '../src/components/button.tsx'),
+    join(import.meta.dir, '../../components/ui/button.tsx'),
     'utf8',
   );
   expect(button).not.toContain('outline-none');

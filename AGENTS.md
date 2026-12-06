@@ -139,13 +139,14 @@ files are never read or committed, and what stays out of a public repository.
   Claude Code hook scripts under `.claude/hooks/`, see Agent tooling).
   Deployables live under `apps/<name>` (today `apps/home`). Infrastructure lives
   under `infra/` (`root.hcl`, `live/`, `modules/`, `.tflint.hcl`, `trivy.yaml`).
-  Shared code goes under `packages/<name>` (today `packages/ui`, shadcn
-  components, imported as `@workspace/ui`). Bun workspaces (`apps/*`,
-  `packages/*` in the root `package.json`) resolve it; `tsconfig.common.json`
-  and `eslint.config.mjs` at the root are the shared TypeScript and ESLint
-  configuration for every JavaScript project. Every project has a `project.json`
-  with tags (`type:app|package|infra|repo`, `scope:<name>`) and check targets. A
-  new project adds a directory and a `project.json`; nothing existing moves (see
+  Shared code goes under `packages/<name>` when a second app needs it (none
+  today: the shadcn components moved into `apps/home`, #300). Bun workspaces
+  (`apps/*`, `packages/*` in the root `package.json`) resolve it;
+  `tsconfig.common.json` and `eslint.config.mjs` at the root are the shared
+  TypeScript and ESLint configuration for every JavaScript project. Every
+  project has a `project.json` with tags (`type:app|package|infra|repo`,
+  `scope:<name>`) and check targets. A new project adds a directory and a
+  `project.json`; nothing existing moves (see
   `docs/development/adding-a-project.md`). Boundaries between tags are enforced
   by the `@nx/enforce-module-boundaries` ESLint rule in the root
   `eslint.config.mjs` (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no
@@ -501,7 +502,6 @@ because a change elsewhere can break them too:
   - `infra`: everything under `infra/` (units, modules, state, DNS, GitHub
     settings).
   - `home`: `apps/home`.
-  - `ui`: `packages/ui`.
   - `ci`: `.github/workflows`, `.github/actions`, `.github/scripts`.
   - `deps`: dependency and tool-version bumps (`dependabot.yml`, `flake.lock`).
   - `repo`: repo-wide files (`AGENTS.md`, `README.md`, `CODEOWNERS`,

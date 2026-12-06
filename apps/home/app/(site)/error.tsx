@@ -1,6 +1,6 @@
 'use client';
 
-import {Button} from '@workspace/ui/components/button';
+import {Button} from '@/components/ui/button';
 
 import {StatusPage} from '@/app/_components/status-page';
 
