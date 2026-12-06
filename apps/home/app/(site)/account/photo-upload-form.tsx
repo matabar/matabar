@@ -29,6 +29,7 @@ import {
 } from '@/lib/photos/framing';
 import {
   MAX_UPLOAD_BYTES,
+  sniffImage,
   UPLOAD_ACCEPT,
   UPLOAD_FIELD,
 } from '@/lib/photos/upload';
@@ -119,6 +120,21 @@ function draw(canvas: HTMLCanvasElement, loaded: Loaded, view: View) {
 }
 
 /**
+ * True when the server takes `file` by its first bytes (JPEG, PNG or WebP),
+ * the same check it runs; anything else is posted without framing, so the
+ * person sees the server's message before framing it.
+ */
+async function isAccepted(file: File): Promise<boolean> {
+  try {
+    const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    const kind = sniffImage(head);
+    return kind !== null && kind !== 'heic';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Reads `file` as the cropper's copy, after the EXIF orientation (asked for
  * explicitly, though it is the browser's default). Returns the photo's own
  * width and height, which the server checks, or null when the browser cannot
@@ -175,7 +191,9 @@ function photoPoint(
  * arrow keys) and zoomed (pinch, wheel, the slider, + and -). **Save photo**
  * posts the original file with the turn, the square and the measured width
  * and height (lib/photos/framing.ts); Escape or **Cancel** closes it and the
- * focus goes back to **Upload photo**. No `blob:` address is made, so the
+ * focus goes back to **Upload photo**. A file the server would refuse (over
+ * 10 MiB, not a JPEG, PNG or WebP by its first bytes, or unreadable here) is
+ * posted without framing, so its message comes first. No `blob:` address is made, so the
  * site's `img-src` stays as it is.
  */
 export function PhotoUploadForm({hint}: {hint: ReactNode}) {
@@ -237,7 +255,7 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
     loadingRef.current = true;
     let result: Awaited<ReturnType<typeof load>>;
     try {
-      result = await load(file);
+      result = (await isAccepted(file)) ? await load(file) : null;
     } finally {
       loadingRef.current = false;
     }
