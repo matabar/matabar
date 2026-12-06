@@ -93,7 +93,7 @@ jobs:
   fmt:
     name: fmt
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'infra') || contains(fromJSON(needs.changes.outputs.projects), 'repo') || contains(fromJSON(needs.changes.outputs.projects), 'home') || contains(fromJSON(needs.changes.outputs.projects), 'ui')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'infra') || contains(fromJSON(needs.changes.outputs.projects), 'repo') || contains(fromJSON(needs.changes.outputs.projects), 'home')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -253,7 +253,7 @@ jobs:
   lint:
     name: lint
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'repo') || contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'repo') || contains(fromJSON(needs.changes.outputs.projects), 'home')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -272,7 +272,7 @@ jobs:
   typecheck:
     name: typecheck
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'home')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -390,7 +390,6 @@ jobs:
           scopes: |
             infra
             home
-            ui
             ci
             deps
             repo

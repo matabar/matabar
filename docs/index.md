@@ -44,9 +44,8 @@ Start with the [overview](infrastructure/index.md).
 - [Sign-in (`identity-platform`)](infrastructure/sign-in.md)
 - [Plan, deploy and drift](infrastructure/plan-deploy-drift.md)
 
-## Apps and packages
+## Apps
 
 - [home](apps/home.md): the site, sign-in, deploy and roll back.
 - [Docs theme and navigation](apps/docs-theme.md): how the planned Fumadocs docs
   share the site's theme, fonts, navigation and hosting.
-- [ui](packages/ui.md): `@workspace/ui`, shared shadcn/ui components.

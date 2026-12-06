@@ -1,10 +1,3 @@
 {
-  "pages": [
-    "index",
-    "getting-started",
-    "development",
-    "infrastructure",
-    "apps",
-    "packages"
-  ]
+  "pages": ["index", "getting-started", "development", "infrastructure", "apps"]
 }

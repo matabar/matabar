@@ -73,5 +73,5 @@ the Nx block of `CLAUDE.md` and `AGENTS.md`):
 
 ### TypeScript and CSS
 
-They follow their guides in the `home` and `ui` projects, checked by their
-Prettier and ESLint targets.
+They follow their guide in the `home` project, checked by its Prettier and
+ESLint targets.
