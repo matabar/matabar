@@ -11,7 +11,7 @@ export const metadata: Metadata = documentMetadata(
 
 export default function Terms() {
   return (
-    <Document title="Terms of use" updated="2 December 2026">
+    <Document title="Terms of use" updated="6 December 2026">
       <p>
         By using matabar.online or signing in to it, you accept these terms.
       </p>
@@ -36,6 +36,13 @@ export default function Terms() {
           other people.
         </li>
       </ul>
+
+      <h2>Photos you upload</h2>
+      <p>
+        A photo you upload as your profile photo must be yours to use: you took
+        it or have the right to use it, and showing it is lawful. Only you see
+        it on the site.
+      </p>
 
       <h2>Acceptable use</h2>
       <p>

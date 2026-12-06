@@ -219,10 +219,10 @@ const sameBytes = (a: Uint8Array, b: Uint8Array) =>
  * How a photo is stored. `refresh` is the Google photo at sign-in and at the
  * welcome step: it is written only while the source is still `google`, is not
  * counted, and leaves an unchanged photo as it is. `google` is "Use my Google
- * photo": it sets the source to `google` and is counted against the daily
- * limit.
+ * photo" and `upload` an uploaded photo: each sets the source to its own name
+ * and is counted against the daily limit.
  */
-export type PhotoWrite = 'refresh' | 'google';
+export type PhotoWrite = 'refresh' | 'google' | 'upload';
 
 export type StorePhotoResult =
   | {stored: true; version: number}
@@ -230,7 +230,7 @@ export type StorePhotoResult =
   | {stored: false; reason: 'unchanged'}
   /** The source is no longer `google` (a `refresh`). */
   | {stored: false; reason: 'source'}
-  /** The daily limit is used up (a `google`). */
+  /** The daily limit is used up (a `google` or an `upload`). */
   | {stored: false; reason: 'limit'}
   /** No profile, or a deletion marker: `document` says which. */
   | {stored: false; reason: 'gone'; document: ProfileDocument | null};
@@ -252,7 +252,11 @@ export function storePhoto(
     const document = await t.profiles.get(uid);
     const profile = asProfile(document);
     if (!profile) return {stored: false, reason: 'gone', document};
-    const next: Profile = {...profile, photoSource: 'google', updatedAt: now};
+    const next: Profile = {
+      ...profile,
+      photoSource: write === 'upload' ? 'upload' : 'google',
+      updatedAt: now,
+    };
     if (write === 'refresh') {
       if (photoSourceOf(profile) !== 'google')
         return {stored: false, reason: 'source'};

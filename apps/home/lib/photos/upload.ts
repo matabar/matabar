@@ -1,0 +1,198 @@
+// Reading an uploaded photo from a multipart form: the size limit (a declared
+// length over it is refused before reading, and reading stops at it), the
+// file field, and the type by the file's first bytes (JPEG, PNG and WebP;
+// HEIC named on its own). Loads no image library: the bytes then go through
+// `encodePhoto` like any other photo. Independent of Next.js so the tests can
+// call it with plain Requests.
+
+/** The largest photo file accepted: 10 MiB. */
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+/**
+ * The largest request body read: the photo plus room for the multipart
+ * framing (boundaries, part headers, the file name). Reading stops here.
+ */
+export const MAX_UPLOAD_BODY_BYTES = MAX_UPLOAD_BYTES + 64 * 1024;
+
+/** The form field that carries the file. */
+export const UPLOAD_FIELD = 'photo';
+
+/** The types a browser's file picker is offered (`accept`). */
+export const UPLOAD_ACCEPT = 'image/jpeg,image/png,image/webp';
+
+export type ImageKind = 'jpeg' | 'png' | 'webp' | 'heic';
+
+const ascii = (bytes: Uint8Array, start: number, end: number) =>
+  String.fromCharCode(...bytes.subarray(start, end));
+
+/**
+ * HEIF major brands of HEIC and HEVC still images and sequences, which phones
+ * (the iPhone's default camera format) write; AVIF has its own brands and is
+ * refused like any other type.
+ */
+const HEIC_BRANDS = new Set([
+  'heic',
+  'heix',
+  'heim',
+  'heis',
+  'hevc',
+  'hevx',
+  'hevm',
+  'hevs',
+  'mif1',
+  'msf1',
+]);
+
+/**
+ * The image type by its first bytes, whatever the file name or the declared
+ * type say, or null for anything else.
+ */
+export function sniffImage(bytes: Uint8Array): ImageKind | null {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+    return 'jpeg';
+  if (
+    bytes.length >= 8 &&
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every(
+      (byte, i) => bytes[i] === byte,
+    )
+  )
+    return 'png';
+  if (
+    bytes.length >= 12 &&
+    ascii(bytes, 0, 4) === 'RIFF' &&
+    ascii(bytes, 8, 12) === 'WEBP'
+  )
+    return 'webp';
+  if (
+    bytes.length >= 12 &&
+    ascii(bytes, 4, 8) === 'ftyp' &&
+    HEIC_BRANDS.has(ascii(bytes, 8, 12))
+  )
+    return 'heic';
+  return null;
+}
+
+export type UploadErrorReason =
+  /** The declared or the read body is over the limit. */
+  | 'too-big'
+  /** No multipart form, or no non-empty file in it. */
+  | 'missing'
+  /** A HEIC or HEIF photo. */
+  | 'heic'
+  /** Not a JPEG, PNG or WebP by its first bytes. */
+  | 'type';
+
+export type UploadResult =
+  | {ok: true; bytes: Uint8Array; kind: Exclude<ImageKind, 'heic'>}
+  | {ok: false; reason: UploadErrorReason};
+
+/**
+ * True when the request declares a body over the limit. A missing or
+ * malformed `Content-Length` (a chunked body) is left to the read.
+ */
+export function declaresTooMuch(request: Request): boolean {
+  const declared = request.headers.get('content-length');
+  if (declared === null || !/^\d+$/.test(declared)) return false;
+  return Number(declared) > MAX_UPLOAD_BODY_BYTES;
+}
+
+/**
+ * Reads the body up to `limit` bytes; null once it goes over, and the rest is
+ * cancelled unread.
+ */
+export async function readAtMost(
+  body: ReadableStream<Uint8Array> | null,
+  limit: number,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  if (body === null) return new Uint8Array();
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > limit) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+/**
+ * Reads and drops the body up to `limit` bytes, then cancels the rest, so an
+ * answer given before the upload was read still reaches the browser, which
+ * may not read it while it is still sending. Never throws.
+ */
+export async function discardBody(
+  body: ReadableStream<Uint8Array> | null,
+  limit = MAX_UPLOAD_BODY_BYTES,
+): Promise<void> {
+  if (body === null) return;
+  try {
+    const reader = body.getReader();
+    let length = 0;
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) return;
+      length += value.byteLength;
+      if (length > limit) {
+        await reader.cancel();
+        return;
+      }
+    }
+  } catch {
+    // A body that fails to read has nothing left to drop.
+  }
+}
+
+/**
+ * Reads the photo of an upload form: refuses a declared length over the
+ * limit before reading, stops reading at the limit, then takes the
+ * {@link UPLOAD_FIELD} file and checks its first bytes. The multipart form is
+ * parsed only once the whole body is in memory and under the limit.
+ */
+export async function readUpload(request: Request): Promise<UploadResult> {
+  if (declaresTooMuch(request)) {
+    await request.body?.cancel().catch(() => undefined);
+    return {ok: false, reason: 'too-big'};
+  }
+  const type = request.headers.get('content-type') ?? '';
+  if (!/^multipart\/form-data\s*;/i.test(type)) {
+    await discardBody(request.body);
+    return {ok: false, reason: 'missing'};
+  }
+  const body = await readAtMost(request.body, MAX_UPLOAD_BODY_BYTES);
+  if (body === null) return {ok: false, reason: 'too-big'};
+
+  let file: FormDataEntryValue | null;
+  try {
+    const form = await new Response(body, {
+      headers: {'content-type': type},
+    }).formData();
+    file = form.get(UPLOAD_FIELD);
+  } catch {
+    return {ok: false, reason: 'missing'};
+  }
+  if (file === null || typeof file === 'string' || file.size === 0)
+    return {ok: false, reason: 'missing'};
+  if (file.size > MAX_UPLOAD_BYTES) return {ok: false, reason: 'too-big'};
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const kind = sniffImage(bytes);
+  if (kind === 'heic') return {ok: false, reason: 'heic'};
+  if (kind === null) return {ok: false, reason: 'type'};
+  return {ok: true, bytes, kind};
+}

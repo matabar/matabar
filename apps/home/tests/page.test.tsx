@@ -16,6 +16,7 @@ import {SiteFooter, SiteHeader} from '../app/_components/site-chrome';
 import {StatusPage} from '../app/_components/status-page';
 import {ThemeSwitch} from '../app/_components/theme-switch';
 import type {Profile} from '../lib/db/types';
+import {MAX_INPUT_PIXELS} from '../lib/photos';
 
 const named = {displayName: 'Ada Lovelace', photoVersion: null};
 const signedOut = renderToStaticMarkup(<Landing signedIn={false} />);
@@ -232,8 +233,53 @@ describe('the account page photo section', () => {
     for (const html of [google, failed, none])
       for (const form of html.match(/<form[^>]*>/g) ?? [])
         expect(form).toMatch(
-          /action="\/api\/account\/photo\/(google|remove)" method="post"/,
+          /action="\/api\/account\/photo(\/google|\/remove)?"[^>]* method="post"/,
         );
+  });
+
+  test('always offers an upload form that works without JavaScript', () => {
+    for (const extra of [
+      {photoVersion: 3},
+      {},
+      {photoSource: 'none' as const},
+    ]) {
+      const html = render(extra);
+      expect(html).toMatch(
+        /<form[^>]*action="\/api\/account\/photo" encType="multipart\/form-data" method="post">/,
+      );
+      expect(html).toContain('<label for="photo-file"');
+      const input = html.match(/<input id="photo-file"[^>]*>/)?.[0] ?? '';
+      for (const attribute of [
+        'type="file"',
+        'name="photo"',
+        'accept="image/jpeg,image/png,image/webp"',
+        'required=""',
+        'aria-describedby="photo-file-hint"',
+      ])
+        expect(input).toContain(attribute);
+      expect(html).toContain('up to 10 MB');
+      expect(html).toContain('href="/terms"');
+    }
+  });
+
+  test('names each refused upload, as an alert', () => {
+    const messages: Array<[PhotoError, RegExp]> = [
+      ['photo-too-big', /over 10 MB/],
+      ['photo-missing', /Choose a photo/],
+      ['photo-heic', /HEIC photos/],
+      ['photo-type', /not a JPEG, PNG or WebP/],
+      [
+        'photo-pixels',
+        new RegExp(`over ${MAX_INPUT_PIXELS / 1_000_000} megapixels`),
+      ],
+      ['photo-unreadable', /could not be read/],
+    ];
+    for (const [code, text] of messages) {
+      expect(photoError(code)).toBe(code);
+      const html = render({}, code);
+      expect(html).toMatch(/role="alert"/);
+      expect(html).toMatch(text);
+    }
   });
 
   test('shows a result in the status line and an error as an alert', () => {
