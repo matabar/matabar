@@ -19,8 +19,8 @@ export interface Profile {
 /**
  * `profiles/{uid}` while the account is being deleted: the profile is
  * replaced by this, which holds nothing personal. `expireAt` is set only once
- * the sign-in record is gone; the TTL policy on `profiles.expireAt` removes a
- * marker the last step failed to delete.
+ * the sign-in record is gone; the app never deletes the marker, and the TTL
+ * policy on `profiles.expireAt` removes it.
  */
 export interface DeletionMarker {
   deleting: true;
