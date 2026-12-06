@@ -317,10 +317,6 @@ Button adds no ring of its own. The font stacks belong to
 [#190](https://github.com/matabar/matabar/issues/190), and the chart tokens are
 stock shadcn (no chart is drawn).
 
-TypeScript stays on 6.x until typescript-eslint supports 7 (Dependabot ignores
-the major bump). Dependencies come from the root `bun.lock`; Dependabot covers
-`apps/home`.
-
 ## Docs
 
 The repository's [`docs/`](../index.md) folder is served at
