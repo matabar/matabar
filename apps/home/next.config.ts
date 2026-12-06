@@ -50,7 +50,8 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   // Trace files from the workspace root, where Bun installs the dependencies.
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
-  // Image optimisation needs sharp (a native module); the page has no images.
+  // No Next.js image optimisation: the pages have no images to optimise.
+  // lib/photos uses sharp itself (docs/apps/home.md, "Profile photos").
   images: {unoptimized: true},
   // Loaded from node_modules at run time instead of bundled: bundled, the
   // Firestore client's REST mode fails to encode writes ("toProto3JSON").

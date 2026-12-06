@@ -205,6 +205,9 @@ never a hand-written project list), so a new project is covered without a
 change; to run Nx by hand (`bun --bun nx ...`, never `npx`: the `--bun` flag
 keeps Nx on Bun even when `node` is installed), run it from the repository root
 inside the dev shell. A missing tool fails its target with "command not found".
+On Linux the dev shell also puts Nix's `libstdc++` on `LD_LIBRARY_PATH`, which
+the prebuilt `sharp` binaries of `apps/home` need under Nix's Bun (without it,
+`home:test` fails with `libstdc++.so.6: cannot open shared object file`).
 `tflint --init` downloads a ruleset from the GitHub API; set `GITHUB_TOKEN` if
 you hit its rate limit.
 
