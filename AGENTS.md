@@ -58,13 +58,15 @@ project and the rest of the commands are in
 - Docs are part of done: the `docs/` page of each project you touched (and its
   short README if the link changed), and this file when a rule changes
   (Documentation).
-- Then review and merge, in this order: the `verifier` subagent re-runs the
-  checks in the Verification section and compares; the `reviewer` subagent
-  reviews by `REVIEW.md`; on `approve` of the exact head, turn on auto-merge
-  (squash, pinned to that head, never `--admin`) and GitHub merges once `ci` is
-  green on an up-to-date branch; a session without GitHub's GraphQL API merges
-  by hand with the same pin once `ci` is green. The author never reviews its own
-  work (Workflow & Git, "Review and merge flow").
+- Then review and merge: once `ci` is green on the head, start the `verifier`
+  subagent (re-runs the checks in the Verification section and compares) and the
+  `reviewer` subagent (reviews by `REVIEW.md`) at the same time on that head;
+  fix both reports' findings in one commit, and run both again on every new
+  head. Merge only with the reviewer's `approve` and the verifier's `matches` on
+  the exact head and `ci` green on it: turn on auto-merge (squash, pinned to
+  that head, never `--admin`), or, in a session without GitHub's GraphQL API,
+  merge by hand with the same pin. The author never reviews its own work
+  (Workflow & Git, "Review and merge flow").
 
 **Things agents get wrong** (each seen in this repo, in work or in review; a
 mistake made twice is added here in the same pull request that fixes it):
@@ -410,27 +412,36 @@ because a change elsewhere can break them too:
     which the `commit-msg` hook lets through; never write the subject by hand
     (`merge: ...` is not a Conventional Commits type, so the hook rejects it and
     the fix would need a force-push).
-  - **Review and merge flow**: implement, then run the checked-in `verifier`
-    subagent (it re-runs the checks named in the Verification section and
-    reports whether the real output matches; it never fixes), then the
-    checked-in `reviewer` subagent (it reads the issue, the body, the whole diff
-    and `REVIEW.md` and returns the `REVIEW.md` verdict; it never edits). Fix
-    the findings and run both again on the new head. On `approve` of the exact
-    head, turn on auto-merge instead of merging by hand:
-    `gh pr merge <n> --auto --squash --match-head-commit <approved-sha>`. GitHub
-    then squash-merges once `ci` is green and the branch is up to date with
-    `main` (`protect-main` requires both). If GitHub refuses auto-merge because
-    the pull request can already merge (clean status), it is squash-merged at
-    once with the same `--match-head-commit` pin. Never `--admin`. A push by
-    someone with write access does not turn auto-merge off, so before any new
-    commit on the branch (a fix, a merge from `main`, GitHub's "Update branch")
-    turn it off with `gh pr merge <n> --disable-auto`, then run the verifier and
-    the reviewer on the new head and turn it on again only on a new `approve`.
-    Arming and disarming exist only in GitHub's GraphQL API
-    (`enablePullRequestAutoMerge`, `disablePullRequestAutoMerge`, which
-    `gh pr merge` calls); the REST API has no call for either, and its merge
-    endpoint merges at once. A session that cannot reach GraphQL (Claude Code
-    cloud sessions) does not arm auto-merge, because it could not disarm it
+  - **Review and merge flow**: implement, push, and wait for `ci` on the head.
+    Once `ci` is green, start the checked-in `verifier` subagent (it re-runs the
+    checks named in the Verification section and reports whether the real output
+    matches; it never fixes) and the checked-in `reviewer` subagent (it reads
+    the issue, the body, the whole diff and `REVIEW.md` and returns the
+    `REVIEW.md` verdict; it never edits) in parallel on that head: neither uses
+    the other's result, so neither waits for the other. If `ci` is red, fix it
+    first; a review of a red head cannot approve. Wait for both reports, then
+    fix every finding of the round (the verifier's mismatches and all of the
+    reviewer's in-scope findings, nits included) in a single commit, so each
+    round costs one push, one `ci` run and one pair of runs; push it and run
+    both again on the new head once `ci` is green there. Every new commit,
+    including a merge from `main` or a conflict fix, runs both again; a report
+    on an older head never counts. Merge only when, on the exact same head, the
+    reviewer returned `approve`, the verifier returned `matches` and `ci` is
+    green. Then turn on auto-merge pinned to that head instead of merging by
+    hand: `gh pr merge <n> --auto --squash --match-head-commit <approved-sha>`.
+    GitHub then squash-merges once `ci` is green and the branch is up to date
+    with `main` (`protect-main` requires both). If GitHub refuses auto-merge
+    because the pull request can already merge (clean status), it is
+    squash-merged at once with the same `--match-head-commit` pin. Never
+    `--admin`. A push by someone with write access does not turn auto-merge off,
+    so before any new commit on the branch (a fix, a merge from `main`, GitHub's
+    "Update branch") turn it off with `gh pr merge <n> --disable-auto`, then run
+    the verifier and the reviewer on the new head and turn it on again only on a
+    new `approve` and `matches`. Arming and disarming exist only in GitHub's
+    GraphQL API (`enablePullRequestAutoMerge`, `disablePullRequestAutoMerge`,
+    which `gh pr merge` calls); the REST API has no call for either, and its
+    merge endpoint merges at once. A session that cannot reach GraphQL (Claude
+    Code cloud sessions) does not arm auto-merge, because it could not disarm it
     before a later push: it squash-merges by hand with the head pin (REST `PUT`
     on the pull request's `merge` with `sha` set to the approved SHA) only once
     `ci` is green on that head. A pull request that falls behind `main` waits
