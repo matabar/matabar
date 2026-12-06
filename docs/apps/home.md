@@ -487,10 +487,11 @@ With JavaScript, **Upload photo** first opens a cropper
 `lib/photos/framing.ts`, which the server shares.
 
 - **Dialog.** A native `<dialog>` (`showModal`) draws the photo on a `<canvas>`
-  from `createImageBitmap` (the browser applies the EXIF orientation; a copy at
-  most 2048 px on its longest side is drawn), behind a square frame with a round
-  preview. No `blob:` address is made, so the policy's `img-src` stays `'self'`
-  and `data:`, which a test checks.
+  from `createImageBitmap` (with `imageOrientation: 'from-image'`, so the
+  browser applies the EXIF orientation; a copy at most 2048 px on its longest
+  side is drawn), behind a square frame with a round preview. No `blob:` address
+  is made, so the policy's `img-src` stays `'self'` and `data:`, which a test
+  checks.
 - **Controls.** **Rotate left** and **Rotate right** turn in quarter turns,
   keeping the same part of the photo in the frame, and a polite live region says
   the new angle. Drag (one pointer), pinch (two), the wheel and the labelled
@@ -504,15 +505,20 @@ With JavaScript, **Upload photo** first opens a cropper
   `rotate` (0, 90, 180 or 270), `cropX`, `cropY` and `cropSize` (the square in
   the turned photo, whole pixels) and `width` and `height` (the photo as the
   browser measured it after the EXIF orientation, before the turn). Choosing
-  another file drops them. A file over 10 MiB, or one the browser cannot read,
-  is posted without them, and the server answers with its own message.
+  another file drops them, and another press of **Upload photo** while the photo
+  is still being read is ignored. A file over 10 MiB, or one the browser cannot
+  read, is posted without them, and the server answers with its own message.
 - **Server.** `resolveFraming` compares `width` and `height` with sharp's own
   reading after the EXIF orientation: a mismatch (a browser that read the photo
-  differently) keeps the turn and uses the centre square of the turned photo. A
-  square under 64 px, or under the short side when the photo is smaller, is
-  refused with `photo-small-crop`; a larger one is cut to the short side and
-  moved inside the photo. Then the orientation, the turn and the square are
-  applied as for any photo. Nothing of the framing is stored.
+  differently) keeps the turn and uses the centre square of the turned photo.
+  The check cannot catch a misreading that keeps the dimensions: a browser that
+  ignored EXIF orientations 2, 3 or 4, or any orientation of a square photo,
+  passes it, and the saved photo is then turned or mirrored from what the
+  cropper showed; asking for the orientation explicitly is the defence. A square
+  under 64 px, or under the short side when the photo is smaller, is refused
+  with `photo-small-crop`; a larger one is cut to the short side and moved
+  inside the photo. Then the orientation, the turn and the square are applied as
+  for any photo. Nothing of the framing is stored.
 
 ## Account deletion
 

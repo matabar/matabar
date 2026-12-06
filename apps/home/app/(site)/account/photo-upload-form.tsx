@@ -119,10 +119,10 @@ function draw(canvas: HTMLCanvasElement, loaded: Loaded, view: View) {
 }
 
 /**
- * Reads `file` as the cropper's copy, after the EXIF orientation (the
- * browser's default for `createImageBitmap`). Returns the photo's own width
- * and height, which the server checks, or null when the browser cannot read
- * it (the server then answers with its own message).
+ * Reads `file` as the cropper's copy, after the EXIF orientation (asked for
+ * explicitly, though it is the browser's default). Returns the photo's own
+ * width and height, which the server checks, or null when the browser cannot
+ * read it (the server then answers with its own message).
  */
 async function load(
   file: File,
@@ -130,7 +130,7 @@ async function load(
   if (typeof createImageBitmap !== 'function') return null;
   let full: ImageBitmap;
   try {
-    full = await createImageBitmap(file);
+    full = await createImageBitmap(file, {imageOrientation: 'from-image'});
   } catch {
     return null;
   }
@@ -187,6 +187,8 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
   const loadedRef = useRef<Loaded | null>(null);
   const viewRef = useRef<View | null>(null);
   const pointers = useRef(new Map<number, {x: number; y: number}>());
+  /** True while a photo is being read: another press of the button waits. */
+  const loadingRef = useRef(false);
   const [view, setView] = useState<View | null>(null);
   const [framing, setFraming] = useState<Framing | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -231,11 +233,19 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
     // Too big for the server anyway: its message says so.
     if (!file || file.size > MAX_UPLOAD_BYTES) return;
     event.preventDefault();
-    const result = await load(file);
+    if (loadingRef.current || dialogRef.current?.open) return;
+    loadingRef.current = true;
+    let result: Awaited<ReturnType<typeof load>>;
+    try {
+      result = await load(file);
+    } finally {
+      loadingRef.current = false;
+    }
     if (!result) {
       formRef.current?.submit();
       return;
     }
+    loadedRef.current?.bitmap.close();
     loadedRef.current = result.loaded;
     update(initialView(result.width, result.height));
     setAnnouncement('');
