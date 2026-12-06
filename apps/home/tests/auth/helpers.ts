@@ -1,6 +1,6 @@
 import {generateKeyPair, SignJWT, type CryptoKey} from 'jose';
 
-import type {KeyResolver} from '../src/keys';
+import type {KeyResolver} from '../../lib/auth/keys';
 
 export const projectId = 'matabar-online-prod';
 export const NOW = new Date('2026-12-02T12:00:00Z');

@@ -50,7 +50,7 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   // Trace files from the workspace root so the @workspace packages are included.
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
-  transpilePackages: ['@workspace/ui', '@workspace/auth'],
+  transpilePackages: ['@workspace/ui'],
   // Image optimisation needs sharp (a native module); the page has no images.
   images: {unoptimized: true},
   poweredByHeader: false,

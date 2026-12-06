@@ -6,11 +6,11 @@ import {
   matabar,
   type Auth,
   type User,
-} from '@workspace/auth';
+} from './auth';
 import {headers} from 'next/headers';
 
 import {identityToolkit, type IdentityToolkit} from './identity-toolkit';
-import type {SessionDeps} from './session';
+import type {SessionDeps} from './auth/session';
 
 /**
  * Local development has no real credentials: Identity Platform accepts sign-ins

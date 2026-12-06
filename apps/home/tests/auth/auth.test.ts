@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'bun:test';
 
-import {createAuth, sessionCookie} from '../src/index';
+import {createAuth, sessionCookie} from '../../lib/auth/index';
 import {NOW, nowSeconds, sessionToken, testKeys} from './helpers';
 
 const {kid, privateKey, keys} = await testKeys();

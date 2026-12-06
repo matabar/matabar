@@ -138,8 +138,7 @@ files are never read or committed, and what stays out of a public repository.
   Deployables live under `apps/<name>` (today `apps/home`). Infrastructure lives
   under `infra/` (`root.hcl`, `live/`, `modules/`, `.tflint.hcl`, `trivy.yaml`).
   Shared code goes under `packages/<name>` (today `packages/ui`, shadcn
-  components, imported as `@workspace/ui`, and `packages/auth`, session cookie
-  verification, imported as `@workspace/auth`). Bun workspaces (`apps/*`,
+  components, imported as `@workspace/ui`). Bun workspaces (`apps/*`,
   `packages/*` in the root `package.json`) resolve it; `tsconfig.common.json`
   and `eslint.config.mjs` at the root are the shared TypeScript and ESLint
   configuration for every JavaScript project. Every project has a `project.json`
@@ -488,7 +487,6 @@ because a change elsewhere can break them too:
     settings).
   - `home`: `apps/home`.
   - `ui`: `packages/ui`.
-  - `auth`: `packages/auth`.
   - `ci`: `.github/workflows`, `.github/actions`, `.github/scripts`.
   - `deps`: dependency and tool-version bumps (`dependabot.yml`, `flake.lock`).
   - `repo`: repo-wide files (`AGENTS.md`, `README.md`, `CODEOWNERS`,

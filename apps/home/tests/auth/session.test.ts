@@ -3,16 +3,16 @@ import {
   createAuth,
   SESSION_COOKIE_NAME,
   type KeyResolver,
-} from '@workspace/auth';
+} from '../../lib/auth';
 import {generateKeyPair, SignJWT, type CryptoKey} from 'jose';
 
-import {devUser} from '../lib/server';
+import {devUser} from '../../lib/server';
 import {
   identityToolkit,
   IdentityToolkitError,
   type IdentityToolkit,
   type UserRecord,
-} from '../lib/identity-toolkit';
+} from '../../lib/identity-toolkit';
 import {
   createSession,
   currentUnrevokedUser,
@@ -21,7 +21,7 @@ import {
   me,
   SIGN_IN_MAX_AGE_SECONDS,
   type SessionDeps,
-} from '../lib/session';
+} from '../../lib/auth/session';
 
 const projectId = 'matabar-online-prod';
 const domain = 'matabar.online';

@@ -1,4 +1,4 @@
-import {loginUrl, matabar} from '@workspace/auth';
+import {loginUrl, matabar} from '../../../lib/auth';
 import {Button} from '@workspace/ui/components/button';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';

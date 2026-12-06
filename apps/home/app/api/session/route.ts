@@ -1,5 +1,5 @@
 import {sessionDeps} from '../../../lib/server';
-import {createSession} from '../../../lib/session';
+import {createSession} from '../../../lib/auth/session';
 
 export const dynamic = 'force-dynamic';
 
