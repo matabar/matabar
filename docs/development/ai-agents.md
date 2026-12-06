@@ -210,9 +210,10 @@ up a new or changed definition without a restart.
 Once `ci` is green on a head, start both at once, as two Agent tool calls in one
 message, so they run in parallel; when and how often to run them, and what the
 merge needs, is in `AGENTS.md` (Workflow & Git, "Review and merge flow"). They
-can share the checkout because neither writes to it, but the verifier runs in it
-and stops if `HEAD` is not the pull request's head, so do not commit, merge or
-switch branches until both have returned.
+can share the checkout because neither changes tracked files or Git state (the
+verifier's check targets write only build output and the Nx cache), but the
+verifier stops if `HEAD` is not the pull request's head, so do not commit, merge
+or switch branches until both have returned.
 
 - **Definition**: each has a `name`, a `description` that says when to use it,
   and a `tools` list limited to what the job needs. `reviewer` reads the pull
