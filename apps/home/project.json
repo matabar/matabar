@@ -67,7 +67,7 @@
       ],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "bun test"
+        "command": "LD_LIBRARY_PATH=\"${MATABAR_SHARP_LIBRARY_PATH:-}\" bun test"
       }
     },
     "build": {

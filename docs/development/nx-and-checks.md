@@ -205,11 +205,14 @@ never a hand-written project list), so a new project is covered without a
 change; to run Nx by hand (`bun --bun nx ...`, never `npx`: the `--bun` flag
 keeps Nx on Bun even when `node` is installed), run it from the repository root
 inside the dev shell. A missing tool fails its target with "command not found".
-On Linux the dev shell also puts Nix's `libstdc++` on `LD_LIBRARY_PATH`, which
-the prebuilt `sharp` binaries of `apps/home` need under Nix's Bun (without it,
-`home:test` fails with `libstdc++.so.6: cannot open shared object file`).
-`tflint --init` downloads a ruleset from the GitHub API; set `GITHUB_TOKEN` if
-you hit its rate limit.
+On Linux the dev shell also sets `MATABAR_SHARP_LIBRARY_PATH` to Nix's
+`libstdc++`, which the prebuilt `sharp` binaries of `apps/home` need under Nix's
+Bun (without it they fail with
+`libstdc++.so.6: cannot open shared object file`). Only the targets that load
+`sharp` (today `home:test`) put it on `LD_LIBRARY_PATH`, in their command: set
+for the whole shell, Nix's `libstdc++` would also reach host programs started
+from it, which can fail on a host with an older glibc. `tflint --init` downloads
+a ruleset from the GitHub API; set `GITHUB_TOKEN` if you hit its rate limit.
 
 CI installs Nix with `cachix/install-nix-action`, loads the dev shell with
 `nicknovitski/nix-develop` (no cache) and Nx with

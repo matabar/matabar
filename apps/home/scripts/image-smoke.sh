@@ -24,7 +24,7 @@ cleanup() {
 }
 
 # Build, run and probe the image; exits non-zero on the first failed check.
-# Globals: name, tag
+# Globals: name, tag, photo_dir (set)
 # Outputs: progress on stdout, the reason for a failure on stderr
 main() {
   local port body www user headers txt h auth docs search photo
