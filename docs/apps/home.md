@@ -505,10 +505,12 @@ With JavaScript, **Upload photo** first opens a cropper
   `rotate` (0, 90, 180 or 270), `cropX`, `cropY` and `cropSize` (the square in
   the turned photo, whole pixels) and `width` and `height` (the photo as the
   browser measured it after the EXIF orientation, before the turn). Choosing
-  another file drops them, and another press of **Upload photo** while the photo
-  is still being read is ignored. A file over 10 MiB, one that is not a JPEG,
-  PNG or WebP by its first bytes (the server's own `sniffImage`, so a HEIC that
-  Safari could decode is not framed first), one over 25 megapixels once decoded
+  another file drops them, also while the photo is being read or the dialog is
+  open (the dialog closes and a framing is only ever posted with the file it was
+  made on), and another press of **Upload photo** while the photo is still being
+  read is ignored. A file over 10 MiB, one that is not a JPEG, PNG or WebP by
+  its first bytes (the server's own `sniffImage`, so a HEIC that Safari could
+  decode is not framed first), one over 25 megapixels once decoded
   (`MAX_INPUT_PIXELS`, which lives in `lib/photos/framing.ts` so the browser
   bundle holds no `sharp`), or one the browser cannot read, is posted without
   them, and the server answers with its own message.

@@ -194,9 +194,10 @@ function photoPoint(
  * and height (lib/photos/framing.ts); Escape or **Cancel** closes it and the
  * focus goes back to **Upload photo**. A file the server would refuse (over
  * 10 MiB, not a JPEG, PNG or WebP by its first bytes, over 25 megapixels, or
- * unreadable here) is
- * posted without framing, so its message comes first. No `blob:` address is made, so the
- * site's `img-src` stays as it is.
+ * unreadable here) is posted without framing, so its message comes first.
+ * Choosing another file while the photo is read or framed drops it: the
+ * framing is only ever posted with the file it was made on. No `blob:`
+ * address is made, so the site's `img-src` stays as it is.
  */
 export function PhotoUploadForm({hint}: {hint: ReactNode}) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -209,6 +210,11 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
   const pointers = useRef(new Map<number, {x: number; y: number}>());
   /** True while a photo is being read: another press of the button waits. */
   const loadingRef = useRef(false);
+  /** The file the cropper read; a framing belongs to it alone. */
+  const fileRef = useRef<File | null>(null);
+
+  /** The file the input holds now, or null. */
+  const chosenFile = () => inputRef.current?.files?.[0] ?? null;
   const [view, setView] = useState<View | null>(null);
   const [framing, setFraming] = useState<Framing | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -255,6 +261,7 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
     event.preventDefault();
     if (loadingRef.current || dialogRef.current?.open) return;
     loadingRef.current = true;
+    fileRef.current = file;
     let result: Awaited<ReturnType<typeof load>>;
     try {
       result = (await isAccepted(file)) ? await load(file) : null;
@@ -265,6 +272,13 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
     if (result && result.width * result.height > MAX_INPUT_PIXELS) {
       result.loaded.bitmap.close();
       result = null;
+    }
+    // Another file was chosen while this one was read: start again on a
+    // fresh press, rather than frame one file and post another.
+    if (chosenFile() !== file) {
+      result?.loaded.bitmap.close();
+      fileRef.current = null;
+      return;
     }
     if (!result) {
       formRef.current?.submit();
@@ -299,6 +313,10 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
   const save = () => {
     const current = viewRef.current;
     if (!current) return;
+    if (chosenFile() !== fileRef.current) {
+      dialogRef.current?.close();
+      return;
+    }
     flushSync(() => setFraming(toFraming(current)));
     dialogRef.current?.close();
     formRef.current?.submit();
@@ -398,7 +416,11 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
           accept={UPLOAD_ACCEPT}
           required
           aria-describedby="photo-file-hint"
-          onChange={() => setFraming(null)}
+          onChange={() => {
+            setFraming(null);
+            fileRef.current = null;
+            if (dialogRef.current?.open) dialogRef.current.close();
+          }}
           className="block max-w-md text-sm file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-input file:bg-background file:px-3"
         />
         {framing !== null
