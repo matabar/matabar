@@ -208,10 +208,13 @@ jobs:
       - name: nx affected build
         run: bun --bun nx affected -t build
 
+  # Starts beside `changes`, not after it: the container build is the longest
+  # check, and waiting for `changes` put its whole duration on the critical
+  # path. It needs no `if`: `nx affected -t image` finds the affected projects
+  # itself and runs nothing when none has an `image` target, so the job passes
+  # (it never skips) and `ci` does not list it in `allowed-skips`.
   image:
     name: image
-    needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'home')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -423,4 +426,4 @@ jobs:
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: title, fmt, validate, tflint, trivy, test, build, image, links, lint, typecheck, plan, plan-comment
+          allowed-skips: title, fmt, validate, tflint, trivy, test, build, links, lint, typecheck, plan, plan-comment
