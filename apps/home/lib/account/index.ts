@@ -124,8 +124,8 @@ type AccountHandler<Body> = (
 
 /**
  * The checks of every account POST, given its form once read (an upload runs
- * them before reading its body, with no form): a deletion that
- * is still running (any request of its account finishes it), then
+ * them before reading its body, with no form): a deletion that is still
+ * running (any request of its account finishes it), then
  * `currentUnrevokedUser`, so a revoked, disabled or deleted account's cookie
  * changes nothing, and a session signed out everywhere through the profile is
  * refused too. A request without a live session loses its cookie and goes to

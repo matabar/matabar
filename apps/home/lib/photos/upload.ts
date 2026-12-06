@@ -216,9 +216,10 @@ export async function discardBody(
 /**
  * Reads the photo of an upload form: refuses a declared length over the
  * limit before reading, stops reading at the limit or the deadline, then
- * takes the
- * {@link UPLOAD_FIELD} file and checks its first bytes. The multipart form is
- * parsed only once the whole body is in memory and under the limit.
+ * takes the {@link UPLOAD_FIELD} file and checks its first bytes. The
+ * multipart form is parsed only once the whole body is in memory and under
+ * the limit. A body that is not a multipart form is cancelled unread: no
+ * browser sends one from the upload form.
  */
 export async function readUpload(
   request: Request,
@@ -230,7 +231,7 @@ export async function readUpload(
   }
   const type = request.headers.get('content-type') ?? '';
   if (!/^multipart\/form-data\s*;/i.test(type)) {
-    await discardBody(request.body);
+    await request.body?.cancel().catch(() => undefined);
     return {ok: false, reason: 'missing'};
   }
   const read = await readAtMost(request.body, MAX_UPLOAD_BODY_BYTES, timeoutMs);

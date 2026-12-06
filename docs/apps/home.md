@@ -446,11 +446,12 @@ in `lib/photos/upload.ts`. In order:
    with no length is cut off there; the multipart form is parsed only once the
    whole body is in memory and under it. The whole body must arrive within 90
    seconds (`UPLOAD_READ_TIMEOUT_MS`, 10 MiB at about 1 Mbit/s), or the upload
-   is refused with `photo-slow`; a read that fails (the browser stopped sending)
-   is logged as `aborted` and answered like a missing file. The file may be at
-   most 10 MiB (`MAX_UPLOAD_BYTES`); the body may be 64 KiB more, for the
-   multipart framing. An answer given before the body was read (no session, the
-   limit, no place) reads and drops it up to the same limit, so the browser,
+   is refused with `photo-slow`; a body that is not a multipart form is
+   cancelled unread (`photo-missing`); a read that fails (the browser stopped
+   sending) is logged as `aborted` and answered like a missing file. The file
+   may be at most 10 MiB (`MAX_UPLOAD_BYTES`); the body may be 64 KiB more, for
+   the multipart framing. An answer given before the body was read (no session,
+   the limit, no place) reads and drops it up to the same limit, so the browser,
    which may not read an answer while still sending, gets it.
 5. **Type.** JPEG, PNG and WebP by their first bytes, whatever the file name or
    the declared type; HEIC and HEIF (`ftyp` with a HEIC brand, the iPhone camera

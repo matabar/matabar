@@ -377,6 +377,40 @@ describe('uploads in flight are limited per instance', () => {
     expect(location(after)).toBe('/account?saved=photo#photo');
   });
 
+  test('a body that is not a multipart form is cancelled unread', async () => {
+    const {db, d, profile} = world();
+    await seed(db, profile);
+    let cancelled = 0;
+    for (let i = 0; i <= MAX_UPLOADS_IN_FLIGHT; i++) {
+      // Trickles forever; only a cancel ends it.
+      const body = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          await new Promise(resolve => setTimeout(resolve, 10));
+          controller.enqueue(new Uint8Array(1));
+        },
+        cancel() {
+          cancelled++;
+        },
+      });
+      const request = new Request(`${origin}/api/account/photo`, {
+        method: 'POST',
+        headers: {
+          origin,
+          ...(await browser()),
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body,
+        // @ts-expect-error: a streamed request body needs `duplex`.
+        duplex: 'half',
+      });
+      const response = await uploadAccountPhoto(request, d);
+      expect(location(response)).toBe('/account?error=photo-missing#photo');
+    }
+    expect(cancelled).toBe(MAX_UPLOADS_IN_FLIGHT + 1);
+    const after = await uploadAccountPhoto(await uploadPost(JPEG), d);
+    expect(location(after)).toBe('/account?saved=photo#photo');
+  });
+
   test('a browser that stops sending is no 502 and gives its place back', async () => {
     const {db, d, logs, profile} = world();
     await seed(db, profile);
