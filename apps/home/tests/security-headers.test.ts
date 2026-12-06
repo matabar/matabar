@@ -92,7 +92,12 @@ describe('security headers', () => {
     // The same conversion Next.js applies to a `source` with a custom regex.
     const pattern = SECURITY_HEADERS_SOURCE.replace(/^\/:path\((.*)\)$/, '$1');
     const matches = (path: string) => new RegExp(`^/${pattern}$`).test(path);
-    for (const path of ['/', '/login', '/api/me', '/.well-known/security.txt'])
+    for (const path of [
+      '/',
+      '/login',
+      '/api/session',
+      '/.well-known/security.txt',
+    ])
       expect(matches(path)).toBe(true);
     for (const path of ['/__/auth/iframe', '/__/auth/handler'])
       expect(matches(path)).toBe(false);

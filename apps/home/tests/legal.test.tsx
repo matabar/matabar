@@ -18,10 +18,13 @@ test('the privacy page says what is stored and how to delete it, with no contact
     'name and profile picture',
     'Delete account',
     '14 days',
-    '__Secure-matabar-session',
+    '__Host-matabar-session',
   ]) {
     expect(html).toContain(text);
   }
+  expect(html).not.toContain('__Secure-matabar-session');
+  expect(html).not.toContain('other apps under matabar.online');
+  expect(html).not.toContain('apps share one sign-in');
   expect(html).not.toMatch(/mailto:|@[a-z0-9-]+\.[a-z]/i);
 });
 

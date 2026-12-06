@@ -41,8 +41,8 @@ export const siteDirectives: CspDirectives = {
   'frame-src': ["'self'"],
   'object-src': ["'none'"],
   'base-uri': ["'self'"],
-  // /api/logout redirects to the `return` address, which may be a subdomain.
-  'form-action': ["'self'", 'https://*.matabar.online'],
+  // Forms post only to this site; /api/logout returns to matabar.online alone.
+  'form-action': ["'self'"],
 };
 
 /**

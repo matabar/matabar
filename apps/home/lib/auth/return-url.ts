@@ -4,8 +4,8 @@ const isControl = (c: string) => {
 };
 
 /**
- * Turns an untrusted `return` value into an address on `domain` or one of its
- * subdomains, over HTTPS, without credentials. Anything else, including
+ * Turns an untrusted `return` value into an address on `domain` itself (never
+ * a subdomain), over HTTPS, without credentials. Anything else, including
  * protocol-relative (`//evil.example`) and backslash tricks, gives `fallback`.
  * A path such as `/account` is resolved against `https://<domain>`.
  */
@@ -30,8 +30,7 @@ export function safeReturnUrl(
   if (url.protocol !== 'https:') return fallback;
   if (url.username || url.password) return fallback;
   if (url.port) return fallback;
-  const host = url.hostname.toLowerCase();
-  if (host !== domain && !host.endsWith(`.${domain}`)) return fallback;
+  if (url.hostname.toLowerCase() !== domain) return fallback;
   return url.toString();
 }
 
