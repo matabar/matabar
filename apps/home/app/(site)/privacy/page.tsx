@@ -85,12 +85,13 @@ export default function Privacy() {
         Open the account page while signed in and choose{' '}
         <strong>Delete account</strong>. The site erases your display name
         first, then your account in Identity Platform, which signs you out
-        everywhere, and clears the cookie in that browser. If a step fails, the
-        deletion finishes by itself the next time you open a page of the site in
-        that browser (other than the docs), or with the button on the account
-        page. The site erases your data at once, its own recovery copies expire
-        within 7 days, and Google Cloud then removes it from its systems under
-        its{' '}
+        everywhere, and clears the cookie in that browser. If the display name
+        cannot be erased, nothing is deleted and the page asks you to try again.
+        Once it is erased, a deletion that stops part way finishes by itself the
+        next time you open a page of the site in that browser (other than the
+        docs), or with the button on the account page. The site erases your data
+        at once, its own recovery copies expire within 7 days, and Google Cloud
+        then removes it from its systems under its{' '}
         <a href="https://docs.cloud.google.com/security/deletion">
           deletion terms
         </a>
