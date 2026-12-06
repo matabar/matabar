@@ -35,8 +35,12 @@ client. It is built in two tiers, like sign-in:
     new custom role has propagated
     ([#121](https://github.com/matabar/matabar/issues/121)). It holds
     `datastore.databases.create|getMetadata|list|update`,
-    `datastore.schemas.get|list|update` (TTL field policies; the TTL docs call
-    them `datastore.indexes.*`, an alias), `datastore.operations.get|list`,
+    `datastore.schemas.get|list|update` (TTL field policies; the
+    [TTL docs](https://cloud.google.com/firestore/docs/ttl) still name
+    `datastore.indexes.*`, which the
+    [Firestore IAM page](https://cloud.google.com/firestore/docs/security/iam)
+    says were renamed `datastore.schemas.*`, the old names remaining an alias),
+    `datastore.operations.get|list`,
     `firebaserules.rulesets.create|delete|get|list` and
     `firebaserules.releases.create|delete|get|list|update`. It has no
     `datastore.entities.*`, no `datastore.databases.get` (which starts
@@ -86,8 +90,13 @@ Google can switch on other APIs when one is enabled, as it did for
 `servicemanagement`, `storage-api` and `storage-component`
 ([#95](https://github.com/matabar/matabar/issues/95)). The one most likely here
 is `datastore.googleapis.com` (Cloud Datastore API, which shares Firestore's
-backend). The CI unit `project-checks` warns in every plan when the live set
-differs from `env.hcl` (see [Plan, deploy and drift](plan-deploy-drift.md)); the
-`firestore` unit's pull request adds any such API to `project_services`. Until
-the owner applies this change, `project-checks` also warns that the two new APIs
-are missing.
+backend). The CI unit `project-checks` fails its check in every plan when the
+live set differs from `env.hcl`, and a failed check counts as a change (see
+[Plan, deploy and drift](plan-deploy-drift.md), "Project checks"); the
+`firestore` unit's pull request adds any such API to `project_services`.
+
+From the merge until the owner's apply, `project-checks` also reports the two
+new APIs as missing: the daily drift plan opens or updates the
+`Drift detected in matabar` issue, and every Deploy run starts its `apply` job
+(which skips this unit). The owner's apply clears it; the next drift plan with
+no change closes the issue.

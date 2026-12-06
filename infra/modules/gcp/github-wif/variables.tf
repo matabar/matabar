@@ -198,8 +198,10 @@ variable "firestore_config_permissions" {
     "datastore.databases.getMetadata",
     "datastore.databases.list",
     "datastore.databases.update",
-    # TTL field policies (datastore.indexes.* in the TTL docs is an alias of
-    # datastore.schemas.*).
+    # TTL field policies. The TTL docs name datastore.indexes.*; the Firestore
+    # IAM page says those were renamed datastore.schemas.* and the old names
+    # remain an alias (https://cloud.google.com/firestore/docs/security/iam).
+    # roles/datastore.indexAdmin, which manages fields, lists datastore.schemas.*.
     "datastore.schemas.get",
     "datastore.schemas.list",
     "datastore.schemas.update",
