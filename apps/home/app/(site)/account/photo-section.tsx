@@ -4,12 +4,10 @@ import {Button} from '@/components/ui/button';
 
 import {Avatar} from '@/app/_components/avatar';
 import type {Profile} from '@/lib/db/types';
-import {
-  MAX_UPLOAD_BYTES,
-  UPLOAD_ACCEPT,
-  UPLOAD_FIELD,
-} from '@/lib/photos/upload';
+import {MIN_CROP_SIZE} from '@/lib/photos/framing';
+import {MAX_UPLOAD_BYTES} from '@/lib/photos/upload';
 import {PHOTO_CHANGES_PER_DAY, photoSourceOf} from '@/lib/profiles';
+import {PhotoUploadForm} from './photo-upload-form';
 
 const PHOTO_ERRORS = [
   'photo-limit',
@@ -22,6 +20,8 @@ const PHOTO_ERRORS = [
   'photo-unreadable',
   'photo-busy',
   'photo-slow',
+  'photo-framing',
+  'photo-small-crop',
 ] as const;
 
 export type PhotoError = (typeof PHOTO_ERRORS)[number];
@@ -45,6 +45,9 @@ const ERRORS: Record<PhotoError, string> = {
     'The site is busy with other photos right now, so nothing changed. Try again in a moment.',
   'photo-slow':
     'The upload took too long, so nothing changed. Try again on a faster connection, or with a smaller photo.',
+  'photo-framing':
+    'The framing of that photo could not be read, so nothing changed. Reload the page and try again.',
+  'photo-small-crop': `That frame holds less than ${MIN_CROP_SIZE} × ${MIN_CROP_SIZE} pixels of the photo, so nothing changed. Zoom out and try again.`,
 };
 
 const SAVED: Record<PhotoSaved, string> = {
@@ -80,7 +83,8 @@ function describe(profile: Profile): string {
  * The account page's photo: the photo (or initials), what it is, and plain
  * forms for an upload, "Use my Google photo" and "Remove photo", so it works
  * without JavaScript. The upload is a multipart form whose file picker offers
- * JPEG, PNG and WebP; the server checks size and type again. A result comes
+ * JPEG, PNG and WebP; the server checks size and type again. With JavaScript,
+ * the upload first opens the cropper (`PhotoUploadForm`). A result comes
  * back as a code in the query and is shown in a status line, an error with
  * `role="alert"`.
  */
@@ -109,36 +113,19 @@ export function PhotoSection({
         />
         <p>{describe(profile)} Only you see it.</p>
       </div>
-      <form
-        method="post"
-        action="/api/account/photo"
-        encType="multipart/form-data"
-        className="mb-4 space-y-2"
-      >
-        <label htmlFor="photo-file" className="block font-bold">
-          Upload a photo
-        </label>
-        <p id="photo-file-hint" className="text-sm opacity-70">
-          JPEG, PNG or WebP, up to {MAX_UPLOAD_BYTES / 1024 / 1024} MB. The
-          centre square is used. Upload only a photo you may use (see the{' '}
-          <Link href="/terms" className="underline">
-            terms
-          </Link>
-          ).
-        </p>
-        <input
-          id="photo-file"
-          name={UPLOAD_FIELD}
-          type="file"
-          accept={UPLOAD_ACCEPT}
-          required
-          aria-describedby="photo-file-hint"
-          className="block max-w-md text-sm file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-input file:bg-background file:px-3"
-        />
-        <Button type="submit" size="lg" className="min-h-11">
-          Upload photo
-        </Button>
-      </form>
+      <PhotoUploadForm
+        hint={
+          <>
+            JPEG, PNG or WebP, up to {MAX_UPLOAD_BYTES / 1024 / 1024} MB. You
+            can turn and frame it before it is saved (without JavaScript, the
+            centre square is used). Upload only a photo you may use (see the{' '}
+            <Link href="/terms" className="underline">
+              terms
+            </Link>
+            ).
+          </>
+        }
+      />
       <div className="flex flex-wrap gap-2">
         {canUseGoogle ? (
           <form method="post" action="/api/account/photo/google">

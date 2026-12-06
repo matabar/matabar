@@ -28,6 +28,9 @@ import {
   GooglePhotoError,
   type GooglePhotoOptions,
 } from '../photos/google';
+// Types only: loading lib/photos loads sharp, which only a photo to store
+// needs (`encodeWith`).
+import type {PhotoOptions} from '../photos';
 import {
   claimUploadSlot,
   discardBody,
@@ -57,7 +60,10 @@ export interface AccountDeps extends SessionDeps {
   /** How long an upload's body may take; tests pass a short one. */
   uploadTimeoutMs?: number;
   /** `encodePhoto` of lib/photos, loaded on first use; tests pass their own. */
-  encodePhoto?: (bytes: Uint8Array) => Promise<Uint8Array>;
+  encodePhoto?: (
+    bytes: Uint8Array,
+    options?: PhotoOptions,
+  ) => Promise<Uint8Array>;
 }
 
 /**
@@ -396,15 +402,19 @@ async function googlePhotoOf(
   return encodeWith(bytes, deps);
 }
 
-/** `bytes` through `encodePhoto` (the centre square); throws its `PhotoError`. */
+/**
+ * `bytes` through `encodePhoto` (the centre square unless `options` say
+ * otherwise); throws its `PhotoError`.
+ */
 async function encodeWith(
   bytes: Uint8Array,
   deps: AccountDeps,
+  options: PhotoOptions = {},
 ): Promise<Uint8Array> {
-  if (deps.encodePhoto) return deps.encodePhoto(bytes);
+  if (deps.encodePhoto) return deps.encodePhoto(bytes, options);
   // Loaded here, not at start-up: only a photo to store needs sharp.
   const {encodePhoto} = await import('../photos');
-  return encodePhoto(bytes);
+  return encodePhoto(bytes, options);
 }
 
 /**
@@ -555,11 +565,13 @@ const UPLOAD_ERRORS: Record<UploadErrorReason, string> = {
   slow: 'photo-slow',
   // Nobody is left to read it; the browser shows its own error.
   aborted: 'photo-missing',
+  framing: 'photo-framing',
 };
 
 /** The account page's error code for each photo the pipeline refused. */
 const PIPELINE_ERRORS: Record<string, string> = {
   'too-large': 'photo-pixels',
+  'small-crop': 'photo-small-crop',
 };
 
 /**
@@ -567,8 +579,9 @@ const PIPELINE_ERRORS: Record<string, string> = {
  * stores an uploaded photo and makes `upload` the source. The account checks,
  * the daily limit and a place among the uploads in flight
  * (`claimUploadSlot`) come before the body is read; then `readUpload` (the
- * 10 MiB limit, declared and read, and JPEG, PNG or WebP by their first
- * bytes), `encodePhoto` with the centre square, and `storePhoto`, whose
+ * 10 MiB limit, declared and read, JPEG, PNG or WebP by their first bytes,
+ * and the cropper's framing fields, all or none), `encodePhoto` with that
+ * framing or the centre square, and `storePhoto`, whose
  * transaction checks the limit again and that no deletion has started. Every
  * refusal comes back to `/account#photo` with its code; only a failing
  * database or Identity Platform answers 502.
@@ -625,7 +638,11 @@ async function storeUpload(
   }
   let bytes: Uint8Array;
   try {
-    bytes = await encodeWith(upload.bytes, deps);
+    bytes = await encodeWith(
+      upload.bytes,
+      deps,
+      upload.framing ? {framing: upload.framing} : {},
+    );
   } catch (error) {
     const reason = pipelineErrorReason(error);
     if (reason === null) throw error;

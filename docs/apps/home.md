@@ -73,8 +73,9 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   refresh at sign-in, the account POSTs, the photo and its upload), logout, what
   the header and the account pages see, and the ordered deletion, see
   [Account deletion](#account-deletion); `photos/`: the profile photo pipeline,
-  the Google photo fetch (`google.ts`) and the upload's size and type checks
-  (`upload.ts`), see [Profile photos](#profile-photos); `errors.ts`: what a log
+  the Google photo fetch (`google.ts`), the upload's size and type checks
+  (`upload.ts`) and the cropper's arithmetic, shared with the browser
+  (`framing.ts`), see [Profile photos](#profile-photos); `errors.ts`: what a log
   line may say about an error), and for the security headers
   (`security-headers.ts`, `csp-report.ts`, `security-txt.ts`), and for the docs
   (`docs-source.ts`, `docs-markdown.ts`).
@@ -118,7 +119,7 @@ Identity Platform unit, the API key and the owner steps in
 | `POST /api/account/name`             | Form field `displayName`. Changes the display name and goes back to `/account`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `POST /api/account/photo/google`     | **Use my Google photo**: fetches the Google photo now and makes `google` the source again. Counted against the daily limit; comes back to `/account#photo` with `?saved=photo`, `?error=photo-limit` or `?error=photo-google`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `POST /api/account/photo/remove`     | **Remove photo**: the source becomes `none`, the photo is deleted, and the site shows initials. Never limited; comes back with `?saved=photo-removed`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `POST /api/account/photo`            | A multipart form with the file in `photo`: stores an [uploaded photo](#uploads) and makes `upload` the source. Counted against the daily limit; comes back to `/account#photo` with `?saved=photo` or an `error` code (`photo-limit`, `photo-too-big`, `photo-missing`, `photo-heic`, `photo-type`, `photo-pixels`, `photo-unreadable`, `photo-busy`, `photo-slow`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `POST /api/account/photo`            | A multipart form with the file in `photo` and, from the [cropper](#cropping-and-turning), its framing fields: stores an [uploaded photo](#uploads) and makes `upload` the source. Counted against the daily limit; comes back to `/account#photo` with `?saved=photo` or an `error` code (`photo-limit`, `photo-too-big`, `photo-missing`, `photo-heic`, `photo-type`, `photo-pixels`, `photo-unreadable`, `photo-busy`, `photo-slow`, `photo-framing`, `photo-small-crop`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `GET /api/account/photo?v=<version>` | The signed-in person's own photo (no uid in the address), after the cookie and `sessionsValidSince` checks; 404 otherwise. See [Profile photos](#profile-photos).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `POST /api/account/delete`           | Form field `confirm=delete`. Runs the [deletion steps](#account-deletion), clears the cookie, sends `Clear-Site-Data: "cache"` and goes to `/?deleted=1`. A failed step keeps the cookie and answers 502. Posting again resumes; once step 1 has written the marker, so do the other account POSTs, logout, the header (any page in the `(site)` group and the 404 page) and the account pages. If step 1 itself fails, nothing was deleted and only posting again starts it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
@@ -340,11 +341,12 @@ cropping and turning before saving
   refuses damaged data.
 - **Steps.** The EXIF orientation is applied, then clockwise quarter turns, then
   a square crop measured in the turned image (the centre square by default; one
-  that is not a whole-pixel square inside the image is refused), then a resize
-  to 256 x 256 and a WebP encode (quality 82). Nothing is kept from the input
-  but pixels: no EXIF (so no GPS position), XMP or ICC profile, and colours are
-  converted to sRGB. A refusal is a `PhotoError` whose reason is `unreadable`,
-  `too-large` or `bad-crop`, never the input.
+  that is not a whole-pixel square inside the image is refused, and a person's
+  framing is checked as in [Cropping and turning](#cropping-and-turning)), then
+  a resize to 256 x 256 and a WebP encode (quality 82). Nothing is kept from the
+  input but pixels: no EXIF (so no GPS position), XMP or ICC profile, and
+  colours are converted to sRGB. A refusal is a `PhotoError` whose reason is
+  `unreadable`, `too-large`, `bad-crop` or `small-crop`, never the input.
 - **One at a time.** `sharp.cache(false)` and `sharp.concurrency(1)` are set
   once per process, and calls on one instance wait for each other, so an
   instance holds at most one decoded photo.
@@ -363,9 +365,10 @@ cropping and turning before saving
 - **In the image.** `sharp`'s prebuilt native binaries (`@img/sharp-linux-x64`
   with its libvips) are installed by `bun install --ignore-scripts` from
   `bun.lock` and traced into the standalone output. The `image` check copies
-  `lib/photos/index.ts` and `scripts/photo-smoke.ts` into the running container,
-  links the image's own `sharp` next to them and re-encodes a 3 x 2 JPEG with
-  orientation 6 and a GPS directory into a 256 x 256 WebP without metadata.
+  `lib/photos/index.ts`, the `lib/photos/framing.ts` it imports and
+  `scripts/photo-smoke.ts` into the running container, links the image's own
+  `sharp` next to them and re-encodes a 3 x 2 JPEG with orientation 6 and a GPS
+  directory into a 256 x 256 WebP without metadata.
 
 ### The Google photo
 
@@ -456,20 +459,60 @@ in `lib/photos/upload.ts`. In order:
 5. **Type.** JPEG, PNG and WebP by their first bytes, whatever the file name or
    the declared type; HEIC and HEIF (`ftyp` with a HEIC brand, the iPhone camera
    format) get their own message, and anything else is refused.
-6. **Encode.** `encodePhoto` with the centre square
+6. **Framing.** The cropper's fields, all of them or none
+   ([Cropping and turning](#cropping-and-turning)): none (an upload without
+   JavaScript) means the centre square; some missing, or any that is not a whole
+   decimal number or a quarter turn, is refused with `photo-framing`.
+7. **Encode.** `encodePhoto` with that framing or the centre square
    ([Profile photos](#profile-photos)): its 25-megapixel limit and its loader
    block apply as to any photo, and nothing of the file but pixels is kept.
-7. **Store.** `storePhoto` with `upload`: one transaction reads the profile,
+8. **Store.** `storePhoto` with `upload`: one transaction reads the profile,
    writes nothing when it is a deletion marker (the deletion is finished
    instead), checks and counts the daily limit, and sets the source to `upload`,
    which no sign-in refresh replaces.
 
 Every refusal comes back to `/account#photo` with its `error` code and is logged
 by reason only (`photo upload: heic` and so on); only a failing database or
-Identity Platform answers 502. Nothing of an upload is written before step 7, so
+Identity Platform answers 502. Nothing of an upload is written before step 8, so
 a refused or failed upload leaves the stored photo as it was. The terms say an
 uploaded photo must be yours to use and lawful, and the privacy page says that
 only the re-encoded square is kept.
+
+### Cropping and turning
+
+With JavaScript, **Upload photo** first opens a cropper
+([#309](https://github.com/matabar/matabar/issues/309)), the client component
+`PhotoUploadForm` (`app/(site)/account/photo-upload-form.tsx`), used on
+`/account` only and built without a library; its arithmetic is
+`lib/photos/framing.ts`, which the server shares.
+
+- **Dialog.** A native `<dialog>` (`showModal`) draws the photo on a `<canvas>`
+  from `createImageBitmap` (the browser applies the EXIF orientation; a copy at
+  most 2048 px on its longest side is drawn), behind a square frame with a round
+  preview. No `blob:` address is made, so the policy's `img-src` stays `'self'`
+  and `data:`, which a test checks.
+- **Controls.** **Rotate left** and **Rotate right** turn in quarter turns,
+  keeping the same part of the photo in the frame, and a polite live region says
+  the new angle. Drag (one pointer), pinch (two), the wheel and the labelled
+  **Zoom** slider move and zoom; on the focused canvas the arrow keys move and +
+  and - zoom. Zoom runs from the whole short side (1, where the frame cannot
+  leave the photo) to a 64 px square (`MIN_CROP_SIZE`), and moving stops at the
+  photo's edges. Escape or **Cancel** closes the dialog and the focus returns to
+  **Upload photo**.
+- **Posting.** **Save photo** adds hidden fields to the same form and submits
+  it, so the original file goes with them and the answer is the usual redirect:
+  `rotate` (0, 90, 180 or 270), `cropX`, `cropY` and `cropSize` (the square in
+  the turned photo, whole pixels) and `width` and `height` (the photo as the
+  browser measured it after the EXIF orientation, before the turn). Choosing
+  another file drops them. A file over 10 MiB, or one the browser cannot read,
+  is posted without them, and the server answers with its own message.
+- **Server.** `resolveFraming` compares `width` and `height` with sharp's own
+  reading after the EXIF orientation: a mismatch (a browser that read the photo
+  differently) keeps the turn and uses the centre square of the turned photo. A
+  square under 64 px, or under the short side when the photo is smaller, is
+  refused with `photo-small-crop`; a larger one is cut to the short side and
+  moved inside the photo. Then the orientation, the turn and the square are
+  applied as for any photo. Nothing of the framing is stored.
 
 ## Account deletion
 
