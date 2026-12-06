@@ -7,23 +7,23 @@ import sharp from 'sharp';
 
 import {
   centreCrop,
+  MAX_INPUT_PIXELS,
   resolveFraming,
   type Crop,
   type Framing,
   type QuarterTurns,
 } from './framing';
 
-export {centreCrop, type Crop, type Framing, type QuarterTurns};
+export {
+  centreCrop,
+  MAX_INPUT_PIXELS,
+  type Crop,
+  type Framing,
+  type QuarterTurns,
+};
 
 /** The stored photo's width and height in pixels. */
 export const PHOTO_SIZE = 256;
-
-/**
- * Inputs with more pixels than this are refused before they are decoded (the
- * header's dimensions decide). Decoding a 25-megapixel image is the peak
- * memory of the pipeline (docs/apps/home.md, "Profile photos").
- */
-export const MAX_INPUT_PIXELS = 25_000_000;
 
 /** The libvips loaders left on: JPEG, PNG and WebP, from memory only. */
 const ALLOWED_LOADERS = [

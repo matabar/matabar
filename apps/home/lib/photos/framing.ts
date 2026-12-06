@@ -4,6 +4,14 @@
 // the browser), the upload handler and `encodePhoto` (on the server) share
 // it, and the tests call it directly.
 
+/**
+ * Inputs with more pixels than this are refused before they are decoded (the
+ * header's dimensions decide). Decoding a 25-megapixel image is the peak
+ * memory of the pipeline (docs/apps/home.md, "Profile photos"). Kept here,
+ * with no image library, so the cropper can post a larger photo unframed.
+ */
+export const MAX_INPUT_PIXELS = 25_000_000;
+
 /** Clockwise quarter turns applied after the EXIF orientation. */
 export type QuarterTurns = 0 | 1 | 2 | 3;
 

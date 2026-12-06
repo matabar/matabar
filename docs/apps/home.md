@@ -508,8 +508,10 @@ With JavaScript, **Upload photo** first opens a cropper
   another file drops them, and another press of **Upload photo** while the photo
   is still being read is ignored. A file over 10 MiB, one that is not a JPEG,
   PNG or WebP by its first bytes (the server's own `sniffImage`, so a HEIC that
-  Safari could decode is not framed first), or one the browser cannot read, is
-  posted without them, and the server answers with its own message.
+  Safari could decode is not framed first), one over 25 megapixels once decoded
+  (`MAX_INPUT_PIXELS`, which lives in `lib/photos/framing.ts` so the browser
+  bundle holds no `sharp`), or one the browser cannot read, is posted without
+  them, and the server answers with its own message.
 - **Server.** `resolveFraming` compares `width` and `height` with sharp's own
   reading after the EXIF orientation: a mismatch (a browser that read the photo
   differently) keeps the turn and uses the centre square of the turned photo.

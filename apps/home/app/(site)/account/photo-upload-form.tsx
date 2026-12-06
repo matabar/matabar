@@ -17,6 +17,7 @@ import {Button} from '@/components/ui/button';
 import {
   framingFields,
   initialView,
+  MAX_INPUT_PIXELS,
   maxZoom,
   panView,
   toFraming,
@@ -192,7 +193,8 @@ function photoPoint(
  * posts the original file with the turn, the square and the measured width
  * and height (lib/photos/framing.ts); Escape or **Cancel** closes it and the
  * focus goes back to **Upload photo**. A file the server would refuse (over
- * 10 MiB, not a JPEG, PNG or WebP by its first bytes, or unreadable here) is
+ * 10 MiB, not a JPEG, PNG or WebP by its first bytes, over 25 megapixels, or
+ * unreadable here) is
  * posted without framing, so its message comes first. No `blob:` address is made, so the
  * site's `img-src` stays as it is.
  */
@@ -258,6 +260,11 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
       result = (await isAccepted(file)) ? await load(file) : null;
     } finally {
       loadingRef.current = false;
+    }
+    // Over the server's pixel limit: its message, not a framing, comes first.
+    if (result && result.width * result.height > MAX_INPUT_PIXELS) {
+      result.loaded.bitmap.close();
+      result = null;
     }
     if (!result) {
       formRef.current?.submit();
