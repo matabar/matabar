@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'bun:test';
 
-import {loginUrl, safeReturnUrl} from '../src/return-url';
+import {loginUrl, safeReturnUrl} from '../../lib/auth/return-url';
 
 const domain = 'matabar.online';
 const fallback = 'https://matabar.online/';

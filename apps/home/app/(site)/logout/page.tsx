@@ -1,4 +1,4 @@
-import {matabar, safeReturnUrl} from '@workspace/auth';
+import {matabar, safeReturnUrl} from '../../../lib/auth';
 import {Button} from '@workspace/ui/components/button';
 import {redirect} from 'next/navigation';
 

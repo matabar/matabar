@@ -1,5 +1,5 @@
 import {sessionDeps} from '../../../../lib/server';
-import {deleteAccount} from '../../../../lib/session';
+import {deleteAccount} from '../../../../lib/auth/session';
 
 export const dynamic = 'force-dynamic';
 

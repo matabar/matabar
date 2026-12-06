@@ -1,4 +1,4 @@
-# Build context: the repository root (the app imports packages/ui and packages/auth).
+# Build context: the repository root (the app imports packages/ui).
 #   docker build -f apps/home/Dockerfile -t home .
 # Bun runs both the build and the server; there is no Node in either stage.
 # The Bun tag equals the Bun of the dev shell (flake.lock); apps/home/scripts/check-bun-tag.sh
@@ -8,11 +8,9 @@ WORKDIR /app
 COPY package.json bun.lock tsconfig.common.json ./
 COPY apps/home/package.json apps/home/package.json
 COPY packages/ui/package.json packages/ui/package.json
-COPY packages/auth/package.json packages/auth/package.json
 RUN bun install --frozen-lockfile --ignore-scripts --filter home
 COPY apps/home apps/home
 COPY packages/ui packages/ui
-COPY packages/auth packages/auth
 # The Markdown that /docs renders (apps/home/source.config.ts reads ../../docs).
 COPY docs docs
 RUN cd apps/home && bun --bun run next build

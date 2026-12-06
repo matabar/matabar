@@ -1,4 +1,4 @@
-import type {User} from '@workspace/auth';
+import type {User} from '../../lib/auth';
 import Link from 'next/link';
 
 import {siteDescription} from '../../lib/site';

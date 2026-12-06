@@ -3,7 +3,7 @@
   "name": "home",
   "projectType": "application",
   "tags": ["type:app", "scope:home"],
-  "implicitDependencies": ["ui", "auth"],
+  "implicitDependencies": ["ui"],
   "targets": {
     "fmt": {
       "executor": "nx:run-commands",

@@ -49,5 +49,4 @@ Start with the [overview](infrastructure/index.md).
 - [home](apps/home.md): the site, sign-in, deploy and roll back.
 - [Docs theme and navigation](apps/docs-theme.md): how the planned Fumadocs docs
   share the site's theme, fonts, navigation and hosting.
-- [auth](packages/auth.md): `@workspace/auth`, session cookie verification.
 - [ui](packages/ui.md): `@workspace/ui`, shared shadcn/ui components.

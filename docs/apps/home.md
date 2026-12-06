@@ -61,21 +61,23 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   do). The description is a placeholder until
   [#186](https://github.com/matabar/matabar/issues/186).
 - `lib/`: `site.ts` (address, name, description, sitemap pages) and server code
-  for sign-in (`session.ts`: the session, logout, account deletion, revocation
-  check and "who am I" logic, independent of Next.js; `identity-toolkit.ts`: the
-  Identity Platform admin calls; `server.ts`: the per-process instances and the
-  development user; `firebase-config.ts`: the public client configuration), and
-  for the security headers (`security-headers.ts`, `csp-report.ts`,
-  `security-txt.ts`), and for the docs (`docs-source.ts`, `docs-markdown.ts`).
+  for sign-in (`auth/`: the session cookie code, see
+  [Session cookie](#session-cookie); `auth/session.ts`: the session, logout,
+  account deletion, revocation check and "who am I" logic, independent of
+  Next.js; `identity-toolkit.ts`: the Identity Platform admin calls;
+  `server.ts`: the per-process instances and the development user;
+  `firebase-config.ts`: the public client configuration), and for the security
+  headers (`security-headers.ts`, `csp-report.ts`, `security-txt.ts`), and for
+  the docs (`docs-source.ts`, `docs-markdown.ts`).
 - `source.config.ts`: the Fumadocs MDX configuration for [Docs](#docs).
 - `tests/`: `bun test` tests.
 - `next.config.ts`: `output: "standalone"`, a permanent redirect from
   `www.matabar.online` to the apex (host match, path and query kept;
-  `image-smoke.sh` checks it), `@workspace/ui` and `@workspace/auth` transpiled,
-  the `/__/auth/*` proxy to Firebase (see [Sign-in](#sign-in)), the security
-  headers (see [Security headers](#security-headers)), image optimisation off
-  (it needs `sharp`, a native module, and the page has no images), wrapped by
-  Fumadocs MDX's `createMDX`.
+  `image-smoke.sh` checks it), `@workspace/ui` transpiled, the `/__/auth/*`
+  proxy to Firebase (see [Sign-in](#sign-in)), the security headers (see
+  [Security headers](#security-headers)), image optimisation off (it needs
+  `sharp`, a native module, and the page has no images), wrapped by Fumadocs
+  MDX's `createMDX`.
 - `Dockerfile`: two Bun stages (`oven/bun:1.4.4-slim`, the same Bun as the dev
   shell, which `flake.lock` pins); the build context is the repository root. The
   image listens on `PORT` (8080) and runs as the non-root `bun` user.
@@ -86,8 +88,8 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
 
 Google sign-in through GCP Identity Platform
 ([#67](https://github.com/matabar/matabar/issues/67)). The session cookie and
-how other apps read it are described in [`packages/auth`](../packages/auth.md);
-the Identity Platform unit, the API key and the owner steps in
+how it is verified are described in [Session cookie](#session-cookie); the
+Identity Platform unit, the API key and the owner steps in
 [infrastructure docs](../infrastructure/sign-in.md).
 
 | Route                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -98,7 +100,7 @@ the Identity Platform unit, the API key and the owner steps in
 | `POST /api/logout`         | Form field `return`. Checks `Origin`, revokes the user's sessions (`accounts:update` with `validSince` now), clears the cookie, and redirects to `return`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `GET /account`             | Name and email from the session cookie, a **Sign out** button (a form posting to `/api/logout`) and, in a bordered danger zone, **Delete account** (a form with a required confirmation box). Signed-out visitors go to `/login?return=…/account`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `POST /api/account/delete` | Form field `confirm=delete`. Checks `Origin`, then checks the session is not revoked (`accounts:lookup`: the user exists, is not disabled, and `auth_time` is not before `validSince`), deletes the user (`accounts:delete`), clears the cookie and goes to `/?deleted=1`. A revoked session only loses its cookie and goes to `/login`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `GET /api/me`              | "Who am I": `{ "user": { uid, name, email, picture } }` or `{ "user": null }`, never cached. Apps on subdomains verify the cookie themselves with `@workspace/auth` instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `GET /api/me`              | "Who am I": `{ "user": { uid, name, email, picture } }` or `{ "user": null }`, never cached. Apps on subdomains verify the cookie themselves (see [Session cookie](#session-cookie)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 Every `return` goes through `safeReturnUrl`: only `https://` addresses on
 `matabar.online` or a subdomain, anything else gives the home page.
@@ -161,6 +163,54 @@ logging out and deleting the account can be clicked through locally.
 `/api/logout` accepts posts from `http://localhost:$PORT` (3000 by default) in
 development. Without `HOME_DEV_USER` you are signed out; "Continue with Google"
 fails locally by design.
+
+## Session cookie
+
+The code is in `apps/home/lib/auth/` (it began as a separate package and was
+folded into the app because `home` is its only user). After a Google sign-in
+through GCP Identity Platform, the app sets an Identity Platform **session
+cookie** named `__Secure-matabar-session` with
+`Domain=matabar.online; Path=/; HttpOnly; Secure; SameSite=Lax` and a lifetime
+of 14 days. Browsers send it to the apex and to every subdomain. `lib/auth`
+checks it locally: the RS256 signature against Google's published certificates
+(cached for the `max-age` Google sends, at least five minutes; an unknown key id
+refetches at most once a minute; a failed fetch keeps the last good keys), the
+issuer `https://session.firebase.google.com/matabar-online-prod`, the audience,
+the expiry, the issue time and the sign-in time (5 seconds of clock skew
+allowed). The design is in [#64](https://github.com/matabar/matabar/issues/64).
+
+It is framework-neutral: everything takes a standard web `Request`. Its only
+dependency is [`jose`](https://github.com/panva/jose). `createAuth()` (one
+instance per process, it caches keys) gives `getUser(request)`, a `User | null`,
+and `requireUser(request)`, a `User` or a 303 to `/login?return=<this address>`.
+A `User` has `uid`, `email`, `emailVerified`, `name`, `picture`, `authTime`,
+`issuedAt` and `expiresAt`. Missing, malformed, expired, tampered or foreign
+cookies all give `null`. A second app that needs it extracts the folder into a
+package again.
+
+- **Revocation.** Local verification cannot see that a session was revoked until
+  the cookie expires. Logging out revokes all of the user's sessions
+  (`validSince`), but other readers keep accepting their cookies until they
+  expire. Before a sensitive action, check revocation server-side:
+  `currentUnrevokedUser` in `lib/auth/session.ts` does this before deleting an
+  account (its runtime account has the custom role `homeAuthUsers`).
+- **Cookie tossing.** Any host under `matabar.online` can set a cookie with the
+  same name for the whole domain. Browsers send the more specific one first, and
+  `lib/auth` reads the first. Only run trusted apps on subdomains.
+- **Creating cookies.** Only this app creates and clears them (`sessionCookie`,
+  `clearedSessionCookie`).
+- **Return addresses.** `safeReturnUrl(value, domain)` accepts only `https://`
+  addresses on the domain or its subdomains (or a path such as `/account`), with
+  no credentials or port; anything else gives the home page, so there is no open
+  redirect. `loginUrl(returnTo, config)` builds the login address with a checked
+  `return`; `publicUrl(request)` is the address the visitor asked for (TLS ends
+  before the app on Cloud Run, so `request.url` says `http:`).
+
+The tests are in `apps/home/tests/auth/`; they sign tokens with a key pair
+generated per run, standing in for Google's, and cover valid, missing,
+malformed, expired, tampered, wrongly signed, unsigned, foreign-project and
+ID-token cookies, the login redirect, the return-address checks, the cookie
+attributes, and key caching and rotation.
 
 ## Security headers
 
@@ -327,15 +377,14 @@ mode on Bun 1.4 in this image. The only `node` in the image is the symlink to
 ## Deploy
 
 `.github/workflows/deploy-home.yml` deploys on every push to `main` that changes
-the app, `packages/ui`, `packages/auth`, `docs/` (served at `/docs`), the root
-`package.json`, `bun.lock` or `tsconfig.common.json` (not its README), and on
-manual dispatch from the Actions tab (use it for the first deploy and to
-redeploy; run it from `main`, a dispatch from another branch is skipped). It
-builds the image from the Dockerfile, pushes it to Artifact Registry tagged with
-the commit SHA, and deploys it as a new Cloud Run revision of the service `home`
-in `europe-west4`. All of it uses published, SHA-pinned actions
-(`google-github-actions/auth`, `docker/login-action`,
-`docker/setup-buildx-action`, `docker/build-push-action`,
+the app, `packages/ui`, `docs/` (served at `/docs`), the root `package.json`,
+`bun.lock` or `tsconfig.common.json` (not its README), and on manual dispatch
+from the Actions tab (use it for the first deploy and to redeploy; run it from
+`main`, a dispatch from another branch is skipped). It builds the image from the
+Dockerfile, pushes it to Artifact Registry tagged with the commit SHA, and
+deploys it as a new Cloud Run revision of the service `home` in `europe-west4`.
+All of it uses published, SHA-pinned actions (`google-github-actions/auth`,
+`docker/login-action`, `docker/setup-buildx-action`, `docker/build-push-action`,
 `google-github-actions/deploy-cloudrun`) with no custom code and no Nx, so the
 job holds credentials but runs no repository code beyond the Docker build.
 

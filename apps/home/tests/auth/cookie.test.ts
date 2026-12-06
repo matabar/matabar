@@ -1,7 +1,11 @@
 import {describe, expect, test} from 'bun:test';
 
-import {SESSION_COOKIE_NAME} from '../src/config';
-import {clearedSessionCookie, readCookie, sessionCookie} from '../src/cookie';
+import {SESSION_COOKIE_NAME} from '../../lib/auth/config';
+import {
+  clearedSessionCookie,
+  readCookie,
+  sessionCookie,
+} from '../../lib/auth/cookie';
 
 describe('sessionCookie', () => {
   test('is shared with subdomains, HttpOnly, Secure, Lax, 14 days', () => {

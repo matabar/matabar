@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import type {User} from '@workspace/auth';
+import type {User} from '../lib/auth';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';

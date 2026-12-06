@@ -1,7 +1,7 @@
 import {describe, expect, test} from 'bun:test';
 import type {CryptoKey} from 'jose';
 
-import {googleSessionKeys} from '../src/keys';
+import {googleSessionKeys} from '../../lib/auth/keys';
 
 // Certificates are stood in for by their PEM text; importCertificate is faked
 // so the test needs no X.509 fixture.
