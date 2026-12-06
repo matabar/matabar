@@ -11,11 +11,11 @@ export const metadata: Metadata = documentMetadata(
 
 export default function Privacy() {
   return (
-    <Document title="Privacy" updated="2 December 2026">
+    <Document title="Privacy" updated="6 December 2026">
       <p>
-        matabar.online is a personal site whose apps share one sign-in with
-        Google. This page says what it stores about you when you sign in, why,
-        and how to remove it.
+        matabar.online is a personal site with sign-in through Google. This page
+        says what it stores about you when you sign in, why, and how to remove
+        it.
       </p>
 
       <h2>What is stored</h2>
