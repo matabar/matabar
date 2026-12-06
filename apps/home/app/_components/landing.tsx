@@ -1,14 +1,13 @@
-import type {User} from '../../lib/auth';
 import Link from 'next/link';
 
 import {siteDescription} from '../../lib/site';
 
-/** The landing page content; `user` is the signed-in visitor or null. */
+/** The landing page content; `signedIn` as the header sees the visitor. */
 export function Landing({
-  user,
+  signedIn,
   deleted = false,
 }: {
-  user: User | null;
+  signedIn: boolean;
   deleted?: boolean;
 }) {
   return (
@@ -36,7 +35,7 @@ export function Landing({
             Read the docs
           </Link>
         </p>
-        {deleted && !user ? (
+        {deleted && !signedIn ? (
           <p
             role="status"
             className="mx-auto mt-4 max-w-[40ch] border border-primary px-3 py-2 text-sm"

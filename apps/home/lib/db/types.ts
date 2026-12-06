@@ -3,17 +3,13 @@
 // transaction, and `create` failing on an existing document. lib/db/firestore.ts
 // and lib/db/memory.ts implement it; nothing else talks to Firestore.
 
-/** Where the profile photo comes from. */
-export type PhotoSource = 'google' | 'upload' | 'none';
-
-/** `profiles/{uid}`: what the site shows of a person, only to them. */
+/**
+ * `profiles/{uid}`: what the site shows of a person, only to them. The photo
+ * fields come with the photo (#307).
+ */
 export interface Profile {
+  /** 1 to 40 grapheme clusters, cleaned by lib/profiles. */
   displayName: string;
-  photoSource: PhotoSource;
-  /** Bumped on every photo change; part of the photo's address. */
-  photoVersion: number;
-  /** Uploads and switches to the Google photo on one UTC day (`YYYY-MM-DD`). */
-  photoChanges: {day: string; count: number};
   /** Sessions signed in before this are treated as signed out. */
   sessionsValidSince?: Date;
   createdAt: Date;

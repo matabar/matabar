@@ -8,8 +8,15 @@ import {
   type User,
 } from './auth';
 import {headers} from 'next/headers';
+import {cache} from 'react';
 
-import type {AccountDeps} from './account';
+import {
+  accountView,
+  headerAccount,
+  type AccountDeps,
+  type AccountView,
+  type HeaderAccount,
+} from './account';
 import {firestoreDatabase} from './db/firestore';
 import {memoryDatabase} from './db/memory';
 import type {Database} from './db/types';
@@ -80,18 +87,34 @@ export const sessionDeps: SessionDeps = {
 
 /**
  * Firestore on the site; with the development user, an in-memory database that
- * lives as long as the `next dev` process. The Firestore client is built on
- * the first call that reaches it.
+ * lives as long as the `next dev` process. `next dev` loads this module once
+ * for the pages and once for the route handlers, so the database is kept on
+ * `globalThis` for both to share. The Firestore client is built on the first
+ * call that reaches it.
  */
+const devStore = globalThis as {homeDevDatabase?: Database};
 const db: Database = devUser()
-  ? memoryDatabase()
+  ? (devStore.homeDevDatabase ??= memoryDatabase())
   : firestoreDatabase({projectId: matabar.projectId});
 
 export const accountDeps: AccountDeps = {...sessionDeps, db};
 
-/** The signed-in user of the current server component render, or null. */
-export async function currentUser(): Promise<User | null> {
-  return auth.getUser(
-    new Request(`https://${matabar.domain}/`, {headers: await headers()}),
-  );
+/** The current server component render's request, as a standard `Request`. */
+async function renderRequest(): Promise<Request> {
+  return new Request(`https://${matabar.domain}/`, {headers: await headers()});
 }
+
+/**
+ * What the header shows for the current render: null when signed out, else
+ * the display name (null before the welcome step). Cached per request, so the
+ * layout and the page share one profile read.
+ */
+export const currentHeaderAccount = cache(
+  async (): Promise<HeaderAccount | null> =>
+    headerAccount(await renderRequest(), accountDeps),
+);
+
+/** The account pages' view of the current render (see `accountView`). */
+export const currentAccountView = cache(async (): Promise<AccountView> =>
+  accountView(await renderRequest(), accountDeps),
+);

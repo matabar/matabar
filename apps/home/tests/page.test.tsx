@@ -1,23 +1,16 @@
 import {expect, test} from 'bun:test';
-import type {User} from '../lib/auth';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 
+import {NameField, nameError} from '../app/(site)/account/name-field';
 import {Landing} from '../app/_components/landing';
 import {SiteFooter, SiteHeader} from '../app/_components/site-chrome';
 import {StatusPage} from '../app/_components/status-page';
 import {ThemeSwitch} from '../app/_components/theme-switch';
 
-const user: User = {
-  uid: 'u',
-  name: 'Ada Lovelace',
-  email: 'ada@example.com',
-  authTime: 0,
-  issuedAt: 0,
-  expiresAt: 0,
-};
-const signedOut = renderToStaticMarkup(<Landing user={null} />);
+const named = {displayName: 'Ada Lovelace'};
+const signedOut = renderToStaticMarkup(<Landing signedIn={false} />);
 
 test('the landing page shows the domain as its heading', () => {
   expect(signedOut).toContain('<h1');
@@ -29,8 +22,8 @@ test('the landing page is the main landmark the skip link targets', () => {
 });
 
 test('signed out, the header offers Sign in and Docs; signed in, the name and the account page', () => {
-  const out = renderToStaticMarkup(<SiteHeader user={null} />);
-  const inn = renderToStaticMarkup(<SiteHeader user={user} />);
+  const out = renderToStaticMarkup(<SiteHeader account={null} />);
+  const inn = renderToStaticMarkup(<SiteHeader account={named} />);
   expect(out).toContain('>Sign in<');
   expect(out).toContain('href="/docs"');
   expect(out).toContain('Skip to content');
@@ -39,6 +32,24 @@ test('signed out, the header offers Sign in and Docs; signed in, the name and th
   expect(inn).toContain('Ada Lovelace');
   expect(inn).toContain('href="/account"');
   expect(inn).not.toContain('>Sign in<');
+  expect(inn).not.toContain('Signed in as');
+});
+
+test('the header shows a name in its own direction, as text, and "Account" before one is set', () => {
+  const hebrew = renderToStaticMarkup(
+    <SiteHeader account={{displayName: 'שָׁלוֹם <b>'}} />,
+  );
+  expect(hebrew).toContain('<bdi dir="auto">שָׁלוֹם &lt;b&gt;</bdi>');
+  expect(hebrew.match(/href="[^"]*"/g)).toEqual([
+    'href="#main"',
+    'href="/"',
+    'href="/docs"',
+    'href="/account"',
+  ]);
+  const unnamed = renderToStaticMarkup(
+    <SiteHeader account={{displayName: null}} />,
+  );
+  expect(unnamed).toMatch(/href="\/account"[^>]*>Account<\/a>/);
 });
 
 test('the theme switch is a labelled button naming both themes', () => {
@@ -51,7 +62,7 @@ test('the theme switch is a labelled button naming both themes', () => {
 test('every header and footer control is at least 44px high', () => {
   const html = renderToStaticMarkup(
     <>
-      <SiteHeader user={null} />
+      <SiteHeader account={null} />
       <SiteFooter />
     </>,
   );
@@ -68,18 +79,18 @@ test('the footer links to the privacy and terms pages', () => {
 });
 
 test('it confirms a deletion only to a signed-out visitor', () => {
-  expect(renderToStaticMarkup(<Landing user={null} deleted />)).toContain(
+  expect(renderToStaticMarkup(<Landing signedIn={false} deleted />)).toContain(
     'Your account has been deleted.',
   );
-  expect(renderToStaticMarkup(<Landing user={user} deleted />)).not.toContain(
+  expect(renderToStaticMarkup(<Landing signedIn deleted />)).not.toContain(
     'deleted',
   );
 });
 
 test('every internal link of the page, header and footer points to an existing route', () => {
   for (const html of [
-    renderToStaticMarkup(<SiteHeader user={null} />),
-    renderToStaticMarkup(<SiteHeader user={user} />),
+    renderToStaticMarkup(<SiteHeader account={null} />),
+    renderToStaticMarkup(<SiteHeader account={named} />),
     renderToStaticMarkup(<SiteFooter />),
   ]) {
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map(m => m[1] ?? '');
@@ -127,8 +138,38 @@ test('the landing page says what the site is and links to the docs', () => {
 });
 
 test('the account-deleted note is a status region, only when signed out', () => {
-  const gone = renderToStaticMarkup(<Landing user={null} deleted />);
+  const gone = renderToStaticMarkup(<Landing signedIn={false} deleted />);
   expect(gone).toContain('role="status"');
   expect(gone).toContain('Your account has been deleted.');
   expect(signedOut).not.toContain('role="status"');
+});
+
+test("the name field ties a refused name's reason to the field, announces it and focuses the field", () => {
+  const fine = renderToStaticMarkup(
+    <NameField defaultValue="שָׁלוֹם" error={null} />,
+  );
+  expect(fine).toContain('dir="auto"');
+  expect(fine).toContain('aria-describedby="display-name-hint"');
+  expect(fine).not.toContain('role="alert"');
+  expect(fine).not.toContain('autofocus');
+  expect(fine).not.toContain('maxlength');
+
+  const refused = renderToStaticMarkup(
+    <NameField defaultValue="" error="too-long" />,
+  );
+  expect(refused).toContain('role="alert"');
+  expect(refused).toContain('id="display-name-error"');
+  expect(refused).toContain(
+    'aria-describedby="display-name-error display-name-hint"',
+  );
+  expect(refused).toContain('aria-invalid="true"');
+  expect(refused).toContain('autofocus=""');
+  expect(refused).toContain('at most 40 characters');
+});
+
+test('only the known name errors are shown', () => {
+  expect(nameError('empty')).toBe('empty');
+  expect(nameError('too-long')).toBe('too-long');
+  expect(nameError('<script>')).toBeNull();
+  expect(nameError(['empty'])).toBeNull();
 });

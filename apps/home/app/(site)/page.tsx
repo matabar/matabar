@@ -1,7 +1,7 @@
 import type {Metadata} from 'next';
 
 import {Landing} from '@/app/_components/landing';
-import {currentUser} from '@/lib/server';
+import {currentHeaderAccount} from '@/lib/server';
 import {openGraph} from '@/lib/site';
 
 // The home page is the canonical address of the site; other pages set their own.
@@ -16,5 +16,10 @@ export default async function Page({
   searchParams: Promise<{deleted?: string | string[]}>;
 }) {
   const deleted = (await searchParams).deleted === '1';
-  return <Landing user={await currentUser()} deleted={deleted} />;
+  return (
+    <Landing
+      signedIn={(await currentHeaderAccount()) !== null}
+      deleted={deleted}
+    />
+  );
 }

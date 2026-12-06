@@ -8,7 +8,6 @@ export {
   type Database,
   type DeletionMarker,
   type Photo,
-  type PhotoSource,
   type Profile,
   type ProfileDocument,
   type Transaction,

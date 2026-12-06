@@ -3,7 +3,7 @@ import {Button} from '@/components/ui/button';
 import {redirect} from 'next/navigation';
 
 import {documentMetadata} from '@/app/_components/document';
-import {currentUser} from '@/lib/server';
+import {currentHeaderAccount} from '@/lib/server';
 
 export const metadata = documentMetadata(
   '/logout',
@@ -25,17 +25,15 @@ export default async function LogoutPage({
     typeof value === 'string' ? value : null,
     matabar.domain,
   );
-  const user = await currentUser();
-  if (!user) redirect(returnTo);
+  if (!(await currentHeaderAccount())) redirect(returnTo);
 
   return (
     <main id="main" className="mx-auto max-w-2xl px-4 py-10 leading-relaxed">
       <h1 className="mb-4 text-2xl font-bold">Sign out</h1>
       <p className="mb-8">
-        Signed in as {user.name ?? user.email ?? 'you'}. Signing out removes the
-        session cookie from this browser and revokes your sessions in other
-        browsers: they can no longer delete the account, and they expire within
-        14 days.
+        Signing out ends your session in this browser and in every other browser
+        where you are signed in. Other browsers stop showing your name the next
+        time they load a page.
       </p>
       <form method="post" action="/api/logout">
         <input type="hidden" name="return" value={returnTo} />

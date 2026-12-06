@@ -1,4 +1,4 @@
-import {currentUser} from '@/lib/server';
+import {currentHeaderAccount} from '@/lib/server';
 import {SiteShell} from '@/app/_components/site-chrome';
 
 // The shared chrome of the site pages: header, content, footer. /docs sits
@@ -8,5 +8,7 @@ export default async function SiteLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <SiteShell user={await currentUser()}>{children}</SiteShell>;
+  return (
+    <SiteShell account={await currentHeaderAccount()}>{children}</SiteShell>
+  );
 }
