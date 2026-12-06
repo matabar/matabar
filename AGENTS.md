@@ -407,7 +407,11 @@ because a change elsewhere can break them too:
   - **Update the branch first**: before running the PR checks, the `verifier` or
     the `reviewer`, bring the branch up to date with the latest `main` (merge
     `main` into it, or rebase your own branch), so every check and review runs
-    on what would merge.
+    on what would merge. Merge with `git merge --no-edit origin/main` and keep
+    Git's own subject (`Merge remote-tracking branch 'origin/main' into ...`),
+    which the `commit-msg` hook lets through; never write the subject by hand
+    (`merge: ...` is not a Conventional Commits type, so the hook rejects it and
+    the fix would need a force-push).
   - **Review and merge flow**: implement, push, and wait for `ci` on the head.
     Once `ci` is green, start the checked-in `verifier` subagent (it re-runs the
     checks named in the Verification section and reports whether the real output

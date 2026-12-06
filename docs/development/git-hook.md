@@ -4,7 +4,10 @@ Three optional hooks, run by [Lefthook](https://lefthook.dev) (pinned in
 `package.json` and `bun.lock`, configured in `lefthook.yml`). `commit-msg`
 checks the commit message against the conventions
 (`.github/scripts/check-commit-message.sh`, the same script as the `title` job).
-`pre-push` checks the branch name against
+It lets Git's own subjects through (`Merge ...`, `Revert "..."`, `fixup!`), so
+update a branch with `git merge --no-edit origin/main` and keep the subject Git
+writes; a hand-written `merge: ...` subject is rejected, since `merge` is not a
+Conventional Commits type. `pre-push` checks the branch name against
 [Conventional Branch](https://conventionalbranch.org/)
 (`.github/scripts/check-branch-name.sh`, the same script as the `branch` job; it
 has no author, so it refuses `dependabot/...` branches, which only Dependabot
