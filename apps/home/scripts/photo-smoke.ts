@@ -4,7 +4,7 @@
 // binaries, next to photos.ts, then re-encodes a tiny fixture, a 3 x 2 JPEG
 // with EXIF orientation 6 and a GPS directory, and checks the result is a
 // 256 x 256 WebP with no metadata. Prints one line on success; throws
-// otherwise. `bun --bun <dir>/photo-smoke.ts`.
+// otherwise. `bun --bun --no-install <dir>/photo-smoke.ts`.
 import {mkdirSync, symlinkSync} from 'node:fs';
 import path from 'node:path';
 

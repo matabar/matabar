@@ -100,7 +100,10 @@ main() {
   cp apps/home/lib/photos/index.ts "${photo_dir}/photos.ts"
   docker exec "${name}" mkdir /tmp/photo-smoke
   docker cp "${photo_dir}/." "${name}:/tmp/photo-smoke"
-  if ! photo="$(docker exec "${name}" bun --bun /tmp/photo-smoke/photo-smoke.ts)"; then
+  # --no-install: Bun must resolve sharp from the image, never fetch it; the
+  # timeout turns a hang into a failure with its output.
+  if ! photo="$(timeout 120 docker exec "${name}" \
+    bun --bun --no-install /tmp/photo-smoke/photo-smoke.ts)"; then
     echo "lib/photos failed inside the image" >&2
     exit 1
   fi
