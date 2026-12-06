@@ -23,12 +23,12 @@
       "name": "home",
       "version": "0.0.0",
       "dependencies": {
-        "@workspace/auth": "workspace:*",
         "@workspace/ui": "workspace:*",
         "firebase": "^13.4.0",
         "fumadocs-core": "16.19.10",
         "fumadocs-mdx": "15.6.5",
         "fumadocs-ui": "16.19.10",
+        "jose": "^6.2.19",
         "next": "16.4.6",
         "next-themes": "^0.4.6",
         "react": "^19.3.1",
@@ -42,19 +42,8 @@
         "@types/node": "^26.6.11",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
-        "jose": "^6.2.19",
         "tailwindcss": "^4.3.5",
         "typescript": "^6.0.0",
-      },
-    },
-    "packages/auth": {
-      "name": "@workspace/auth",
-      "version": "0.0.0",
-      "dependencies": {
-        "jose": "^6.2.19",
-      },
-      "devDependencies": {
-        "@types/bun": "^1.4.0",
       },
     },
     "packages/ui": {
@@ -909,8 +898,6 @@
     "@typescript-eslint/visitor-keys": ["@typescript-eslint/visitor-keys@8.74.0", "", { "dependencies": { "@typescript-eslint/types": "8.74.0", "eslint-visitor-keys": "^5.0.0" } }, "sha512-XSZmOtMUbWCBIM+2BK134FyMFxmll1mW2mPLk/PSwYQYzGIPMgJAqL929U4qXVizLv7Xq5b7r41/o7Ombuwk0g=="],
 
     "@ungap/structured-clone": ["@ungap/structured-clone@1.4.0", "", {}, "sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ=="],
-
-    "@workspace/auth": ["@workspace/auth@workspace:packages/auth"],
 
     "@workspace/ui": ["@workspace/ui@workspace:packages/ui"],
 

@@ -21,12 +21,11 @@ The root holds only repo-wide files (`.github/`, `AGENTS.md`, `README.md`,
 directory with a short README; the guides live under [`docs/`](docs/index.md).
 This file stays a map.
 
-| Path             | Project                                                                                                         | Docs                                                |
-| ---------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `infra/`         | GCP project, state bucket, DNS, GitHub settings (OpenTofu + Terragrunt)                                         | [docs/infrastructure](docs/infrastructure/index.md) |
-| `packages/ui/`   | shadcn/ui components shared by the apps (`@workspace/ui`)                                                       | [docs/packages/ui.md](docs/packages/ui.md)          |
-| `packages/auth/` | Session cookie verification for apps on `matabar.online` (`@workspace/auth`)                                    | [docs/packages/auth.md](docs/packages/auth.md)      |
-| `apps/home/`     | The site (project `home`): a Next.js app on Bun, built as a container for Cloud Run and serves `matabar.online` | [docs/apps/home.md](docs/apps/home.md)              |
+| Path           | Project                                                                                                         | Docs                                                |
+| -------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `infra/`       | GCP project, state bucket, DNS, GitHub settings (OpenTofu + Terragrunt)                                         | [docs/infrastructure](docs/infrastructure/index.md) |
+| `packages/ui/` | shadcn/ui components shared by the apps (`@workspace/ui`)                                                       | [docs/packages/ui.md](docs/packages/ui.md)          |
+| `apps/home/`   | The site (project `home`): a Next.js app on Bun, built as a container for Cloud Run and serves `matabar.online` | [docs/apps/home.md](docs/apps/home.md)              |
 
 CI lives in `.github/workflows/`: `pr-checks` runs every check on the affected
 projects (see [Nx and pull request checks](docs/development/nx-and-checks.md));
@@ -53,8 +52,7 @@ The guides live under [`docs/`](docs/index.md), grouped by audience:
   [AI agent conventions](docs/development/ai-agents.md).
 - [Infrastructure](docs/infrastructure/index.md): state, bootstrap, the approval
   gate, DNS, CI identities, Cloud Run, sign-in and what stays outside code.
-- [home](docs/apps/home.md), [auth](docs/packages/auth.md) and
-  [ui](docs/packages/ui.md).
+- [home](docs/apps/home.md) and [ui](docs/packages/ui.md).
 
 ## Contributing
 

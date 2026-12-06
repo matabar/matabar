@@ -93,7 +93,7 @@ jobs:
   fmt:
     name: fmt
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'infra') || contains(fromJSON(needs.changes.outputs.projects), 'repo') || contains(fromJSON(needs.changes.outputs.projects), 'home') || contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'auth')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'infra') || contains(fromJSON(needs.changes.outputs.projects), 'repo') || contains(fromJSON(needs.changes.outputs.projects), 'home') || contains(fromJSON(needs.changes.outputs.projects), 'ui')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -173,7 +173,7 @@ jobs:
   test:
     name: test
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'home') || contains(fromJSON(needs.changes.outputs.projects), 'auth')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'home')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -253,7 +253,7 @@ jobs:
   lint:
     name: lint
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'repo') || contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home') || contains(fromJSON(needs.changes.outputs.projects), 'auth')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'repo') || contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -272,7 +272,7 @@ jobs:
   typecheck:
     name: typecheck
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home') || contains(fromJSON(needs.changes.outputs.projects), 'auth')
+    if: contains(fromJSON(needs.changes.outputs.projects), 'ui') || contains(fromJSON(needs.changes.outputs.projects), 'home')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -391,7 +391,6 @@ jobs:
             infra
             home
             ui
-            auth
             ci
             deps
             repo

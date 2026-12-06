@@ -16,7 +16,6 @@ on:
       - apps/home/**
       - "!apps/home/README.md"
       - packages/ui/**
-      - packages/auth/**
       - docs/**
       - package.json
       - bun.lock

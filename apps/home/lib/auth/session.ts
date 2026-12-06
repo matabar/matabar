@@ -9,9 +9,9 @@ import {
   type Auth,
   type KeyResolver,
   type User,
-} from '@workspace/auth';
+} from './index';
 
-import {IdentityToolkitError, type IdentityToolkit} from './identity-toolkit';
+import {IdentityToolkitError, type IdentityToolkit} from '../identity-toolkit';
 
 /** A session is created only from a sign-in at most this old. */
 export const SIGN_IN_MAX_AGE_SECONDS = 5 * 60;

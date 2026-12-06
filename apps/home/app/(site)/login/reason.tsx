@@ -1,4 +1,4 @@
-import {matabar} from '@workspace/auth';
+import {matabar} from '../../../lib/auth';
 
 /** Pages that send a signed-out visitor to the login page, and the line for each. */
 const REASONS: Record<string, string> = {

@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'bun:test';
 
-import {verifySessionCookie} from '../src/verify';
+import {verifySessionCookie} from '../../lib/auth/verify';
 import {NOW, nowSeconds, projectId, sessionToken, testKeys} from './helpers';
 
 const {kid, privateKey, keys} = await testKeys();
