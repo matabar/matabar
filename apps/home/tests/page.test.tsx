@@ -186,7 +186,9 @@ test('the header shows the photo with an empty alt, or the initials hidden from 
   const photo = renderToStaticMarkup(
     <SiteHeader account={{displayName: 'Ada Lovelace', photoVersion: 7}} />,
   );
-  expect(photo).toMatch(/<img[^>]*alt=""[^>]*src="\/api\/account\/photo\?v=7"/);
+  const img = photo.match(/<img[^>]*>/)?.[0] ?? '';
+  expect(img).toContain('src="/api/account/photo?v=7"');
+  expect(img).toContain('alt=""');
   expect(photo).toContain('<bdi dir="auto">Ada Lovelace</bdi>');
   const initials = renderToStaticMarkup(<SiteHeader account={named} />);
   expect(initials).not.toContain('<img');

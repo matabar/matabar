@@ -1,5 +1,3 @@
-import Image from 'next/image';
-
 import {initialsOf} from '@/lib/profiles';
 
 /** The address of the signed-in person's own photo at `version`. */
@@ -23,12 +21,16 @@ export function Avatar({
 }) {
   if (photoVersion !== null)
     return (
-      <Image
+      // A plain <img>: next/image is a client component that would add about
+      // 5 kB of JavaScript to every page, and the photo is already 256 px
+      // WebP, so there is nothing to optimise.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
         src={photoAddress(photoVersion)}
         alt=""
         width={size}
         height={size}
-        unoptimized
+        decoding="async"
         className="shrink-0 rounded-full"
       />
     );
