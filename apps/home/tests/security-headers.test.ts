@@ -10,6 +10,8 @@ import {
   contentSecurityPolicy,
   CSP_REPORT_PATH,
   HSTS_MAX_AGE_SECONDS,
+  PHOTO_PATH,
+  photoHeaders,
   reportOnlyPolicy,
   SECURITY_HEADERS_SOURCE,
   securityHeaders,
@@ -101,6 +103,16 @@ describe('security headers', () => {
       expect(matches(path)).toBe(true);
     for (const path of ['/__/auth/iframe', '/__/auth/handler'])
       expect(matches(path)).toBe(false);
+  });
+
+  test('the profile photo enforces default-src none and keeps framing denied', () => {
+    expect(PHOTO_PATH).toBe('/api/account/photo');
+    expect(photoHeaders()).toEqual([
+      {
+        key: 'Content-Security-Policy',
+        value: "default-src 'none'; frame-ancestors 'none'",
+      },
+    ]);
   });
 });
 

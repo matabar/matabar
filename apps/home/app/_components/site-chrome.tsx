@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import type {HeaderAccount} from '../../lib/account';
 
+import {Avatar} from './avatar';
 import {ThemeSwitch} from './theme-switch';
 
 // Every control is at least 44px high (min-h-11), the comfortable touch size.
@@ -12,10 +13,10 @@ const link = `${item} text-primary`;
 /**
  * The header of every site page: skip link, the home mark, and one
  * navigation with the docs, the theme switch and the account state: the
- * display name linked to the account page ("Account" before the welcome step
- * sets one), or "Sign in". A name shows in its own direction (`dir="auto"`),
- * so a Hebrew name reads right to left. The docs at /docs have their own
- * header (Fumadocs) with the same links.
+ * profile photo (or initials) and display name linked to the account page
+ * ("Account" before the welcome step sets one), or "Sign in". A name shows in
+ * its own direction (`dir="auto"`), so a Hebrew name reads right to left. The
+ * docs at /docs have their own header (Fumadocs) with the same links.
  */
 export function SiteHeader({account}: {account: HeaderAccount | null}) {
   return (
@@ -38,12 +39,19 @@ export function SiteHeader({account}: {account: HeaderAccount | null}) {
           {account ? (
             <Link
               href="/account"
-              className={`${link} max-w-[24ch] [overflow-wrap:anywhere]`}
+              className={`${link} max-w-[28ch] gap-2 [overflow-wrap:anywhere]`}
             >
               {account.displayName === null ? (
                 'Account'
               ) : (
-                <bdi dir="auto">{account.displayName}</bdi>
+                <>
+                  <Avatar
+                    displayName={account.displayName}
+                    photoVersion={account.photoVersion}
+                    size={28}
+                  />
+                  <bdi dir="auto">{account.displayName}</bdi>
+                </>
               )}
             </Link>
           ) : (

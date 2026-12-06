@@ -20,6 +20,8 @@ test('the privacy page says what is stored and how to delete it, with no contact
     '14 days',
     '__Host-matabar-session',
     'display name',
+    'profile photo',
+    '256 × 256',
     'Firestore',
     'europe-west4',
     'recovery copies expire within 7 days',

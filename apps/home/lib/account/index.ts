@@ -1,9 +1,12 @@
-// The account's POST handlers, what the header and the account pages know of
-// the signed-in person, and account deletion, independent of Next.js so the
-// tests can call them with plain Requests. app/api/account/*/route.ts,
+// The account's handlers (sign-in's photo refresh, the account POSTs, the
+// photo), what the header and the account pages know of the signed-in person,
+// and account deletion, independent of Next.js so the tests can call them with
+// plain Requests. app/api/session/route.ts, app/api/account/**/route.ts,
 // app/api/logout/route.ts and lib/server.ts wire them up.
 import {clearedSessionCookie, safeReturnUrl, type User} from '../auth';
 import {
+  createSession,
+  currentUnrevokedAccount,
   currentUnrevokedUser,
   isSameOrigin,
   text,
@@ -17,18 +20,34 @@ import {
   type ProfileDocument,
 } from '../db/types';
 import {describeError} from '../errors';
+import type {UserRecord} from '../identity-toolkit';
+import {
+  fetchGooglePhoto,
+  GOOGLE_PHOTO_TIMEOUT_MS,
+  GooglePhotoError,
+  type GooglePhotoOptions,
+} from '../photos/google';
 import {
   asProfile,
+  canChangePhoto,
   createProfile,
   endSessions,
   isSessionCurrent,
   parseDisplayName,
+  photoSourceOf,
+  removePhoto,
   renameProfile,
+  storePhoto,
   type DisplayNameError,
 } from '../profiles';
+import {contentSecurityPolicy, photoDirectives} from '../security-headers';
 
 export interface AccountDeps extends SessionDeps {
   db: Database;
+  /** The Google photo fetch; tests pass a fake fetch and a short timeout. */
+  googlePhoto?: GooglePhotoOptions;
+  /** `encodePhoto` of lib/photos, loaded on first use; tests pass their own. */
+  encodePhoto?: (bytes: Uint8Array) => Promise<Uint8Array>;
 }
 
 /**
@@ -102,6 +121,7 @@ export async function accountPost(
     user: User,
     form: FormData,
     profile: Profile | null,
+    record: UserRecord,
   ) => Promise<Response>,
 ): Promise<Response> {
   if (!isSameOrigin(request, deps.origin))
@@ -120,11 +140,11 @@ export async function accountPost(
     const document = await deps.db.profiles.get(signedIn.uid);
     if (document && isDeletionMarker(document))
       return await finishDeletion(signedIn.uid, deps);
-    const user = await currentUnrevokedUser(request, deps);
+    const account = await currentUnrevokedAccount(request, deps);
     const profile = asProfile(document);
-    if (!user || (profile && !isSessionCurrent(profile, user)))
+    if (!account || (profile && !isSessionCurrent(profile, account.user)))
       return clearedTo(deps, `https://${deps.domain}/login`);
-    return await handle(user, form, profile);
+    return await handle(account.user, form, profile, account.record);
   } catch (error) {
     logOf(deps)(`account: ${describeError(error)}`);
     return text(502, unavailable);
@@ -278,7 +298,7 @@ export function saveWelcome(
     request,
     deps,
     'account service unavailable; nothing was saved, please try again',
-    async (user, form, profile) => {
+    async (user, form, profile, record) => {
       const returnTo = safeReturnUrl(field(form, 'return'), deps.domain);
       if (profile) return seeOther(onOrigin(deps, returnTo));
       const name = parseDisplayName(form.get('displayName'));
@@ -298,6 +318,9 @@ export function saveWelcome(
         isDeletionMarker(result.existing)
       )
         return finishDeletion(user.uid, deps);
+      // The Google photo, from the record just read; a failure leaves the
+      // profile without a photo (initials) and is only logged.
+      if (result.created) await refreshGooglePhoto(user.uid, deps, record);
       return seeOther(onOrigin(deps, returnTo));
     },
   );
@@ -335,6 +358,217 @@ export function renameAccount(
       return seeOther(`${deps.origin}/account?saved=name`);
     },
   );
+}
+
+/** The encoded Google photo of `record`; throws a photo error when there is none. */
+async function googlePhotoOf(
+  record: UserRecord,
+  deps: AccountDeps,
+): Promise<Uint8Array> {
+  const bytes = await fetchGooglePhoto(record.googlePhotoUrl, deps.googlePhoto);
+  if (deps.encodePhoto) return deps.encodePhoto(bytes);
+  // Loaded here, not at start-up: only a fetched photo needs sharp.
+  const {encodePhoto} = await import('../photos');
+  return encodePhoto(bytes);
+}
+
+/**
+ * The photo errors' messages (the reason only), or null for any other error.
+ * lib/photos' `PhotoError` is recognised by its shape (a `reason` and a
+ * `photo: <reason>` message), so this loads nothing and cannot throw.
+ */
+function photoErrorMessage(error: unknown): string | null {
+  if (error instanceof GooglePhotoError) return error.message;
+  if (
+    error instanceof Error &&
+    typeof (error as {reason?: unknown}).reason === 'string' &&
+    /^photo: [a-z-]+$/.test(error.message)
+  )
+    return error.message;
+  return null;
+}
+
+/**
+ * Fetches the Google photo of `uid` again and stores it if it changed while
+ * the source is still `google` (`storePhoto`'s `refresh`). Without `record`,
+ * it is read from Identity Platform. Nothing is fetched unless the profile
+ * exists and its source is `google`. Never throws: every failure is logged by
+ * reason or status only.
+ */
+async function refreshGooglePhoto(
+  uid: string,
+  deps: AccountDeps,
+  record?: UserRecord,
+): Promise<void> {
+  try {
+    const profile = asProfile(await deps.db.profiles.get(uid));
+    if (!profile || photoSourceOf(profile) !== 'google') return;
+    const found = record ?? (await deps.toolkit.lookupUser(uid));
+    if (!found) return;
+    const bytes = await googlePhotoOf(found, deps);
+    await storePhoto(deps.db, uid, bytes, 'refresh', nowOf(deps));
+  } catch (error) {
+    if (error instanceof GooglePhotoError && error.reason === 'none') return;
+    logOf(deps)(`photo: ${photoErrorMessage(error) ?? describeError(error)}`);
+  }
+}
+
+/**
+ * Resolves when `work` settles or after `ms`, whichever comes first; `work`
+ * goes on by itself after that.
+ */
+function atMost(work: Promise<void>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    work,
+    new Promise<void>(resolve => {
+      timer = setTimeout(resolve, ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * POST /api/session: `createSession`, then, for a profile whose photo source
+ * is `google`, the Google photo is fetched again and stored if it changed. It
+ * never fails the sign-in and holds the answer for at most the photo timeout
+ * (2 seconds); a slower refresh finishes after the answer or not at all.
+ */
+export function signIn(request: Request, deps: AccountDeps): Promise<Response> {
+  return createSession(request, deps, user =>
+    atMost(
+      refreshGooglePhoto(user.uid, deps),
+      deps.googlePhoto?.timeoutMs ?? GOOGLE_PHOTO_TIMEOUT_MS,
+    ),
+  );
+}
+
+/** The account page's photo section, with a status or error code. */
+const photoResult = (deps: SessionDeps, query: string) =>
+  seeOther(`${deps.origin}/account?${query}#photo`);
+
+/**
+ * POST /api/account/photo/google ("Use my Google photo"): fetches the Google
+ * photo now and makes Google the source again. Counted against the daily
+ * limit, which is checked before the fetch and again when storing.
+ */
+export function switchToGooglePhoto(
+  request: Request,
+  deps: AccountDeps,
+): Promise<Response> {
+  return accountPost(
+    request,
+    deps,
+    'account service unavailable; the photo was not changed, please try again',
+    async (user, _form, profile, record) => {
+      if (!profile)
+        return seeOther(
+          `${deps.origin}${welcomePath(`https://${deps.domain}/account`)}`,
+        );
+      if (!canChangePhoto(profile, nowOf(deps)))
+        return photoResult(deps, 'error=photo-limit');
+      let bytes: Uint8Array;
+      try {
+        bytes = await googlePhotoOf(record, deps);
+      } catch (error) {
+        const message = photoErrorMessage(error);
+        if (message === null) throw error;
+        logOf(deps)(`photo: ${message}`);
+        return photoResult(deps, 'error=photo-google');
+      }
+      const result = await storePhoto(
+        deps.db,
+        user.uid,
+        bytes,
+        'google',
+        nowOf(deps),
+      );
+      if (result.stored) return photoResult(deps, 'saved=photo');
+      if (result.reason === 'limit')
+        return photoResult(deps, 'error=photo-limit');
+      if (
+        result.reason === 'gone' &&
+        result.document &&
+        isDeletionMarker(result.document)
+      )
+        return finishDeletion(user.uid, deps);
+      return seeOther(
+        `${deps.origin}${welcomePath(`https://${deps.domain}/account`)}`,
+      );
+    },
+  );
+}
+
+/**
+ * POST /api/account/photo/remove ("Remove photo"): no photo, initials
+ * instead, until "Use my Google photo" or an upload. Never limited.
+ */
+export function removeAccountPhoto(
+  request: Request,
+  deps: AccountDeps,
+): Promise<Response> {
+  return accountPost(
+    request,
+    deps,
+    'account service unavailable; the photo was not removed, please try again',
+    async (user, _form, profile) => {
+      const welcome = `${deps.origin}${welcomePath(`https://${deps.domain}/account`)}`;
+      if (!profile) return seeOther(welcome);
+      const found = await removePhoto(deps.db, user.uid, nowOf(deps));
+      if (found && isDeletionMarker(found))
+        return finishDeletion(user.uid, deps);
+      if (!found) return seeOther(welcome);
+      return photoResult(deps, 'saved=photo-removed');
+    },
+  );
+}
+
+/** A year: a photo address names its version, so its bytes never change. */
+const PHOTO_MAX_AGE_SECONDS = 365 * 24 * 3600;
+
+/**
+ * The headers of a served photo: never sniffed, no active content even if
+ * opened on its own, cached only by the browser. An address whose `v` is the
+ * stored version keeps for a year; any other must be checked again.
+ */
+function photoResponseHeaders(current: boolean): HeadersInit {
+  return {
+    'content-type': 'image/webp',
+    'x-content-type-options': 'nosniff',
+    // next.config.ts sends the same policy, which wins over this one there.
+    'content-security-policy': contentSecurityPolicy(photoDirectives),
+    'cache-control': current
+      ? `private, max-age=${PHOTO_MAX_AGE_SECONDS}, immutable`
+      : 'private, no-cache',
+  };
+}
+
+/**
+ * GET /api/account/photo?v=<version>: the signed-in person's own photo, and
+ * nobody else's (there is no uid in the address). The cookie is verified
+ * locally and the profile's `sessionsValidSince` checked, as in the header;
+ * no profile, a deletion marker, a stale session or no stored photo answer
+ * 404.
+ */
+export async function servePhoto(
+  request: Request,
+  deps: AccountDeps,
+): Promise<Response> {
+  try {
+    const user = await deps.auth.getUser(request);
+    if (!user) return text(404, 'no photo');
+    const profile = asProfile(await deps.db.profiles.get(user.uid));
+    if (!profile || !isSessionCurrent(profile, user))
+      return text(404, 'no photo');
+    const photo = await deps.db.photos.get(user.uid);
+    if (!photo) return text(404, 'no photo');
+    const version = new URL(request.url).searchParams.get('v');
+    return new Response(new Uint8Array(photo.bytes), {
+      headers: photoResponseHeaders(version === String(photo.version)),
+    });
+  } catch (error) {
+    logOf(deps)(`photo: ${describeError(error)}`);
+    return text(502, 'photo unavailable');
+  }
 }
 
 /**
@@ -383,7 +617,15 @@ export async function signOut(
 export interface HeaderAccount {
   /** The display name, or null before the welcome step ("Account"). */
   displayName: string | null;
+  /** The stored photo's version, or null without one (initials instead). */
+  photoVersion: number | null;
 }
+
+/** The header's view of a profile. */
+export const headerOf = (profile: Profile): HeaderAccount => ({
+  displayName: profile.displayName,
+  photoVersion: profile.photoVersion ?? null,
+});
 
 /**
  * The header's view of a request: null when signed out, else the display
@@ -406,15 +648,13 @@ export async function headerAccount(
       return null;
     }
     if (document)
-      return isSessionCurrent(document, user)
-        ? {displayName: document.displayName}
-        : null;
+      return isSessionCurrent(document, user) ? headerOf(document) : null;
     return (await currentUnrevokedUser(request, deps))
-      ? {displayName: null}
+      ? {displayName: null, photoVersion: null}
       : null;
   } catch (error) {
     logOf(deps)(`header: ${describeError(error)}`);
-    return {displayName: null};
+    return {displayName: null, photoVersion: null};
   }
 }
 

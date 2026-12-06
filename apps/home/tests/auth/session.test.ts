@@ -471,6 +471,38 @@ describe('POST /api/account/delete', () => {
 });
 
 describe('identity toolkit lookups and deletion', () => {
+  test('takes the photo address from the google.com provider entry, never the top-level one', async () => {
+    let users: unknown[] = [
+      {
+        localId: 'u',
+        photoUrl: 'https://lh3.googleusercontent.com/a/old=s96-c',
+        providerUserInfo: [
+          {providerId: 'password', photoUrl: 'https://example.org/p.jpg'},
+          {
+            providerId: 'google.com',
+            photoUrl: 'https://lh3.googleusercontent.com/a/new=s96-c',
+          },
+        ],
+      },
+    ];
+    const fetcher = async (url: string) =>
+      url.includes('metadata')
+        ? Response.json({access_token: 'at', expires_in: 3600})
+        : Response.json({users});
+    const toolkit = identityToolkit({projectId, fetch: fetcher});
+    expect((await toolkit.lookupUser('u'))?.googlePhotoUrl).toBe(
+      'https://lh3.googleusercontent.com/a/new=s96-c',
+    );
+    users = [
+      {
+        localId: 'u',
+        photoUrl: 'https://lh3.googleusercontent.com/a/old=s96-c',
+        providerUserInfo: [{providerId: 'google.com'}],
+      },
+    ];
+    expect((await toolkit.lookupUser('u'))?.googlePhotoUrl).toBeUndefined();
+  });
+
   test('reads validSince and disabled, and null for an unknown user', async () => {
     let users: unknown[] | undefined = [
       {localId: 'u', validSince: '1700000000', disabled: true},
