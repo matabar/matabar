@@ -41,9 +41,9 @@ stays in `AGENTS.md`.
   `validate`, `tflint`, `trivy`, the title form and scope, the branch name's
   form (Conventional Branch), the `nx.json` check. Do not repeat a failing job
   as a finding; say `ci` is red. Do check that the branch's type fits the change
-  (`feature/` for new behaviour, `bugfix/` or `fix/` for fixes, `chore/` for
-  upkeep): `ci` checks only the form. While `ci` is still running (its check
-  runs: <!-- markdownlint-disable-next-line MD013 -->
+  (`feature/` for new behaviour, `bugfix/` for fixes, `chore/` for upkeep): `ci`
+  checks only the form. While `ci` is still running (its check runs:
+  <!-- markdownlint-disable-next-line MD013 -->
   `gh api -X GET 'repos/matabar/matabar/commits/<sha>/check-runs?per_page=100' --paginate`),
   wait for it before approving.
 
