@@ -301,12 +301,13 @@ describe('account deletion', () => {
       d,
     );
 
-  test('erases the name before the sign-in record, then leaves an expiring marker', async () => {
+  test('erases the name and photo before the sign-in record, then leaves an expiring marker', async () => {
     const {db, toolkit, cookie} = await withProfile();
+    await db.photos.set('uid-1', {bytes: new Uint8Array([1, 2]), version: 1});
     let seenByDelete: unknown;
     const deleteUser = toolkit.deleteUser;
     toolkit.deleteUser = async uid => {
-      seenByDelete = profileOf(db);
+      seenByDelete = db.dump();
       await deleteUser(uid);
     };
     const response = await remove(cookie, deps(toolkit, [], {db}));
@@ -314,9 +315,30 @@ describe('account deletion', () => {
       'https://matabar.online/?deleted=1',
     );
     expect(response.headers.get('clear-site-data')).toBe('"cache"');
-    expect(seenByDelete).toEqual({deleting: true});
+    expect(seenByDelete).toEqual({
+      profiles: {'uid-1': {deleting: true}},
+      photos: {},
+    });
     expect(toolkit.deleted).toEqual(['uid-1']);
     expect(db.dump()).toEqual(finished());
+  });
+
+  test('a resumed deletion deletes a photo left beside an existing marker', async () => {
+    const {db, toolkit, cookie} = await withProfile();
+    toolkit.deleteUser = async () => {
+      throw new IdentityToolkitError('deleteUser', 503);
+    };
+    await db.photos.set('uid-1', {bytes: new Uint8Array([1]), version: 1});
+    expect((await remove(cookie, deps(toolkit, [], {db}))).status).toBe(502);
+    expect(db.dump()).toEqual({
+      profiles: {'uid-1': {deleting: true}},
+      photos: {},
+    });
+    // Step 1 runs again on the next request and keeps the marker as it is,
+    // but deletes whatever photo it finds.
+    await db.photos.set('uid-1', {bytes: new Uint8Array([2]), version: 2});
+    await remove(cookie, deps(toolkit, [], {db}));
+    expect(db.dump().photos).toEqual({});
   });
 
   test('a welcome step in flight cannot recreate the profile after the deletion', async () => {
