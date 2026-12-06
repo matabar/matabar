@@ -31,6 +31,12 @@ export interface AccountDeps extends SessionDeps {
   db: Database;
 }
 
+/**
+ * How long a finished deletion's marker outlives the sign-in record: far
+ * longer than any request in flight, and it holds nothing personal.
+ */
+export const MARKER_LIFETIME_MS = 60 * 60 * 1000;
+
 const nowOf = (deps: SessionDeps) => deps.now?.() ?? new Date();
 const logOf = (deps: SessionDeps) => deps.log ?? console.warn;
 
@@ -158,10 +164,14 @@ export function deletionSteps(deps: AccountDeps): DeletionStep[] {
       },
     },
     {
-      // Ends every session. Once it is gone, no request can recreate the
-      // profile: every POST needs `currentUnrevokedUser`.
+      // Ends every session. Once it is gone, no new request can create a
+      // profile: every POST needs `currentUnrevokedUser`. One already past
+      // that check still meets the marker, which outlives this step.
       name: 'identity platform user',
       async run(uid) {
+        // A marker with `expireAt` means this step already succeeded.
+        const document = await deps.db.profiles.get(uid);
+        if (document && isDeletionMarker(document) && document.expireAt) return;
         try {
           await deps.toolkit.deleteUser(uid);
         } catch (error) {
@@ -173,15 +183,21 @@ export function deletionSteps(deps: AccountDeps): DeletionStep[] {
       },
     },
     {
-      // The marker is no longer needed. `expireAt` first, so the TTL policy
-      // on profiles.expireAt removes it if the delete fails.
+      // The sign-in record is gone, so the marker may expire: the TTL policy
+      // on profiles.expireAt removes it. It is not deleted here, so a request
+      // that passed its checks before step 2 and creates the profile late
+      // still fails on it. An `expireAt` already set is kept.
       name: 'deletion marker',
       async run(uid) {
-        await deps.db.profiles.set(uid, {
-          deleting: true,
-          expireAt: nowOf(deps),
+        await deps.db.runTransaction(async t => {
+          const document = await t.profiles.get(uid);
+          if (document && isDeletionMarker(document) && document.expireAt)
+            return;
+          t.profiles.set(uid, {
+            deleting: true,
+            expireAt: new Date(nowOf(deps).getTime() + MARKER_LIFETIME_MS),
+          });
         });
-        await deps.db.profiles.delete(uid);
       },
     },
   ];

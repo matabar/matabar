@@ -2,6 +2,7 @@ import {describe, expect, test} from 'bun:test';
 
 import {
   accountView,
+  MARKER_LIFETIME_MS,
   deleteAccount,
   headerAccount,
   renameAccount,
@@ -11,6 +12,7 @@ import {
 import {memoryDatabase, type MemoryDatabase} from '../../lib/db/memory';
 import type {Profile, ProfileDocument} from '../../lib/db/types';
 import {IdentityToolkitError} from '../../lib/identity-toolkit';
+import {createProfile} from '../../lib/profiles';
 import {
   deps,
   fakeToolkit,
@@ -30,6 +32,17 @@ const later = (ms: number) => () => new Date(NOW.getTime() + ms);
 async function browser(uid = 'uid-1', ago = 60) {
   return withCookie(await sessionCookieFor(nowSeconds - ago, uid));
 }
+
+/** The marker a finished deletion leaves for the TTL policy, set at `at`. */
+const finished = (at = NOW) => ({
+  profiles: {
+    'uid-1': {
+      deleting: true as const,
+      expireAt: new Date(at.getTime() + MARKER_LIFETIME_MS),
+    },
+  },
+  photos: {},
+});
 
 const profileOf = (db: MemoryDatabase, uid = 'uid-1') =>
   db.dump().profiles[uid] as ProfileDocument | undefined;
@@ -287,7 +300,7 @@ describe('account deletion', () => {
       d,
     );
 
-  test('erases the name before the sign-in record, then removes the marker', async () => {
+  test('erases the name before the sign-in record, then leaves an expiring marker', async () => {
     const {db, toolkit, cookie} = await withProfile();
     let seenByDelete: unknown;
     const deleteUser = toolkit.deleteUser;
@@ -302,17 +315,18 @@ describe('account deletion', () => {
     expect(response.headers.get('clear-site-data')).toBe('"cache"');
     expect(seenByDelete).toEqual({deleting: true});
     expect(toolkit.deleted).toEqual(['uid-1']);
-    expect(db.dump().profiles).toEqual({});
+    expect(db.dump()).toEqual(finished());
   });
 
-  test('leaves a marker that expires once the sign-in record is gone, if its delete fails', async () => {
+  test('a welcome step in flight cannot recreate the profile after the deletion', async () => {
     const {db, toolkit, cookie} = await withProfile();
-    db.profiles.delete = async () => {
-      throw Object.assign(new Error(), {code: 14});
-    };
-    const response = await remove(cookie, deps(toolkit, [], {db}));
-    expect(response.status).toBe(502);
-    expect(profileOf(db)).toEqual({deleting: true, expireAt: NOW});
+    await remove(cookie, deps(toolkit, [], {db}));
+    // A Continue that passed its checks before the deletion writes late.
+    expect(await createProfile(db, 'uid-1', 'Ada', NOW)).toEqual({
+      created: false,
+      existing: finished().profiles['uid-1'],
+    });
+    expect(db.dump()).toEqual(finished());
   });
 
   test('step 3 failing, two days passing, and the next request finishing it without a profile', async () => {
@@ -340,7 +354,7 @@ describe('account deletion', () => {
     );
     expect(response.headers.getSetCookie().join()).toContain('Max-Age=0');
     expect(toolkit.deleted).toEqual(['uid-1']);
-    expect(db.dump().profiles).toEqual({});
+    expect(db.dump()).toEqual(finished(new Date(NOW.getTime() + 2 * DAY)));
   });
 
   test('a page view finishes a stopped deletion too, and shows the visitor signed out', async () => {
@@ -357,7 +371,7 @@ describe('account deletion', () => {
       if (view === 'header') expect(await headerAccount(request, d)).toBeNull();
       else expect(await accountView(request, d)).toEqual({kind: 'deleted'});
       expect(toolkit.deleted).toEqual(['uid-1']);
-      expect(db.dump().profiles).toEqual({});
+      expect(db.dump()).toEqual(finished(new Date(NOW.getTime() + 2 * DAY)));
     }
   });
 
@@ -374,27 +388,36 @@ describe('account deletion', () => {
   });
 
   test("a deleted account's cookie is refused on every POST and writes nothing", async () => {
-    const {db, toolkit, cookie} = await withProfile();
-    await remove(cookie, deps(toolkit, [], {db}));
-    expect(toolkit.record).toBeNull();
-    const d = deps(toolkit, [], {db});
-    for (const response of [
-      await welcome({displayName: 'Ada'}, cookie, d),
-      await renameAccount(
-        formPost('/api/account/name', {displayName: 'Ada'}, cookie),
-        d,
-      ),
-      await remove(cookie, d),
-    ]) {
-      expect(response.status).toBe(303);
-      expect(response.headers.get('location')).toBe(
-        'https://matabar.online/login',
-      );
+    for (const markerGone of [false, true]) {
+      const {db, toolkit, cookie} = await withProfile();
+      await remove(cookie, deps(toolkit, [], {db}));
+      expect(toolkit.record).toBeNull();
+      // While the marker lasts, a request only finishes the deletion again;
+      // once the TTL policy has removed it, the session check refuses it.
+      if (markerGone) await db.profiles.delete('uid-1');
+      const before = db.dump();
+      const d = deps(toolkit, [], {db, now: later(1000)});
+      for (const response of [
+        await welcome({displayName: 'Ada'}, cookie, d),
+        await renameAccount(
+          formPost('/api/account/name', {displayName: 'Ada'}, cookie),
+          d,
+        ),
+        await remove(cookie, d),
+      ]) {
+        expect(response.status).toBe(303);
+        expect(response.headers.get('location')).toBe(
+          markerGone
+            ? 'https://matabar.online/login'
+            : 'https://matabar.online/?deleted=1',
+        );
+        expect(response.headers.getSetCookie().join()).toContain('Max-Age=0');
+      }
+      const logout = await signOut(formPost('/api/logout', {}, cookie), d);
+      expect(logout.status).toBe(303);
+      expect(db.dump()).toEqual(before);
+      expect(toolkit.deleted).toEqual(['uid-1']);
     }
-    const logout = await signOut(formPost('/api/logout', {}, cookie), d);
-    expect(logout.status).toBe(303);
-    expect(db.dump().profiles).toEqual({});
-    expect(toolkit.deleted).toEqual(['uid-1']);
   });
 });
 
