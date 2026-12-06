@@ -207,6 +207,13 @@ pull request N"), with `@agent-reviewer`, or with the Agent tool and
 `subagent_type` set to the name. Claude Code watches `.claude/agents/` and picks
 up a new or changed definition without a restart.
 
+Once `ci` is green on a head, start both at once, as two Agent tool calls in one
+message, so they run in parallel; when and how often to run them, and what the
+merge needs, is in `AGENTS.md` (Workflow & Git, "Review and merge flow"). They
+can share the checkout because neither writes to it, but the verifier runs in it
+and stops if `HEAD` is not the pull request's head, so do not commit, merge or
+switch branches until both have returned.
+
 - **Definition**: each has a `name`, a `description` that says when to use it,
   and a `tools` list limited to what the job needs. `reviewer` reads the pull
   request and the repository (the read-only `gh` and `git` commands that

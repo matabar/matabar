@@ -8,11 +8,11 @@ and `AGENTS.md` disagree, `AGENTS.md` wins.
 Claude's managed Code Review on GitHub reads this file from the root of the base
 branch and uses the same severities; it keeps its own output format. The local
 `/code-review` command does not read it; the checked-in `reviewer` subagent
-(`.claude/agents/reviewer.md`) reads it on every run, after the `verifier`
-subagent (`.claude/agents/verifier.md`) has re-run the checks in the
-Verification section (the flow is in `AGENTS.md`, Workflow & Git, "Review and
-merge flow"). Keep it to review instructions; project context stays in
-`AGENTS.md`.
+(`.claude/agents/reviewer.md`) reads it on every run, in parallel with the
+`verifier` subagent (`.claude/agents/verifier.md`), which re-runs the checks in
+the Verification section on the same head (the flow is in `AGENTS.md`, Workflow
+& Git, "Review and merge flow"). Keep it to review instructions; project context
+stays in `AGENTS.md`.
 
 ## Before you start
 
