@@ -295,14 +295,16 @@ address, so a Hebrew name reads right to left.
   without JavaScript. The field has no `maxlength`, which would count code
   units.
 - **Header.** It verifies the cookie locally and reads the profile (one point
-  read per signed-in page, shared by the layout and the page through React's
-  `cache`). A profile shows its name; a cookie signed in before the profile's
-  `sessionsValidSince` is shown signed out. Without a profile it asks Identity
-  Platform: a live account shows **Account** (before the welcome step), a
-  deleted or revoked one is shown signed out. A deletion marker finishes the
-  deletion first. A failed read shows **Account** rather than break the page. A
-  server component cannot set cookies, so the header does not clear a stale
-  cookie; the next sign-in, logout or account POST does.
+  read per signed-in page, shared through React's `cache` with a page that also
+  asks for the header's view; `/account` and `/account/welcome` read the profile
+  again for their own view, and also call `accounts:lookup`). A profile shows
+  its name; a cookie signed in before the profile's `sessionsValidSince` is
+  shown signed out. Without a profile it asks Identity Platform: a live account
+  shows **Account** (before the welcome step), a deleted or revoked one is shown
+  signed out. A deletion marker finishes the deletion first. A failed read shows
+  **Account** rather than break the page. A server component cannot set cookies,
+  so the header does not clear a stale cookie; the next sign-in, logout or
+  account POST does.
 - **Sign out everywhere.** `/api/logout` writes `sessionsValidSince`, so other
   browsers stop showing the name at their next request, and their POSTs are
   refused even if the Identity Platform revocation failed.

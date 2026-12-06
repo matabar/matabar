@@ -185,8 +185,8 @@ export function deletionSteps(deps: AccountDeps): DeletionStep[] {
     {
       // The sign-in record is gone, so the marker may expire: the TTL policy
       // on profiles.expireAt removes it. It is not deleted here, so a request
-      // that passed its checks before the Identity Platform step and creates the profile late
-      // still fails on it. An `expireAt` already set is kept.
+      // that passed its checks before the Identity Platform step and creates
+      // the profile late still fails on it. An `expireAt` already set is kept.
       name: 'deletion marker',
       async run(uid) {
         await deps.db.runTransaction(async t => {
