@@ -50,8 +50,9 @@ export default async function WelcomePage({
       <h1 className="mb-4 text-2xl font-bold">What should we call you?</h1>
       <p className="mb-8">
         This is the name the site shows for you. It starts as your Google name;
-        you can change it now or later on your account page. Nothing is saved
-        until you continue.
+        you can change it now or later on your account page. Continuing also
+        keeps a copy of your Google profile photo as your photo, which you can
+        remove there. Nothing is saved until you continue.
       </p>
       <form method="post" action="/api/account/profile" className="space-y-4">
         <input type="hidden" name="return" value={returnTo} />

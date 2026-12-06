@@ -2,7 +2,12 @@ import path from 'node:path';
 import {createMDX} from 'fumadocs-mdx/next';
 import type {NextConfig} from 'next';
 
-import {SECURITY_HEADERS_SOURCE, securityHeaders} from './lib/security-headers';
+import {
+  PHOTO_PATH,
+  photoHeaders,
+  SECURITY_HEADERS_SOURCE,
+  securityHeaders,
+} from './lib/security-headers';
 
 // www.matabar.online is served by the same Cloud Run service (a second domain
 // mapping) and sent to the apex here, keeping path and query.
@@ -43,6 +48,8 @@ const securityHeaderRules = [
     source: SECURITY_HEADERS_SOURCE,
     headers: securityHeaders({dev: process.env.NODE_ENV === 'development'}),
   },
+  // The profile photo's own enforced policy, `default-src 'none'`.
+  {source: PHOTO_PATH, headers: photoHeaders()},
 ];
 
 const nextConfig: NextConfig = {

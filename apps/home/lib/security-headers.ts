@@ -56,6 +56,19 @@ export const enforcedDirectives: CspDirectives = {
 };
 
 /**
+ * The enforced policy of the profile photo (`GET /api/account/photo`): an
+ * image needs no source at all, so even a photo opened on its own runs
+ * nothing, and it is never framed.
+ */
+export const photoDirectives: CspDirectives = {
+  'default-src': ["'none'"],
+  'frame-ancestors': ["'none'"],
+};
+
+/** The path of the profile photo, which gets {@link photoDirectives}. */
+export const PHOTO_PATH = '/api/account/photo';
+
+/**
  * Serialises directives, with the sources of each `extras` entry appended per
  * directive (a future section such as /docs adds what it needs without copying
  * the rest).
@@ -136,3 +149,15 @@ export function securityHeaders(
  * HSTS still reaches the whole host from every other response.
  */
 export const SECURITY_HEADERS_SOURCE = '/:path((?!__/auth/).*)';
+
+/**
+ * The headers that replace the general ones on {@link PHOTO_PATH}: its
+ * enforced policy. Next.js applies config headers over a route's own, so the
+ * route cannot set it alone; a later `headers` entry replaces the general one.
+ */
+export const photoHeaders = (): Header[] => [
+  {
+    key: 'Content-Security-Policy',
+    value: contentSecurityPolicy(photoDirectives),
+  },
+];

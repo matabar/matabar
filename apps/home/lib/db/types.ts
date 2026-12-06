@@ -3,15 +3,28 @@
 // transaction, and `create` failing on an existing document. lib/db/firestore.ts
 // and lib/db/memory.ts implement it; nothing else talks to Firestore.
 
-/**
- * `profiles/{uid}`: what the site shows of a person, only to them. The photo
- * fields come with the photo (#307).
- */
+/** Where the profile photo comes from; a profile without one is `google`. */
+export type PhotoSource = 'google' | 'upload' | 'none';
+
+/** How many counted photo changes (Google switches, uploads) a day saw. */
+export interface PhotoChanges {
+  /** The UTC day, `YYYY-MM-DD`. */
+  day: string;
+  count: number;
+}
+
+/** `profiles/{uid}`: what the site shows of a person, only to them. */
 export interface Profile {
   /** 1 to 40 grapheme clusters, cleaned by lib/profiles. */
   displayName: string;
   /** Sessions signed in before this are treated as signed out. */
   sessionsValidSince?: Date;
+  /** Left out until the source first changes: `google`. */
+  photoSource?: PhotoSource;
+  /** The `version` of `photos/{uid}`; left out while no photo is stored. */
+  photoVersion?: number;
+  /** The counted changes of the current day (lib/profiles, the daily limit). */
+  photoChanges?: PhotoChanges;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -1,11 +1,13 @@
-// Display names and session validity, the parts of `profiles/{uid}` that this
-// module owns, independent of Next.js so the tests can call them directly.
-// lib/account wires them into the account's POST handlers and pages.
+// Display names, session validity and the profile photo's state, the parts of
+// `profiles/{uid}` (and `photos/{uid}`) that this module owns, independent of
+// Next.js so the tests can call them directly. lib/account wires them into the
+// account's handlers and pages.
 import type {User} from '../auth';
 import {
   AlreadyExistsError,
   isDeletionMarker,
   type Database,
+  type PhotoSource,
   type Profile,
   type ProfileDocument,
 } from '../db/types';
@@ -167,6 +169,135 @@ export function endSessions(
         sessionsValidSince: now,
         updatedAt: now,
       });
+    return document;
+  });
+}
+
+/**
+ * The two initials shown when there is no photo: the first grapheme cluster
+ * of the first two words of the display name, in upper case.
+ */
+export function initialsOf(displayName: string): string {
+  return displayName
+    .split(/\s+/u)
+    .filter(word => word !== '')
+    .slice(0, 2)
+    .map(word => [...segmenter.segment(word)][0]?.segment ?? '')
+    .join('')
+    .toLocaleUpperCase();
+}
+
+/** Counted photo changes (Google switches, uploads) a person may make a UTC day. */
+export const PHOTO_CHANGES_PER_DAY = 20;
+
+/** The photo source; a profile from before it was stored uses Google. */
+export const photoSourceOf = (profile: Profile): PhotoSource =>
+  profile.photoSource ?? 'google';
+
+const dayOf = (now: Date) => now.toISOString().slice(0, 10);
+
+/** How many counted changes the profile has used today. */
+const changesToday = (profile: Profile, now: Date) =>
+  profile.photoChanges?.day === dayOf(now) ? profile.photoChanges.count : 0;
+
+/** True when the profile may make another counted change today. */
+export const canChangePhoto = (profile: Profile, now: Date) =>
+  changesToday(profile, now) < PHOTO_CHANGES_PER_DAY;
+
+/**
+ * A version above every earlier one of the profile: the time in milliseconds,
+ * or one more than the last when the clock has not moved past it. It names
+ * the photo in its address, so a browser never shows a cached older one.
+ */
+const nextVersion = (profile: Profile, now: Date) =>
+  Math.max(now.getTime(), (profile.photoVersion ?? 0) + 1);
+
+const sameBytes = (a: Uint8Array, b: Uint8Array) =>
+  a.byteLength === b.byteLength && a.every((byte, i) => byte === b[i]);
+
+/**
+ * How a photo is stored. `refresh` is the Google photo at sign-in and at the
+ * welcome step: it is written only while the source is still `google`, is not
+ * counted, and leaves an unchanged photo as it is. `google` is "Use my Google
+ * photo": it sets the source to `google` and is counted against the daily
+ * limit.
+ */
+export type PhotoWrite = 'refresh' | 'google';
+
+export type StorePhotoResult =
+  | {stored: true; version: number}
+  /** The same photo was already stored (a `refresh`). */
+  | {stored: false; reason: 'unchanged'}
+  /** The source is no longer `google` (a `refresh`). */
+  | {stored: false; reason: 'source'}
+  /** The daily limit is used up (a `google`). */
+  | {stored: false; reason: 'limit'}
+  /** No profile, or a deletion marker: `document` says which. */
+  | {stored: false; reason: 'gone'; document: ProfileDocument | null};
+
+/**
+ * Stores an encoded photo in `photos/{uid}` and its version in the profile, in
+ * one transaction that reads the profile first, so the photo never lands
+ * after a deletion has started (docs/apps/home.md, "Profile photos"), and a
+ * sign-in never replaces an upload or a removal made meanwhile.
+ */
+export function storePhoto(
+  db: Database,
+  uid: string,
+  bytes: Uint8Array,
+  write: PhotoWrite,
+  now: Date,
+): Promise<StorePhotoResult> {
+  return db.runTransaction(async (t): Promise<StorePhotoResult> => {
+    const document = await t.profiles.get(uid);
+    const profile = asProfile(document);
+    if (!profile) return {stored: false, reason: 'gone', document};
+    const next: Profile = {...profile, photoSource: 'google', updatedAt: now};
+    if (write === 'refresh') {
+      if (photoSourceOf(profile) !== 'google')
+        return {stored: false, reason: 'source'};
+      const stored = await t.photos.get(uid);
+      if (
+        stored &&
+        stored.version === profile.photoVersion &&
+        sameBytes(stored.bytes, bytes)
+      )
+        return {stored: false, reason: 'unchanged'};
+    } else {
+      if (!canChangePhoto(profile, now))
+        return {stored: false, reason: 'limit'};
+      next.photoChanges = {
+        day: dayOf(now),
+        count: changesToday(profile, now) + 1,
+      };
+    }
+    const version = nextVersion(profile, now);
+    next.photoVersion = version;
+    t.photos.set(uid, {bytes, version});
+    t.profiles.set(uid, next);
+    return {stored: true, version};
+  });
+}
+
+/**
+ * "Remove photo": the source becomes `none` and `photos/{uid}` is deleted.
+ * Never limited. Returns the document as it was found: when it is null or a
+ * deletion marker, nothing was written.
+ */
+export function removePhoto(
+  db: Database,
+  uid: string,
+  now: Date,
+): Promise<ProfileDocument | null> {
+  return db.runTransaction(async t => {
+    const document = await t.profiles.get(uid);
+    const profile = asProfile(document);
+    if (profile) {
+      const next: Profile = {...profile, photoSource: 'none', updatedAt: now};
+      delete next.photoVersion;
+      t.profiles.set(uid, next);
+      t.photos.delete(uid);
+    }
     return document;
   });
 }

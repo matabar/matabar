@@ -1,15 +1,23 @@
-import {expect, test} from 'bun:test';
+import {describe, expect, test} from 'bun:test';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 
 import {NameField, nameError} from '../app/(site)/account/name-field';
+import {
+  PhotoSection,
+  photoError,
+  photoSaved,
+  type PhotoError,
+  type PhotoSaved,
+} from '../app/(site)/account/photo-section';
 import {Landing} from '../app/_components/landing';
 import {SiteFooter, SiteHeader} from '../app/_components/site-chrome';
 import {StatusPage} from '../app/_components/status-page';
 import {ThemeSwitch} from '../app/_components/theme-switch';
+import type {Profile} from '../lib/db/types';
 
-const named = {displayName: 'Ada Lovelace'};
+const named = {displayName: 'Ada Lovelace', photoVersion: null};
 const signedOut = renderToStaticMarkup(<Landing signedIn={false} />);
 
 test('the landing page shows the domain as its heading', () => {
@@ -37,7 +45,7 @@ test('signed out, the header offers Sign in and Docs; signed in, the name and th
 
 test('the header shows a name in its own direction, as text, and "Account" before one is set', () => {
   const hebrew = renderToStaticMarkup(
-    <SiteHeader account={{displayName: 'שָׁלוֹם <b>'}} />,
+    <SiteHeader account={{displayName: 'שָׁלוֹם <b>', photoVersion: null}} />,
   );
   expect(hebrew).toContain('<bdi dir="auto">שָׁלוֹם &lt;b&gt;</bdi>');
   expect(hebrew.match(/href="[^"]*"/g)).toEqual([
@@ -47,7 +55,7 @@ test('the header shows a name in its own direction, as text, and "Account" befor
     'href="/account"',
   ]);
   const unnamed = renderToStaticMarkup(
-    <SiteHeader account={{displayName: null}} />,
+    <SiteHeader account={{displayName: null, photoVersion: null}} />,
   );
   expect(unnamed).toMatch(/href="\/account"[^>]*>Account<\/a>/);
 });
@@ -172,4 +180,70 @@ test('only the known name errors are shown', () => {
   expect(nameError('too-long')).toBe('too-long');
   expect(nameError('<script>')).toBeNull();
   expect(nameError(['empty'])).toBeNull();
+});
+
+test('the header shows the photo with an empty alt, or the initials hidden from screen readers', () => {
+  const photo = renderToStaticMarkup(
+    <SiteHeader account={{displayName: 'Ada Lovelace', photoVersion: 7}} />,
+  );
+  expect(photo).toMatch(/<img[^>]*alt=""[^>]*src="\/api\/account\/photo\?v=7"/);
+  expect(photo).toContain('<bdi dir="auto">Ada Lovelace</bdi>');
+  const initials = renderToStaticMarkup(<SiteHeader account={named} />);
+  expect(initials).not.toContain('<img');
+  expect(initials).toMatch(/<span aria-hidden="true"[^>]*>AL<\/span>/);
+});
+
+describe('the account page photo section', () => {
+  const profile = {
+    displayName: 'Ada',
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+  };
+  const render = (
+    extra: Partial<Profile>,
+    error: PhotoError | null = null,
+    saved: PhotoSaved | null = null,
+  ) =>
+    renderToStaticMarkup(
+      <PhotoSection
+        profile={{...profile, ...extra}}
+        error={error}
+        saved={saved}
+      />,
+    );
+
+  test('offers what applies to the current photo', () => {
+    const google = render({photoVersion: 3});
+    expect(google).toContain('Remove photo');
+    expect(google).not.toContain('Use my Google photo');
+    expect(google).toContain('src="/api/account/photo?v=3"');
+
+    const failed = render({});
+    expect(failed).toContain('Use my Google photo');
+    expect(failed).toContain('Remove photo');
+
+    const none = render({photoSource: 'none'});
+    expect(none).toContain('Use my Google photo');
+    expect(none).not.toContain('Remove photo');
+    expect(none).toMatch(/aria-hidden="true"[^>]*>A<\/span>/);
+
+    for (const html of [google, failed, none])
+      for (const form of html.match(/<form[^>]*>/g) ?? [])
+        expect(form).toMatch(
+          /action="\/api\/account\/photo\/(google|remove)" method="post"/,
+        );
+  });
+
+  test('shows a result in the status line and an error as an alert', () => {
+    expect(render({photoVersion: 3}, null, 'photo')).toMatch(
+      /role="status"[^>]*>Photo updated\.</,
+    );
+    expect(render({photoSource: 'none'}, 'photo-limit')).toMatch(
+      /role="alert"[^>]*>You have changed your photo 20 times today/,
+    );
+    expect(photoError('photo-google')).toBe('photo-google');
+    expect(photoError('<script>')).toBeNull();
+    expect(photoSaved('photo-removed')).toBe('photo-removed');
+    expect(photoSaved('name')).toBeNull();
+  });
 });

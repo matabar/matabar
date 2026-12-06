@@ -11,7 +11,11 @@ import {
   type User,
 } from './index';
 
-import {IdentityToolkitError, type IdentityToolkit} from '../identity-toolkit';
+import {
+  IdentityToolkitError,
+  type IdentityToolkit,
+  type UserRecord,
+} from '../identity-toolkit';
 
 /** A session is created only from a sign-in at most this old. */
 export const SIGN_IN_MAX_AGE_SECONDS = 5 * 60;
@@ -66,10 +70,15 @@ export function isSameOrigin(request: Request, origin: string): boolean {
   return request.headers.get('origin') === origin;
 }
 
-/** POST /api/session with `{ idToken }`: sets the session cookie. */
+/**
+ * POST /api/session with `{ idToken }`: sets the session cookie. `signedIn`,
+ * when given, runs once the sign-in is accepted and before the answer; it
+ * must not throw (lib/account refreshes the Google photo there).
+ */
 export async function createSession(
   request: Request,
   deps: SessionDeps,
+  signedIn?: (user: User) => Promise<void>,
 ): Promise<Response> {
   const log = deps.log ?? console.warn;
   if (!isSameOrigin(request, deps.origin))
@@ -123,6 +132,7 @@ export async function createSession(
   if (nowSeconds - user.authTime > SIGN_IN_MAX_AGE_SECONDS)
     return text(401, 'sign in again');
 
+  await signedIn?.(user);
   return new Response(null, {
     status: 204,
     headers: withCookies(deps.domain, sessionCookie(cookie)),
@@ -139,11 +149,22 @@ export async function currentUnrevokedUser(
   request: Request,
   deps: SessionDeps,
 ): Promise<User | null> {
+  return (await currentUnrevokedAccount(request, deps))?.user ?? null;
+}
+
+/**
+ * {@link currentUnrevokedUser} with the Identity Platform record it read,
+ * which also holds the Google photo address.
+ */
+export async function currentUnrevokedAccount(
+  request: Request,
+  deps: SessionDeps,
+): Promise<{user: User; record: UserRecord} | null> {
   const user = await deps.auth.getUser(request);
   if (!user) return null;
   const record = await deps.toolkit.lookupUser(user.uid);
   if (!record || record.disabled) return null;
   if (record.validSince !== undefined && user.authTime < record.validSince)
     return null;
-  return user;
+  return {user, record};
 }

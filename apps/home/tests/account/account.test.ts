@@ -215,10 +215,12 @@ describe('the header', () => {
     const request = new Request(origin, {headers: cookie});
     expect(await headerAccount(request, deps(toolkit, [], {db}))).toEqual({
       displayName: 'Ada',
+      photoVersion: null,
     });
     const fresh = new Request(origin, {headers: await browser('uid-2')});
     expect(await headerAccount(fresh, deps(toolkit, [], {db}))).toEqual({
       displayName: null,
+      photoVersion: null,
     });
     expect(
       await headerAccount(new Request(origin), deps(toolkit, [], {db})),
@@ -241,7 +243,7 @@ describe('the header', () => {
     const request = new Request(origin, {headers: await browser()});
     expect(
       await headerAccount(request, deps(fakeToolkit(), logs, {db})),
-    ).toEqual({displayName: null});
+    ).toEqual({displayName: null, photoVersion: null});
     expect(logs).toEqual(['header: firestore: status 14']);
   });
 });
@@ -280,7 +282,10 @@ describe('sign out everywhere (POST /api/logout)', () => {
     const next = new Request(origin, {
       headers: withCookie(await sessionCookieFor(nowSeconds + 1)),
     });
-    expect(await headerAccount(next, d)).toEqual({displayName: 'Ada'});
+    expect(await headerAccount(next, d)).toEqual({
+      displayName: 'Ada',
+      photoVersion: null,
+    });
   });
 
   test('a session without a profile signs out without creating one', async () => {
@@ -477,7 +482,10 @@ describe('the login page', () => {
     const d = deps(revoked, [], {db});
     const request = new Request(origin, {headers: cookie});
     // The header still shows the name: it checks only the profile.
-    expect(await headerAccount(request, d)).toEqual({displayName: 'Ada'});
+    expect(await headerAccount(request, d)).toEqual({
+      displayName: 'Ada',
+      photoVersion: null,
+    });
     // /account sends this cookie to /login, so /login must not send it back.
     const view = await accountView(request, d);
     expect(view).toEqual({kind: 'signed-out'});

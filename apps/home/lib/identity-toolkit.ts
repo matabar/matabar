@@ -22,7 +22,10 @@ export interface IdentityToolkit {
   createSessionCookie(idToken: string, validSeconds: number): Promise<string>;
   /** Ends every session of the user issued before now. */
   revokeSessions(uid: string): Promise<void>;
-  /** The user's revocation state, or null when the user does not exist. */
+  /**
+   * The user's revocation state and Google photo address, or null when the
+   * user does not exist.
+   */
   lookupUser(uid: string): Promise<UserRecord | null>;
   /** Removes the user from Identity Platform. */
   deleteUser(uid: string): Promise<void>;
@@ -32,6 +35,26 @@ export interface UserRecord {
   /** Sessions signed in before this time (seconds since the epoch) are revoked. */
   validSince?: number;
   disabled: boolean;
+  /**
+   * The photo address of the user's `google.com` provider entry, which Google
+   * keeps current at each sign-in. Never the top-level `photoUrl` or the
+   * cookie's `picture`, which are copied once and not refreshed.
+   */
+  googlePhotoUrl?: string;
+}
+
+/** The `photoUrl` of the `google.com` entry in `providerUserInfo`. */
+function googlePhotoUrl(user: Record<string, unknown>): string | undefined {
+  const providers = Array.isArray(user.providerUserInfo)
+    ? (user.providerUserInfo as unknown[])
+    : [];
+  for (const provider of providers) {
+    if (typeof provider !== 'object' || provider === null) continue;
+    const {providerId, photoUrl} = provider as Record<string, unknown>;
+    if (providerId === 'google.com' && typeof photoUrl === 'string')
+      return photoUrl;
+  }
+  return undefined;
 }
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -118,6 +141,7 @@ export function identityToolkit({
       return {
         validSince: Number.isFinite(validSince) ? validSince : undefined,
         disabled: user.disabled === true,
+        googlePhotoUrl: googlePhotoUrl(user),
       };
     },
     async deleteUser(uid) {

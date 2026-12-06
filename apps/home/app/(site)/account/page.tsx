@@ -7,6 +7,7 @@ import {documentMetadata} from '@/app/_components/document';
 import {welcomePath} from '@/lib/account';
 import {currentAccountView} from '@/lib/server';
 import {NameField, nameError} from './name-field';
+import {PhotoSection, photoError, photoSaved} from './photo-section';
 
 export const metadata = {
   ...documentMetadata('/account', 'Account', 'Your matabar.online account.'),
@@ -30,6 +31,7 @@ export default async function AccountPage({
   const query = await searchParams;
   const error = nameError(query.error);
   const saved = error === null && query.saved === 'name';
+  const photoFailure = photoError(query.error);
 
   return (
     <main id="main" className="mx-auto max-w-2xl px-4 py-10 leading-relaxed">
@@ -47,6 +49,12 @@ export default async function AccountPage({
         </form>
       </section>
 
+      <PhotoSection
+        profile={profile}
+        error={photoFailure}
+        saved={photoFailure === null ? photoSaved(query.saved) : null}
+      />
+
       <dl className="mb-10 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
         <dt className="opacity-70">Email</dt>
         <dd className="[overflow-wrap:anywhere]">{user.email ?? '—'}</dd>
@@ -56,8 +64,8 @@ export default async function AccountPage({
         <h2 className="mb-2 text-lg font-bold">Sign out</h2>
         <p className="mb-4">
           Signs you out in this browser and in every other browser where you are
-          signed in. Other browsers stop showing your name the next time they
-          load a page.
+          signed in. Other browsers stop showing your name and photo the next
+          time they load a page.
         </p>
         <form method="post" action="/api/logout">
           <input type="hidden" name="return" value="/" />
@@ -71,10 +79,10 @@ export default async function AccountPage({
         <h2 className="mb-2 text-lg font-bold text-destructive">Danger zone</h2>
         <h3 className="mb-2 font-bold">Delete account</h3>
         <p className="mb-4">
-          Erases your display name first, then your sign-in record, which signs
-          you out everywhere. The site erases your data at once, its own
-          recovery copies expire within 7 days, and Google Cloud then removes it
-          from its systems under its{' '}
+          Erases your display name and photo first, then your sign-in record,
+          which signs you out everywhere. The site erases your data at once, its
+          own recovery copies expire within 7 days, and Google Cloud then
+          removes it from its systems under its{' '}
           <a
             href="https://docs.cloud.google.com/security/deletion"
             className="text-primary underline underline-offset-4"
@@ -125,9 +133,10 @@ function FinishDeletion() {
     <main id="main" className="mx-auto max-w-2xl px-4 py-10 leading-relaxed">
       <h1 className="mb-4 text-2xl font-bold">Your account is being deleted</h1>
       <p className="mb-8">
-        Your display name is already erased, but the deletion could not finish
-        yet. It finishes by itself the next time you open a page of the site in
-        this browser (other than the docs), or now with the button below.
+        Your display name and photo are already erased, but the deletion could
+        not finish yet. It finishes by itself the next time you open a page of
+        the site in this browser (other than the docs), or now with the button
+        below.
       </p>
       <form method="post" action="/api/account/delete">
         <input type="hidden" name="confirm" value="delete" />

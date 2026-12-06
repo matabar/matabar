@@ -3,6 +3,7 @@ import {describe, expect, test} from 'bun:test';
 import {
   cleanDisplayName,
   graphemeCount,
+  initialsOf,
   isSessionCurrent,
   parseDisplayName,
   suggestedDisplayName,
@@ -128,4 +129,12 @@ describe('session validity', () => {
     expect(isSessionCurrent(signedOut, {authTime: at - 1})).toBe(false);
     expect(isSessionCurrent(signedOut, {authTime: at})).toBe(true);
   });
+});
+
+test('initials take the first cluster of the first two words', () => {
+  expect(initialsOf('Ada Lovelace')).toBe('AL');
+  expect(initialsOf('ada')).toBe('A');
+  expect(initialsOf('  grace  brewster murray ')).toBe('GB');
+  expect(initialsOf(SHALOM)).toBe('שָׁ');
+  expect(initialsOf(`${FAMILY} x`)).toBe(`${FAMILY}X`);
 });

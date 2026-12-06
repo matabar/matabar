@@ -1,8 +1,8 @@
-import {sessionDeps} from '../../../lib/server';
-import {createSession} from '../../../lib/auth/session';
+import {accountDeps} from '../../../lib/server';
+import {signIn} from '../../../lib/account';
 
 export const dynamic = 'force-dynamic';
 
 export function POST(request: Request): Promise<Response> {
-  return createSession(request, sessionDeps);
+  return signIn(request, accountDeps);
 }
