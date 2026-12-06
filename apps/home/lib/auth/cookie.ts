@@ -1,4 +1,8 @@
-import {SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS} from './config';
+import {
+  LEGACY_SESSION_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+  SESSION_MAX_AGE_SECONDS,
+} from './config';
 
 /** Returns the first value of cookie `name` in a `Cookie` header, or undefined. */
 export function readCookie(
@@ -25,24 +29,17 @@ export function readSessionCookie(request: Request): string | undefined {
   return readCookie(request.headers.get('cookie'), SESSION_COOKIE_NAME);
 }
 
-interface CookieOptions {
-  /** Registrable domain, for example `matabar.online`. */
-  domain: string;
-  maxAgeSeconds?: number;
-}
-
 /**
- * A `Set-Cookie` value for the session: sent to the domain and every
- * subdomain, never readable by scripts, HTTPS only, and sent on top-level
- * navigations from other sites (Lax) but not on their sub-requests.
+ * A `Set-Cookie` value for the session: host-only (no `Domain`, so sent to
+ * this host alone), never readable by scripts, HTTPS only, and sent on
+ * top-level navigations from other sites (Lax) but not on their sub-requests.
  */
 export function sessionCookie(
   value: string,
-  {domain, maxAgeSeconds = SESSION_MAX_AGE_SECONDS}: CookieOptions,
+  maxAgeSeconds = SESSION_MAX_AGE_SECONDS,
 ): string {
   return [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(value)}`,
-    `Domain=${domain}`,
     'Path=/',
     `Max-Age=${maxAgeSeconds}`,
     'HttpOnly',
@@ -52,8 +49,23 @@ export function sessionCookie(
 }
 
 /** A `Set-Cookie` value that removes the session cookie. */
-export function clearedSessionCookie({
-  domain,
-}: Pick<CookieOptions, 'domain'>): string {
-  return sessionCookie('', {domain, maxAgeSeconds: 0});
+export function clearedSessionCookie(): string {
+  return sessionCookie('', 0);
+}
+
+/**
+ * A `Set-Cookie` value that removes the pre-#301 cookie, which was set for
+ * `domain` and its subdomains; a browser removes it only when `Domain` and
+ * `Path` match the ones it was set with.
+ */
+export function clearedLegacySessionCookie(domain: string): string {
+  return [
+    `${LEGACY_SESSION_COOKIE_NAME}=`,
+    `Domain=${domain}`,
+    'Path=/',
+    'Max-Age=0',
+    'HttpOnly',
+    'Secure',
+    'SameSite=Lax',
+  ].join('; ');
 }

@@ -1,10 +1,13 @@
 import {beforeAll, describe, expect, test} from 'bun:test';
 import {
   createAuth,
+  LEGACY_SESSION_COOKIE_NAME,
   SESSION_COOKIE_NAME,
   type KeyResolver,
 } from '../../lib/auth';
 import {generateKeyPair, SignJWT, type CryptoKey} from 'jose';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
 
 import {devUser} from '../../lib/server';
 import {
@@ -18,7 +21,6 @@ import {
   currentUnrevokedUser,
   deleteAccount,
   logout,
-  me,
   SIGN_IN_MAX_AGE_SECONDS,
   type SessionDeps,
 } from '../../lib/auth/session';
@@ -97,6 +99,12 @@ function deps(toolkit: IdentityToolkit, logs: string[] = []): SessionDeps {
   };
 }
 
+/** The pre-#301 cookie, expired on the domain it was set for. */
+const legacyCleared = `${LEGACY_SESSION_COOKIE_NAME}=; Domain=matabar.online; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+
+/** The response's `Set-Cookie` header lines. */
+const setCookies = (response: Response) => response.headers.getSetCookie();
+
 const post = (body: unknown, headers: Record<string, string> = {}) =>
   new Request(`${origin}/api/session`, {
     method: 'POST',
@@ -105,7 +113,7 @@ const post = (body: unknown, headers: Record<string, string> = {}) =>
   });
 
 describe('POST /api/session', () => {
-  test('sets the 14-day domain cookie from a recent sign-in', async () => {
+  test('sets the 14-day host-only cookie from a recent sign-in and expires the old one', async () => {
     const cookie = await sessionCookieFor(nowSeconds - 10);
     const toolkit = fakeToolkit(async () => cookie);
     const response = await createSession(
@@ -115,10 +123,11 @@ describe('POST /api/session', () => {
 
     expect(response.status).toBe(204);
     expect(toolkit.created).toEqual(['id-token']);
-    const setCookie = response.headers.get('set-cookie') ?? '';
+    const [setCookie = '', ...rest] = setCookies(response);
+    expect(rest).toEqual([legacyCleared]);
     expect(setCookie).toStartWith(`${SESSION_COOKIE_NAME}=`);
+    expect(setCookie).not.toContain('Domain=');
     for (const part of [
-      'Domain=matabar.online',
       'Path=/',
       'Max-Age=1209600',
       'HttpOnly',
@@ -239,32 +248,31 @@ const logoutRequest = (
   });
 
 describe('POST /api/logout', () => {
-  test("revokes the user's sessions, clears the cookie and returns to a checked address", async () => {
+  test("revokes the user's sessions, clears both cookies and returns to a checked address", async () => {
     const cookie = await sessionCookieFor(nowSeconds - 60, 'uid-9');
     const toolkit = fakeToolkit(async () => 'unused');
     const response = await logout(
       logoutRequest(
-        {return: 'https://app.matabar.online/x'},
+        {return: 'https://matabar.online/x'},
         {cookie: `${SESSION_COOKIE_NAME}=${cookie}`},
       ),
       deps(toolkit),
     );
     expect(response.status).toBe(303);
-    expect(response.headers.get('location')).toBe(
-      'https://app.matabar.online/x',
-    );
-    expect(response.headers.get('set-cookie')).toContain('Max-Age=0');
-    expect(response.headers.get('set-cookie')).toContain(
-      'Domain=matabar.online',
-    );
+    expect(response.headers.get('location')).toBe('https://matabar.online/x');
+    expect(setCookies(response)).toEqual([
+      `${SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
+      legacyCleared,
+    ]);
     expect(toolkit.revoked).toEqual(['uid-9']);
   });
 
-  test('never redirects to another domain', async () => {
+  test('never redirects to another host, subdomains included', async () => {
     for (const target of [
       'https://evil.example/',
       '//evil.example',
       'https://matabar.online.evil.example/',
+      'https://app.matabar.online/x',
     ]) {
       const response = await logout(
         logoutRequest({return: target}),
@@ -296,28 +304,19 @@ describe('POST /api/logout', () => {
       deps(toolkit, []),
     );
     expect(response.status).toBe(303);
-    expect(response.headers.get('set-cookie')).toContain('Max-Age=0');
+    expect(setCookies(response)).toEqual([
+      `${SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
+      legacyCleared,
+    ]);
   });
 });
 
 describe('GET /api/me', () => {
-  test('returns the public profile for a valid cookie, and null otherwise', async () => {
-    const cookie = await sessionCookieFor(nowSeconds - 60);
-    const d = deps(fakeToolkit(async () => 'unused'));
-    const signedIn = await me(
-      new Request(`${origin}/api/me`, {
-        headers: {cookie: `${SESSION_COOKIE_NAME}=${cookie}`},
-      }),
-      d,
-    );
-    expect(await signedIn.json()).toEqual({
-      user: {uid: 'uid-1', name: 'Test Person', email: 'person@example.com'},
-    });
-    expect(signedIn.headers.get('cache-control')).toBe('no-store');
-    expect(signedIn.headers.get('vary')).toBe('Cookie');
-
-    const anonymous = await me(new Request(`${origin}/api/me`), d);
-    expect(await anonymous.json()).toEqual({user: null});
+  test('is gone, so Next.js answers 404', () => {
+    // No subdomain app is left to ask "who am I" (#301).
+    const api = join(import.meta.dir, '../../app/api');
+    expect(existsSync(join(api, 'me'))).toBe(false);
+    expect(existsSync(join(api, 'session/route.ts'))).toBe(true);
   });
 });
 
