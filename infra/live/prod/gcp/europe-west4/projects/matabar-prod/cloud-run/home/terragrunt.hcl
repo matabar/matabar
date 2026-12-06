@@ -37,6 +37,11 @@ inputs = {
     managed_by  = "terragrunt"
   }
 
+  # The profile photo pipeline peaks at about 245 MiB on a 25-megapixel input,
+  # on top of the server and the Firestore client (docs/apps/home.md, "Profile
+  # photos"); 512 Mi would leave too little.
+  memory = "1Gi"
+
   # The website is public: unauthenticated invocations are intended.
   public = true
 

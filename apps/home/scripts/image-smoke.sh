@@ -1,28 +1,33 @@
 #!/usr/bin/env bash
 # Build the apps/home image and prove it: it serves the landing page with its
 # security headers (and the /__/auth/ Firebase helper without them),
-# /.well-known/security.txt, a /docs page and its search, and the image holds
-# no Node (the only `node` is the symlink to bun that the official Bun image
-# ships for scripts with a node shebang). Run from the repo root.
+# /.well-known/security.txt, a /docs page and its search, lib/photos
+# re-encodes a tiny fixture with the image's own sharp (photo-smoke.ts), and
+# the image holds no Node (the only `node` is the symlink to bun that the
+# official Bun image ships for scripts with a node shebang). Run from the repo
+# root.
 set -euo pipefail
 # Keep `set -e` inside command substitutions (ShellCheck SC2311).
 shopt -s inherit_errexit
 
 readonly tag="home-smoke:$$"
 readonly name="home-smoke-$$"
+# The host directory that carries lib/photos into the container; set in main.
+photo_dir=""
 
-# Remove the smoke container and image; runs on every exit.
-# Globals: name, tag
+# Remove the smoke container, image and photo directory; runs on every exit.
+# Globals: name, tag, photo_dir
 cleanup() {
   docker rm -f "${name}" > /dev/null 2>&1 || true
   docker rmi "${tag}" > /dev/null 2>&1 || true
+  [[ -z "${photo_dir}" ]] || rm -rf "${photo_dir}"
 }
 
 # Build, run and probe the image; exits non-zero on the first failed check.
-# Globals: name, tag
+# Globals: name, tag, photo_dir (set)
 # Outputs: progress on stdout, the reason for a failure on stderr
 main() {
-  local port body www user headers txt h auth docs search
+  local port body www user headers txt h auth docs search photo
   trap cleanup EXIT
 
   docker build -f apps/home/Dockerfile -t "${tag}" .
@@ -88,6 +93,22 @@ main() {
     exit 1
   fi
 
+  # lib/photos runs in the image with its native sharp: the script and the
+  # module go into one directory owned by the container's user.
+  photo_dir="$(mktemp -d)"
+  cp apps/home/scripts/photo-smoke.ts "${photo_dir}/photo-smoke.ts"
+  cp apps/home/lib/photos/index.ts "${photo_dir}/photos.ts"
+  docker exec "${name}" mkdir /tmp/photo-smoke
+  docker cp "${photo_dir}/." "${name}:/tmp/photo-smoke"
+  # --no-install: Bun must resolve sharp from the image, never fetch it; the
+  # timeout turns a hang into a failure with its output.
+  if ! photo="$(timeout 120 docker exec "${name}" \
+    bun --bun --no-install /tmp/photo-smoke/photo-smoke.ts)"; then
+    echo "lib/photos failed inside the image" >&2
+    exit 1
+  fi
+  echo "${photo}"
+
   if ! user="$(docker exec "${name}" id -un)" || [[ "${user}" != "bun" ]]; then
     echo "container does not run as the bun user" >&2
     exit 1
@@ -101,7 +122,7 @@ main() {
     done
     [ -z "$(find / -xdev -name "libnode*" 2>/dev/null)" ] || { echo "libnode found" >&2; exit 1; }
   '
-  echo "image ok: security headers on the page (not on /__/auth/), security.txt, /docs, no Node"
+  echo "image ok: security headers on the page (not on /__/auth/), security.txt, /docs, photos, no Node"
 }
 
 main "$@"

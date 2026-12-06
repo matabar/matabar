@@ -150,16 +150,19 @@ export interface DeletionStep {
 export function deletionSteps(deps: AccountDeps): DeletionStep[] {
   return [
     {
-      // The name goes first: the profile becomes a marker that holds nothing
-      // personal and makes every later write for the uid fail (`create`) or
-      // finish the deletion instead. It has no `expireAt`, so it cannot expire
-      // while the sign-in record remains. An existing marker is kept as it is.
+      // The name and the photo go first, together: the profile becomes a
+      // marker that holds nothing personal and makes every later write for
+      // the uid fail (`create`) or finish the deletion instead, and
+      // `photos/{uid}` is deleted in the same transaction. The marker has no
+      // `expireAt`, so it cannot expire while the sign-in record remains. An
+      // existing marker is kept as it is; the photo is deleted on every run.
       name: 'profile',
       async run(uid) {
         await deps.db.runTransaction(async t => {
           const document = await t.profiles.get(uid);
           if (!document || !isDeletionMarker(document))
             t.profiles.set(uid, {deleting: true});
+          t.photos.delete(uid);
         });
       },
     },

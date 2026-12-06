@@ -25,6 +25,13 @@
               shfmt
               markdownlint-cli2
             ];
+            # sharp's prebuilt Linux binaries (apps/home, lib/photos) link
+            # libstdc++, which Nix's loader does not find on the host. Only the
+            # Nx targets that load sharp put this on LD_LIBRARY_PATH, so host
+            # programs started from the shell never load Nix's copy. macOS
+            # needs nothing.
+            MATABAR_SHARP_LIBRARY_PATH = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux
+              (pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ]);
             # Marks this dev shell, so .github/scripts/dev-shell.sh (used by the
             # git and Claude Code hooks) knows it need not enter it again.
             MATABAR_DEV_SHELL = "1";
