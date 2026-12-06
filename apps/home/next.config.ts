@@ -52,6 +52,9 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
   // Image optimisation needs sharp (a native module); the page has no images.
   images: {unoptimized: true},
+  // Loaded from node_modules at run time instead of bundled: bundled, the
+  // Firestore client's REST mode fails to encode writes ("toProto3JSON").
+  serverExternalPackages: ['@google-cloud/firestore'],
   poweredByHeader: false,
   headers: async () => securityHeaderRules,
   redirects: async () => [wwwRedirect, registerRedirect],
