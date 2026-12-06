@@ -3,17 +3,13 @@
 // transaction, and `create` failing on an existing document. lib/db/firestore.ts
 // and lib/db/memory.ts implement it; nothing else talks to Firestore.
 
-/** Where the profile photo comes from. */
-export type PhotoSource = 'google' | 'upload' | 'none';
-
-/** `profiles/{uid}`: what the site shows of a person, only to them. */
+/**
+ * `profiles/{uid}`: what the site shows of a person, only to them. The photo
+ * fields come with the photo (#307).
+ */
 export interface Profile {
+  /** 1 to 40 grapheme clusters, cleaned by lib/profiles. */
   displayName: string;
-  photoSource: PhotoSource;
-  /** Bumped on every photo change; part of the photo's address. */
-  photoVersion: number;
-  /** Uploads and switches to the Google photo on one UTC day (`YYYY-MM-DD`). */
-  photoChanges: {day: string; count: number};
   /** Sessions signed in before this are treated as signed out. */
   sessionsValidSince?: Date;
   createdAt: Date;
@@ -23,8 +19,8 @@ export interface Profile {
 /**
  * `profiles/{uid}` while the account is being deleted: the profile is
  * replaced by this, which holds nothing personal. `expireAt` is set only once
- * the sign-in record is gone; the TTL policy on `profiles.expireAt` removes a
- * marker the last step failed to delete.
+ * the sign-in record is gone; the app never deletes the marker, and the TTL
+ * policy on `profiles.expireAt` removes it.
  */
 export interface DeletionMarker {
   deleting: true;

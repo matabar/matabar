@@ -3,7 +3,8 @@ import Link from 'next/link';
 import {redirect} from 'next/navigation';
 
 import {documentMetadata} from '@/app/_components/document';
-import {currentUser} from '@/lib/server';
+import {signedInDestination, welcomePath} from '@/lib/account';
+import {currentAccountView} from '@/lib/server';
 import {LoginReason} from './reason';
 import {SignIn} from './sign-in';
 
@@ -23,7 +24,8 @@ export default async function LoginPage({
     typeof value === 'string' ? value : null,
     matabar.domain,
   );
-  if (await currentUser()) redirect(returnTo);
+  const destination = signedInDestination(await currentAccountView(), returnTo);
+  if (destination !== null) redirect(destination);
   const hasReturn = typeof value === 'string' && value !== '';
 
   return (
@@ -49,7 +51,7 @@ export default async function LoginPage({
         </Link>
         .
       </p>
-      <SignIn returnTo={returnTo} />
+      <SignIn returnTo={welcomePath(returnTo)} />
     </main>
   );
 }

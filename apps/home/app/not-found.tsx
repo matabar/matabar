@@ -2,7 +2,7 @@ import type {Metadata} from 'next';
 
 import {SiteShell} from '@/app/_components/site-chrome';
 import {StatusPage} from '@/app/_components/status-page';
-import {currentUser} from '@/lib/server';
+import {currentHeaderAccount} from '@/lib/server';
 
 export const metadata: Metadata = {
   title: 'Not found · matabar.online',
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
  */
 export default async function NotFound() {
   return (
-    <SiteShell user={await currentUser()}>
+    <SiteShell account={await currentHeaderAccount()}>
       <StatusPage command="cd /this-page" title="No such page">
         This address does not exist on matabar.online. It may be mistyped, or
         the page may have moved.

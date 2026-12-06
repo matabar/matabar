@@ -10,9 +10,6 @@ import {
 
 const profile = (displayName = 'Ada'): Profile => ({
   displayName,
-  photoSource: 'google',
-  photoVersion: 1,
-  photoChanges: {day: '2026-12-06', count: 0},
   createdAt: new Date('2026-12-06T10:00:00Z'),
   updatedAt: new Date('2026-12-06T10:00:00Z'),
 });
@@ -111,7 +108,7 @@ describe('in-memory transactions', () => {
       const current = (await t.profiles.get('u')) as Profile;
       // Another request writes between this read and the commit, once.
       if (runs === 1) await db.profiles.set('u', profile('Bea'));
-      t.profiles.set('u', {...current, photoVersion: current.photoVersion + 1});
+      t.profiles.set('u', {...current, updatedAt: new Date(0)});
       return current.displayName;
     });
     expect(runs).toBe(2);

@@ -130,8 +130,9 @@ region come from `env.hcl` and `region.hcl`. It manages:
     replace the database (location, type, id) fail at plan instead.
 - **TTL policies** (`google_firestore_field` with `ttl_config`), one per entry
   of the module's `ttl_fields` input. The unit sets one, on `profiles.expireAt`:
-  the marker an account deletion leaves is removed by Firestore if the app's own
-  delete fails, usually within 24 hours of `expireAt`. Indexing of the field
+  the app never deletes the marker an account deletion leaves, so Firestore
+  always removes it, usually within 24 hours of `expireAt` (see
+  [Account deletion](../apps/home.md#account-deletion)). Indexing of the field
   stays the database default.
 - **Security rules**: a ruleset from the module's `firestore.rules`, which
   denies every read and write, and the `cloud.firestore` release that points the

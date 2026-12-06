@@ -31,7 +31,12 @@ export default function Privacy() {
         </li>
         <li>
           an account id, the id of your Google account, and when the account was
-          created and last signed in.
+          created and last signed in;
+        </li>
+        <li>
+          your display name, the name the site shows for you (it starts as your
+          Google name and you can change it), with when your profile was created
+          and last changed and when you last signed out everywhere.
         </li>
       </ul>
       <p>
@@ -41,15 +46,18 @@ export default function Privacy() {
 
       <h2>Why</h2>
       <p>
-        Only to let you sign in, keep you signed in, and show your name on the
-        site. The data is not sold, shared or used for anything else.
+        Only to let you sign in, keep you signed in, and show your display name
+        to you on the site. Nobody else sees it. The data is not sold, shared or
+        used for anything else.
       </p>
 
       <h2>Where it is kept</h2>
       <p>
         Accounts are held in Google Cloud Identity Platform, which processes
-        them on the site&apos;s behalf. The site keeps no account database of
-        its own.
+        them on the site&apos;s behalf. Your display name is kept in the
+        site&apos;s own database, Google Cloud Firestore in the{' '}
+        <code>europe-west4</code> region (the Netherlands), which only the
+        site&apos;s server can read.
       </p>
 
       <h2>Server logs</h2>
@@ -75,11 +83,20 @@ export default function Privacy() {
       <h2>Deleting your account</h2>
       <p>
         Open the account page while signed in and choose{' '}
-        <strong>Delete account</strong>. Your account and the data above are
-        removed from Identity Platform at once and the cookie in that browser is
-        cleared. A session still open in another browser can no longer manage or
-        delete the account, and expires within 14 days. There is no other
-        contact address for privacy requests: deletion is self-service.
+        <strong>Delete account</strong>. The site erases your display name
+        first, then your account in Identity Platform, which signs you out
+        everywhere, and clears the cookie in that browser. If the display name
+        cannot be erased, nothing is deleted and the page asks you to try again.
+        Once it is erased, a deletion that stops part way finishes by itself the
+        next time you open a page of the site in that browser (other than the
+        docs), or with the button on the account page. The site erases your data
+        at once, its own recovery copies expire within 7 days, and Google Cloud
+        then removes it from its systems under its{' '}
+        <a href="https://docs.cloud.google.com/security/deletion">
+          deletion terms
+        </a>
+        . There is no other contact address for privacy requests: deletion is
+        self-service.
       </p>
 
       <h2>Changes</h2>

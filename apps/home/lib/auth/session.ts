@@ -1,9 +1,8 @@
-// The login and logout logic and the revocation check, independent of Next.js so the
-// tests can call it with plain Requests. app/api/*/route.ts wire it up.
+// The login logic and the revocation check, independent of Next.js so the
+// tests can call it with plain Requests. app/api/session/route.ts wires it up;
+// logging out is in lib/account, because it writes the profile.
 import {
   clearedLegacySessionCookie,
-  clearedSessionCookie,
-  safeReturnUrl,
   SESSION_MAX_AGE_SECONDS,
   sessionCookie,
   verifySessionCookie,
@@ -128,43 +127,6 @@ export async function createSession(
     status: 204,
     headers: withCookies(deps.domain, sessionCookie(cookie)),
   });
-}
-
-/**
- * POST /api/logout (a form): revokes the user's sessions everywhere, clears
- * the cookie, and sends the browser to the checked `return` address.
- */
-export async function logout(
-  request: Request,
-  deps: SessionDeps,
-): Promise<Response> {
-  const log = deps.log ?? console.warn;
-  if (!isSameOrigin(request, deps.origin))
-    return text(403, 'cross-site request');
-
-  let returnTo: string | null = null;
-  try {
-    const value = (await request.formData()).get('return');
-    returnTo = typeof value === 'string' ? value : null;
-  } catch {
-    // No form body: fall back to the home page.
-  }
-
-  const user = await deps.auth.getUser(request);
-  if (user) {
-    try {
-      await deps.toolkit.revokeSessions(user.uid);
-    } catch (error) {
-      // The cookie is cleared regardless; other sessions expire on their own.
-      log(
-        `logout: ${error instanceof IdentityToolkitError ? error.message : 'unexpected error'}`,
-      );
-    }
-  }
-
-  const headers = withCookies(deps.domain, clearedSessionCookie());
-  headers.set('location', safeReturnUrl(returnTo, deps.domain));
-  return new Response(null, {status: 303, headers});
 }
 
 /**

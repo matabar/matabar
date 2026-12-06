@@ -1,5 +1,6 @@
-import type {User} from '../../lib/auth';
 import Link from 'next/link';
+
+import type {HeaderAccount} from '../../lib/account';
 
 import {ThemeSwitch} from './theme-switch';
 
@@ -10,10 +11,13 @@ const link = `${item} text-primary`;
 
 /**
  * The header of every site page: skip link, the home mark, and one
- * navigation with the docs, the theme switch and the account state. The
- * docs at /docs have their own header (Fumadocs) with the same links.
+ * navigation with the docs, the theme switch and the account state: the
+ * display name linked to the account page ("Account" before the welcome step
+ * sets one), or "Sign in". A name shows in its own direction (`dir="auto"`),
+ * so a Hebrew name reads right to left. The docs at /docs have their own
+ * header (Fumadocs) with the same links.
  */
-export function SiteHeader({user}: {user: User | null}) {
+export function SiteHeader({account}: {account: HeaderAccount | null}) {
   return (
     <>
       <a
@@ -31,15 +35,17 @@ export function SiteHeader({user}: {user: User | null}) {
             Docs
           </Link>
           <ThemeSwitch className={`${item} cursor-pointer text-primary`} />
-          {user ? (
-            <>
-              <span>
-                Signed in as <strong>{user.name ?? user.email ?? 'you'}</strong>
-              </span>
-              <Link href="/account" className={link}>
-                Account
-              </Link>
-            </>
+          {account ? (
+            <Link
+              href="/account"
+              className={`${link} max-w-[24ch] [overflow-wrap:anywhere]`}
+            >
+              {account.displayName === null ? (
+                'Account'
+              ) : (
+                <bdi dir="auto">{account.displayName}</bdi>
+              )}
+            </Link>
           ) : (
             <Link href="/login" className={link}>
               Sign in
@@ -67,15 +73,15 @@ export function SiteFooter() {
 
 /** The page frame: header, content, footer. Shared by the (site) layout and the 404 page. */
 export function SiteShell({
-  user,
+  account,
   children,
 }: {
-  user: User | null;
+  account: HeaderAccount | null;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex min-h-svh flex-col py-2">
-      <SiteHeader user={user} />
+      <SiteHeader account={account} />
       <div className="flex flex-1 flex-col">{children}</div>
       <SiteFooter />
     </div>

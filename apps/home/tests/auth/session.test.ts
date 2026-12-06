@@ -1,11 +1,5 @@
-import {beforeAll, describe, expect, test} from 'bun:test';
-import {
-  createAuth,
-  LEGACY_SESSION_COOKIE_NAME,
-  SESSION_COOKIE_NAME,
-  type KeyResolver,
-} from '../../lib/auth';
-import {generateKeyPair, SignJWT, type CryptoKey} from 'jose';
+import {describe, expect, test} from 'bun:test';
+import {SESSION_COOKIE_NAME} from '../../lib/auth';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 
@@ -13,98 +7,27 @@ import {devUser} from '../../lib/server';
 import {
   identityToolkit,
   IdentityToolkitError,
-  type IdentityToolkit,
-  type UserRecord,
 } from '../../lib/identity-toolkit';
-import {deleteAccount, type AccountDeps} from '../../lib/account';
-import {memoryDatabase} from '../../lib/db/memory';
+import {deleteAccount, signOut} from '../../lib/account';
 import {
   createSession,
   currentUnrevokedUser,
-  logout,
   SIGN_IN_MAX_AGE_SECONDS,
 } from '../../lib/auth/session';
-
-const projectId = 'matabar-online-prod';
-const domain = 'matabar.online';
-const origin = 'https://matabar.online';
-const NOW = new Date('2026-12-03T12:00:00Z');
-const nowSeconds = Math.floor(NOW.getTime() / 1000);
-
-let privateKey: CryptoKey;
-let keys: KeyResolver;
-
-beforeAll(async () => {
-  const pair = await generateKeyPair('RS256');
-  privateKey = pair.privateKey;
-  keys = async ({kid}) => (kid === 'k' ? pair.publicKey : undefined);
-});
-
-/** A session cookie as Identity Platform would issue it, signed with the test key. */
-function sessionCookieFor(authTime: number, uid = 'uid-1') {
-  return new SignJWT({
-    auth_time: authTime,
-    name: 'Test Person',
-    email: 'person@example.com',
-  })
-    .setProtectedHeader({alg: 'RS256', kid: 'k'})
-    .setIssuer(`https://session.firebase.google.com/${projectId}`)
-    .setAudience(projectId)
-    .setSubject(uid)
-    .setIssuedAt(nowSeconds)
-    .setExpirationTime(nowSeconds + 14 * 24 * 3600)
-    .sign(privateKey);
-}
-
-interface FakeToolkit extends IdentityToolkit {
-  created: string[];
-  revoked: string[];
-  deleted: string[];
-  record: UserRecord | null;
-}
-
-function fakeToolkit(issue: () => Promise<string>): FakeToolkit {
-  const toolkit: FakeToolkit = {
-    created: [],
-    revoked: [],
-    deleted: [],
-    record: {disabled: false},
-    async createSessionCookie(idToken) {
-      toolkit.created.push(idToken);
-      return issue();
-    },
-    async revokeSessions(uid) {
-      toolkit.revoked.push(uid);
-    },
-    async lookupUser() {
-      return toolkit.record;
-    },
-    async deleteUser(uid) {
-      toolkit.deleted.push(uid);
-    },
-  };
-  return toolkit;
-}
-
-function deps(toolkit: IdentityToolkit, logs: string[] = []): AccountDeps {
-  return {
-    db: memoryDatabase(),
-    origin,
-    domain,
-    projectId,
-    keys,
-    auth: createAuth({keys, currentDate: () => NOW}),
-    toolkit,
-    now: () => NOW,
-    log: message => logs.push(message),
-  };
-}
-
-/** The pre-#301 cookie, expired on the domain it was set for. */
-const legacyCleared = `${LEGACY_SESSION_COOKIE_NAME}=; Domain=matabar.online; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
-
-/** The response's `Set-Cookie` header lines. */
-const setCookies = (response: Response) => response.headers.getSetCookie();
+import {
+  deps,
+  fakeToolkit,
+  formPost,
+  legacyCleared,
+  NOW,
+  nowSeconds,
+  origin,
+  projectId,
+  sessionCleared,
+  sessionCookieFor,
+  setCookies,
+  withCookie,
+} from '../account/fixture';
 
 const post = (body: unknown, headers: Record<string, string> = {}) =>
   new Request(`${origin}/api/session`, {
@@ -141,7 +64,7 @@ describe('POST /api/session', () => {
   });
 
   test('rejects a cross-site or origin-less request before calling Google', async () => {
-    const toolkit = fakeToolkit(async () => 'unused');
+    const toolkit = fakeToolkit();
     for (const headers of [
       {origin: 'https://evil.example'},
       {origin: 'https://app.matabar.online'},
@@ -163,7 +86,7 @@ describe('POST /api/session', () => {
   });
 
   test('rejects a body that is not JSON with an ID token', async () => {
-    const toolkit = fakeToolkit(async () => 'unused');
+    const toolkit = fakeToolkit();
     expect(
       (
         await createSession(
@@ -241,31 +164,21 @@ describe('POST /api/session', () => {
 const logoutRequest = (
   fields: Record<string, string>,
   headers: Record<string, string> = {},
-) =>
-  new Request(`${origin}/api/logout`, {
-    method: 'POST',
-    headers: {origin, ...headers},
-    body: new URLSearchParams(fields),
-  });
+) => formPost('/api/logout', fields, headers);
 
 describe('POST /api/logout', () => {
-  test("revokes the user's sessions, clears both cookies and returns to a checked address", async () => {
+  test("revokes the user's sessions, clears both cookies and the cache, and returns to a checked address", async () => {
     const cookie = await sessionCookieFor(nowSeconds - 60, 'uid-9');
-    const toolkit = fakeToolkit(async () => 'unused');
-    const response = await logout(
-      logoutRequest(
-        {return: 'https://matabar.online/x'},
-        {cookie: `${SESSION_COOKIE_NAME}=${cookie}`},
-      ),
+    const toolkit = fakeToolkit();
+    const response = await signOut(
+      logoutRequest({return: 'https://matabar.online/x'}, withCookie(cookie)),
       deps(toolkit),
     );
     expect(response.status).toBe(303);
     expect(response.headers.get('location')).toBe('https://matabar.online/x');
-    expect(setCookies(response)).toEqual([
-      `${SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
-      legacyCleared,
-    ]);
+    expect(setCookies(response)).toEqual([sessionCleared, legacyCleared]);
     expect(toolkit.revoked).toEqual(['uid-9']);
+    expect(response.headers.get('clear-site-data')).toBe('"cache"');
   });
 
   test('never redirects to another host, subdomains included', async () => {
@@ -275,17 +188,17 @@ describe('POST /api/logout', () => {
       'https://matabar.online.evil.example/',
       'https://app.matabar.online/x',
     ]) {
-      const response = await logout(
+      const response = await signOut(
         logoutRequest({return: target}),
-        deps(fakeToolkit(async () => 'unused')),
+        deps(fakeToolkit()),
       );
       expect(response.headers.get('location')).toBe('https://matabar.online/');
     }
   });
 
   test('rejects a cross-site request and keeps the session', async () => {
-    const toolkit = fakeToolkit(async () => 'unused');
-    const response = await logout(
+    const toolkit = fakeToolkit();
+    const response = await signOut(
       logoutRequest({}, {origin: 'https://evil.example'}),
       deps(toolkit),
     );
@@ -296,19 +209,16 @@ describe('POST /api/logout', () => {
 
   test('still clears the cookie when revocation fails', async () => {
     const cookie = await sessionCookieFor(nowSeconds - 60);
-    const toolkit = fakeToolkit(async () => 'unused');
+    const toolkit = fakeToolkit();
     toolkit.revokeSessions = async () => {
       throw new IdentityToolkitError('revokeSessions', 503);
     };
-    const response = await logout(
-      logoutRequest({}, {cookie: `${SESSION_COOKIE_NAME}=${cookie}`}),
+    const response = await signOut(
+      logoutRequest({}, withCookie(cookie)),
       deps(toolkit, []),
     );
     expect(response.status).toBe(303);
-    expect(setCookies(response)).toEqual([
-      `${SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
-      legacyCleared,
-    ]);
+    expect(setCookies(response)).toEqual([sessionCleared, legacyCleared]);
   });
 });
 
@@ -388,24 +298,15 @@ describe('development user', () => {
   });
 });
 
-const withCookie = (cookie: string) => ({
-  cookie: `${SESSION_COOKIE_NAME}=${cookie}`,
-});
-
 const deleteRequest = (
   fields: Record<string, string>,
   headers: Record<string, string> = {},
-) =>
-  new Request(`${origin}/api/account/delete`, {
-    method: 'POST',
-    headers: {origin, ...headers},
-    body: new URLSearchParams(fields),
-  });
+) => formPost('/api/account/delete', fields, headers);
 
 describe('revocation check', () => {
   test('accepts a session signed in after the last revocation', async () => {
     const cookie = await sessionCookieFor(nowSeconds - 60);
-    const toolkit = fakeToolkit(async () => 'unused');
+    const toolkit = fakeToolkit();
     toolkit.record = {validSince: nowSeconds - 60, disabled: false};
     const request = new Request(origin, {headers: withCookie(cookie)});
     expect((await currentUnrevokedUser(request, deps(toolkit)))?.uid).toBe(
@@ -421,7 +322,7 @@ describe('revocation check', () => {
       {disabled: true},
       null,
     ]) {
-      const toolkit = fakeToolkit(async () => 'unused');
+      const toolkit = fakeToolkit();
       toolkit.record = record;
       expect(await currentUnrevokedUser(request, deps(toolkit))).toBeNull();
     }
@@ -431,7 +332,7 @@ describe('revocation check', () => {
 describe('POST /api/account/delete', () => {
   test('deletes the user, clears the cookie and goes home', async () => {
     const cookie = await sessionCookieFor(nowSeconds - 60, 'uid-7');
-    const toolkit = fakeToolkit(async () => 'unused');
+    const toolkit = fakeToolkit();
     const response = await deleteAccount(
       deleteRequest({confirm: 'delete'}, withCookie(cookie)),
       deps(toolkit),
@@ -446,7 +347,7 @@ describe('POST /api/account/delete', () => {
 
   test('a revoked session cannot delete: it only loses its cookie', async () => {
     const cookie = await sessionCookieFor(nowSeconds - 60);
-    const toolkit = fakeToolkit(async () => 'unused');
+    const toolkit = fakeToolkit();
     toolkit.record = {validSince: nowSeconds, disabled: false};
     const response = await deleteAccount(
       deleteRequest({confirm: 'delete'}, withCookie(cookie)),
@@ -462,7 +363,7 @@ describe('POST /api/account/delete', () => {
 
   test("needs the confirmation, a signed-in session and the site's origin", async () => {
     const cookie = await sessionCookieFor(nowSeconds - 60);
-    const toolkit = fakeToolkit(async () => 'unused');
+    const toolkit = fakeToolkit();
     expect(
       (
         await deleteAccount(
@@ -492,7 +393,7 @@ describe('POST /api/account/delete', () => {
   test('reports a failure without deleting or logging personal data', async () => {
     const cookie = await sessionCookieFor(nowSeconds - 60);
     const logs: string[] = [];
-    const toolkit = fakeToolkit(async () => 'unused');
+    const toolkit = fakeToolkit();
     toolkit.lookupUser = async () => {
       throw new IdentityToolkitError('lookupUser', 503);
     };
@@ -509,7 +410,7 @@ describe('POST /api/account/delete', () => {
   test('reports a failed deletion as possibly incomplete and keeps the cookie', async () => {
     const cookie = await sessionCookieFor(nowSeconds - 60, 'uid-8');
     const logs: string[] = [];
-    const toolkit = fakeToolkit(async () => 'unused');
+    const toolkit = fakeToolkit();
     const looked: string[] = [];
     toolkit.lookupUser = async uid => {
       looked.push(uid);
@@ -534,7 +435,7 @@ describe('POST /api/account/delete', () => {
 
   test('finishes when a failed call had deleted the user, and on a retry', async () => {
     const cookie = await sessionCookieFor(nowSeconds - 60, 'uid-9');
-    const toolkit = fakeToolkit(async () => 'unused');
+    const toolkit = fakeToolkit();
     let gone = false;
     let failures = 1;
     toolkit.lookupUser = async () => (gone ? null : {disabled: false});
@@ -554,7 +455,7 @@ describe('POST /api/account/delete', () => {
     expect(gone).toBe(true);
 
     // A call that timed out after Google deleted the user still finishes.
-    const timedOut = fakeToolkit(async () => 'unused');
+    const timedOut = fakeToolkit();
     let deleted = false;
     timedOut.lookupUser = async () => (deleted ? null : {disabled: false});
     timedOut.deleteUser = async () => {

@@ -1,8 +1,8 @@
-import {sessionDeps} from '../../../lib/server';
-import {logout} from '../../../lib/auth/session';
+import {accountDeps} from '../../../lib/server';
+import {signOut} from '../../../lib/account';
 
 export const dynamic = 'force-dynamic';
 
 export function POST(request: Request): Promise<Response> {
-  return logout(request, sessionDeps);
+  return signOut(request, accountDeps);
 }
