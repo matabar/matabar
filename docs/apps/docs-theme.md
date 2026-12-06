@@ -35,8 +35,8 @@ quickly.
 
 The site switches with a `.dark` class on `<html>`, set by `next-themes` through
 Fumadocs' `RootProvider` in the root layout (`attribute: class`, default
-`system`). The `prefers-color-scheme` media query in `apps/home/app/theme.css`
-goes, and so does its `color-scheme: light dark` line: `next-themes` sets
+`system`). The `prefers-color-scheme` media query that used to set the theme
+is gone, and so is its `color-scheme: light dark` line: `next-themes` sets
 `color-scheme` from the chosen theme, so native controls and scrollbars follow
 the switch. Visitors get a light, dark and system switch in the site header and
 in the docs sidebar; the default stays the system setting. Fumadocs'
