@@ -54,6 +54,8 @@ export interface AccountDeps extends SessionDeps {
   db: Database;
   /** The Google photo fetch; tests pass a fake fetch and a short timeout. */
   googlePhoto?: GooglePhotoOptions;
+  /** How long an upload's body may take; tests pass a short one. */
+  uploadTimeoutMs?: number;
   /** `encodePhoto` of lib/photos, loaded on first use; tests pass their own. */
   encodePhoto?: (bytes: Uint8Array) => Promise<Uint8Array>;
 }
@@ -121,7 +123,8 @@ type AccountHandler<Body> = (
 ) => Promise<Response>;
 
 /**
- * The checks of every account POST after its body is read: a deletion that
+ * The checks of every account POST, given its form once read (an upload runs
+ * them before reading its body, with no form): a deletion that
  * is still running (any request of its account finishes it), then
  * `currentUnrevokedUser`, so a revoked, disabled or deleted account's cookie
  * changes nothing, and a session signed out everywhere through the profile is
@@ -549,6 +552,9 @@ const UPLOAD_ERRORS: Record<UploadErrorReason, string> = {
   missing: 'photo-missing',
   heic: 'photo-heic',
   type: 'photo-type',
+  slow: 'photo-slow',
+  // Nobody is left to read it; the browser shows its own error.
+  aborted: 'photo-missing',
 };
 
 /** The account page's error code for each photo the pipeline refused. */
@@ -612,7 +618,7 @@ async function storeUpload(
   user: User,
   deps: AccountDeps,
 ): Promise<Response> {
-  const upload = await readUpload(request);
+  const upload = await readUpload(request, deps.uploadTimeoutMs);
   if (!upload.ok) {
     logOf(deps)(`photo upload: ${upload.reason}`);
     return photoResult(deps, `error=${UPLOAD_ERRORS[upload.reason]}`);

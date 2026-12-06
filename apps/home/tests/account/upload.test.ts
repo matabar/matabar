@@ -340,6 +340,62 @@ describe('uploads in flight are limited per instance', () => {
     expect(location(after)).toBe('/account?saved=photo#photo');
   });
 
+  /** A multipart upload request whose body is `body`, sent without a length. */
+  const streamed = async (body: ReadableStream<Uint8Array>) =>
+    new Request(`${origin}/api/account/photo`, {
+      method: 'POST',
+      headers: {
+        origin,
+        ...(await browser()),
+        'content-type': 'multipart/form-data; boundary=x-boundary',
+      },
+      body,
+      // @ts-expect-error: a streamed request body needs `duplex`.
+      duplex: 'half',
+    });
+
+  test('a body that trickles in gives its place up at the deadline', async () => {
+    const {db, d, logs, profile} = world();
+    await seed(db, profile);
+    const trickle = () =>
+      new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          await new Promise(resolve => setTimeout(resolve, 10));
+          controller.enqueue(new Uint8Array(1));
+        },
+      });
+    const quick = {...d, uploadTimeoutMs: 50};
+    const slow = await Promise.all(
+      Array.from({length: MAX_UPLOADS_IN_FLIGHT}, async () =>
+        uploadAccountPhoto(await streamed(trickle()), quick),
+      ),
+    );
+    for (const response of slow)
+      expect(location(response)).toBe('/account?error=photo-slow#photo');
+    expect(logs).toContain('photo upload: slow');
+    const after = await uploadAccountPhoto(await uploadPost(JPEG), d);
+    expect(location(after)).toBe('/account?saved=photo#photo');
+  });
+
+  test('a browser that stops sending is no 502 and gives its place back', async () => {
+    const {db, d, logs, profile} = world();
+    await seed(db, profile);
+    for (let i = 0; i <= MAX_UPLOADS_IN_FLIGHT; i++) {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(4));
+          controller.error(new Error('connection reset'));
+        },
+      });
+      const response = await uploadAccountPhoto(await streamed(body), d);
+      expect(response.status).toBe(303);
+    }
+    expect(logs).toContain('photo upload: aborted');
+    expect(logs.some(line => line.startsWith('account:'))).toBe(false);
+    const after = await uploadAccountPhoto(await uploadPost(JPEG), d);
+    expect(location(after)).toBe('/account?saved=photo#photo');
+  });
+
   test('a refused upload gives its place back', async () => {
     const {db, d, profile} = world();
     await seed(db, profile);

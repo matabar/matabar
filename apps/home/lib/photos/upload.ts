@@ -106,7 +106,11 @@ export type UploadErrorReason =
   /** A HEIC or HEIF photo. */
   | 'heic'
   /** Not a JPEG, PNG or WebP by its first bytes. */
-  | 'type';
+  | 'type'
+  /** The body did not arrive within {@link UPLOAD_READ_TIMEOUT_MS}. */
+  | 'slow'
+  /** Reading the body failed: the browser stopped sending. */
+  | 'aborted';
 
 export type UploadResult =
   | {ok: true; bytes: Uint8Array; kind: Exclude<ImageKind, 'heic'>}
@@ -123,30 +127,55 @@ export function declaresTooMuch(request: Request): boolean {
 }
 
 /**
- * Reads the body up to `limit` bytes; null once it goes over, and the rest is
- * cancelled unread.
+ * The longest the whole body may take to arrive: 10 MiB at about 1 Mbit/s. An
+ * upload holds one of the {@link MAX_UPLOADS_IN_FLIGHT} places while it is
+ * read, so a body that trickles in gives its place up here.
+ */
+export const UPLOAD_READ_TIMEOUT_MS = 90_000;
+
+export type ReadResult =
+  | {ok: true; bytes: Uint8Array<ArrayBuffer>}
+  /** Over the limit, too slow, or the read failed (the browser went away). */
+  | {ok: false; reason: 'too-big' | 'slow' | 'aborted'};
+
+/**
+ * Reads the body up to `limit` bytes within `timeoutMs` for the whole read.
+ * Past either, or when a read fails, the rest is cancelled unread. Never
+ * throws.
  */
 export async function readAtMost(
   body: ReadableStream<Uint8Array> | null,
   limit: number,
-): Promise<Uint8Array<ArrayBuffer> | null> {
-  if (body === null) return new Uint8Array();
+  timeoutMs = UPLOAD_READ_TIMEOUT_MS,
+): Promise<ReadResult> {
+  if (body === null) return {ok: true, bytes: new Uint8Array()};
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];
   let length = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<'slow'>(resolve => {
+    timer = setTimeout(() => resolve('slow'), timeoutMs);
+  });
+  const stop = async (reason: 'too-big' | 'slow' | 'aborted') => {
+    await reader.cancel().catch(() => undefined);
+    return {ok: false, reason} as const;
+  };
   try {
     for (;;) {
-      const {done, value} = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > limit) {
-        await reader.cancel().catch(() => undefined);
-        return null;
+      let next: Awaited<ReturnType<typeof reader.read>> | 'slow';
+      try {
+        next = await Promise.race([reader.read(), deadline]);
+      } catch {
+        return await stop('aborted');
       }
-      chunks.push(value);
+      if (next === 'slow') return await stop('slow');
+      if (next.done) break;
+      length += next.value.byteLength;
+      if (length > limit) return await stop('too-big');
+      chunks.push(next.value);
     }
   } finally {
-    reader.releaseLock();
+    clearTimeout(timer);
   }
   const bytes = new Uint8Array(length);
   let offset = 0;
@@ -154,7 +183,7 @@ export async function readAtMost(
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return bytes;
+  return {ok: true, bytes};
 }
 
 /**
@@ -186,11 +215,15 @@ export async function discardBody(
 
 /**
  * Reads the photo of an upload form: refuses a declared length over the
- * limit before reading, stops reading at the limit, then takes the
+ * limit before reading, stops reading at the limit or the deadline, then
+ * takes the
  * {@link UPLOAD_FIELD} file and checks its first bytes. The multipart form is
  * parsed only once the whole body is in memory and under the limit.
  */
-export async function readUpload(request: Request): Promise<UploadResult> {
+export async function readUpload(
+  request: Request,
+  timeoutMs = UPLOAD_READ_TIMEOUT_MS,
+): Promise<UploadResult> {
   if (declaresTooMuch(request)) {
     await request.body?.cancel().catch(() => undefined);
     return {ok: false, reason: 'too-big'};
@@ -200,8 +233,9 @@ export async function readUpload(request: Request): Promise<UploadResult> {
     await discardBody(request.body);
     return {ok: false, reason: 'missing'};
   }
-  const body = await readAtMost(request.body, MAX_UPLOAD_BODY_BYTES);
-  if (body === null) return {ok: false, reason: 'too-big'};
+  const read = await readAtMost(request.body, MAX_UPLOAD_BODY_BYTES, timeoutMs);
+  if (!read.ok) return read;
+  const body = read.bytes;
 
   let file: FormDataEntryValue | null;
   try {

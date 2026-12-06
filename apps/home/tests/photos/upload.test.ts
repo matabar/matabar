@@ -70,13 +70,50 @@ describe('the body limit', () => {
         cancelled = true;
       },
     });
-    expect(await readAtMost(body, 10)).toBeNull();
+    expect(await readAtMost(body, 10)).toEqual({ok: false, reason: 'too-big'});
     expect(cancelled).toBe(true);
   });
 
   test('a body within the limit is read whole', async () => {
     const body = new Response(bytes(1, 2, 3, 4, 5)).body;
-    expect(await readAtMost(body, 5)).toEqual(bytes(1, 2, 3, 4, 5));
-    expect(await readAtMost(null, 5)).toEqual(new Uint8Array());
+    expect(await readAtMost(body, 5)).toEqual({
+      ok: true,
+      bytes: bytes(1, 2, 3, 4, 5),
+    });
+    expect(await readAtMost(null, 5)).toEqual({
+      ok: true,
+      bytes: new Uint8Array(),
+    });
+  });
+
+  test('a body that trickles in past the deadline is cancelled', async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        await new Promise(resolve => setTimeout(resolve, 10));
+        controller.enqueue(new Uint8Array(1));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    expect(await readAtMost(body, 1000, 50)).toEqual({
+      ok: false,
+      reason: 'slow',
+    });
+    expect(cancelled).toBe(true);
+  });
+
+  test('a read that fails (the browser went away) is its own refusal', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(4));
+        controller.error(new Error('connection reset'));
+      },
+    });
+    expect(await readAtMost(body, 1000)).toEqual({
+      ok: false,
+      reason: 'aborted',
+    });
   });
 });

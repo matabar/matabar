@@ -274,6 +274,7 @@ describe('the account page photo section', () => {
       ],
       ['photo-unreadable', /could not be read/],
       ['photo-busy', /busy with other photos/],
+      ['photo-slow', /took too long/],
     ];
     for (const [code, text] of messages) {
       expect(photoError(code)).toBe(code);

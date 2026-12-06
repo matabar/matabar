@@ -21,6 +21,7 @@ const PHOTO_ERRORS = [
   'photo-pixels',
   'photo-unreadable',
   'photo-busy',
+  'photo-slow',
 ] as const;
 
 export type PhotoError = (typeof PHOTO_ERRORS)[number];
@@ -42,6 +43,8 @@ const ERRORS: Record<PhotoError, string> = {
     'That photo could not be read (it may be damaged), so nothing changed.',
   'photo-busy':
     'The site is busy with other photos right now, so nothing changed. Try again in a moment.',
+  'photo-slow':
+    'The upload took too long, so nothing changed. Try again on a faster connection, or with a smaller photo.',
 };
 
 const SAVED: Record<PhotoSaved, string> = {
