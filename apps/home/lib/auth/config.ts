@@ -1,8 +1,11 @@
-/** Where the shared login lives and which project issues the session cookie. */
+/** Where the login lives and which project issues the session cookie. */
 export interface AuthConfig {
   /** GCP project that runs Identity Platform; the cookie's audience. */
   projectId: string;
-  /** The site's host: the cookie is host-only on it, and return addresses must be on it. */
+  /**
+   * The site's host: the cookie is host-only on it, and return addresses must
+   * be on it.
+   */
   domain: string;
   /** Absolute address of the login page. */
   loginUrl: string;

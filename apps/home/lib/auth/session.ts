@@ -1,5 +1,5 @@
-// The login, logout and account deletion logic, independent of Next.js so the tests
-// can call it with plain Requests. app/api/*/route.ts wire it up.
+// The login, logout and account deletion logic, independent of Next.js so the
+// tests can call it with plain Requests. app/api/*/route.ts wire it up.
 import {
   clearedLegacySessionCookie,
   clearedSessionCookie,

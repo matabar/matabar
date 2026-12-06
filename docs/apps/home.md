@@ -192,8 +192,8 @@ package again.
 
 - **Revocation.** Local verification cannot see that a session was revoked until
   the cookie expires. Logging out revokes all of the user's sessions
-  (`validSince`), but other readers keep accepting their cookies until they
-  expire. Before a sensitive action, check revocation server-side:
+  (`validSince`), but this app keeps accepting a copied cookie until it expires.
+  Before a sensitive action, check revocation server-side:
   `currentUnrevokedUser` in `lib/auth/session.ts` does this before deleting an
   account (its runtime account has the custom role `homeAuthUsers`).
 - **Cookie tossing.** The `__Host-` prefix makes browsers refuse the name with a
