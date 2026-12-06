@@ -278,13 +278,14 @@ resource "google_service_account_iam_member" "deploy_wif" {
 }
 
 # Runtime identity of the app (the Cloud Run service runs as it). It is created
-# here, holding only the homeAuthUsers role below, so the apply and deploy identities can be allowed to act
-# as this one account only instead of every service account in the project.
+# here, holding only the homeAuthUsers role and the conditional Firestore grant
+# below, so the apply and deploy identities can be allowed to act as this one
+# account only instead of every service account in the project.
 resource "google_service_account" "runtime" {
   project      = var.project_id
   account_id   = var.runtime_service_account_id
   display_name = "Cloud Run runtime of the home app"
-  description  = "The identity the home Cloud Run service runs as. Holds only the homeAuthUsers custom role."
+  description  = "The identity the home Cloud Run service runs as. Holds only the homeAuthUsers custom role and roles/datastore.user on the (default) Firestore database."
 }
 
 resource "google_service_account_iam_member" "runtime_user_apply" {
@@ -307,7 +308,7 @@ resource "google_project_iam_custom_role" "plan_run_reader" {
   project     = var.project_id
   role_id     = "planRunReader"
   title       = "Plan reader for Cloud Run units"
-  description = "Read-only permissions for plans that the predefined viewer roles lack (Cloud Run, Artifact Registry, Identity Platform configuration, Firebase Hosting site, enabled API list). Granted to the plan service account only."
+  description = "Read-only permissions for plans that the predefined viewer roles lack (Cloud Run, Artifact Registry, Identity Platform configuration, Firebase Hosting site, enabled API list, Firestore database and field metadata, Firebase rules). Granted to the plan service account only."
   permissions = var.plan_extra_permissions
 }
 
@@ -333,6 +334,53 @@ resource "google_project_iam_member" "runtime_auth_users" {
   project = var.project_id
   role    = google_project_iam_custom_role.runtime_auth_users.id
   member  = "serviceAccount:${google_service_account.runtime.email}"
+}
+
+# Accounts (#298, #302): the app reads and writes its documents in the
+# Firestore (default) database with the Cloud Run metadata credentials. The
+# condition limits the grant to that one database, so a later database gets no
+# access by default. Project IAM stays in this bootstrap unit: the CI apply
+# identity cannot set project IAM.
+resource "google_project_iam_member" "runtime_firestore_user" {
+  project = var.project_id
+  role    = "roles/datastore.user"
+  member  = "serviceAccount:${google_service_account.runtime.email}"
+
+  condition {
+    title       = "one-firestore-database"
+    description = "Only the ${var.firestore_database_id} Firestore database."
+    expression  = "resource.name == \"projects/${var.project_id}/databases/${var.firestore_database_id}\""
+  }
+}
+
+# Apply identity for the firestore unit (#303): the database, its TTL field
+# policies and the security rules releases, never documents. It has
+# datastore.databases.getMetadata, not datastore.databases.get (which starts
+# transactions), and no entity, export, import, bulk-delete, clone or
+# database-delete permission: the unit abandons the database on destroy.
+resource "google_project_iam_custom_role" "firestore_config_admin" {
+  project     = var.project_id
+  role_id     = "firestoreConfigAdmin"
+  title       = "Firestore configuration admin"
+  description = "Create and update Firestore databases, their TTL field policies and Firebase security rules releases; cannot read, write or delete documents or delete a database. Granted to the apply service account only."
+  permissions = var.firestore_config_permissions
+}
+
+# A new custom role is not usable in a binding for a short while (#121): wait
+# before binding it, so the owner's apply converges in one run. Replaced (and
+# waits again) only if the role is recreated.
+resource "time_sleep" "firestore_role_propagation" {
+  create_duration = "60s"
+
+  triggers = {
+    firestore_config_admin = google_project_iam_custom_role.firestore_config_admin.id
+  }
+}
+
+resource "google_project_iam_member" "apply_firestore_config" {
+  project = var.project_id
+  role    = time_sleep.firestore_role_propagation.triggers["firestore_config_admin"]
+  member  = "serviceAccount:${google_service_account.apply.email}"
 }
 
 # Apply identity for the identity-platform unit (#67): the configuration, the
