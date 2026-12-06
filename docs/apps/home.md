@@ -461,8 +461,10 @@ in `lib/photos/upload.ts`. In order:
    format) get their own message, and anything else is refused.
 6. **Framing.** The cropper's fields, all of them or none
    ([Cropping and turning](#cropping-and-turning)): none (an upload without
-   JavaScript) means the centre square; some missing, or any that is not a whole
-   decimal number or a quarter turn, is refused with `photo-framing`.
+   JavaScript) means the centre square; some missing, any sent twice or as a
+   file, any that is not a whole decimal number up to 1e9, or a turn that is not
+   a quarter turn is refused with `photo-framing`. Values up to 1e9 outside the
+   photo are clamped at the encode.
 7. **Encode.** `encodePhoto` with that framing or the centre square
    ([Profile photos](#profile-photos)): its 25-megapixel limit and its loader
    block apply as to any photo, and nothing of the file but pixels is kept.

@@ -87,9 +87,10 @@ const clamp = (value: number, low: number, high: number) =>
 /**
  * The framing fields of an upload form: null when none is sent (an upload
  * without JavaScript, which gets the centre square), 'invalid' when some are
- * missing or any is not a whole decimal number, or `rotate` is not 0, 90, 180
- * or 270. Numbers out of the photo's range are left to {@link resolveFraming},
- * which clamps them.
+ * missing, any is sent twice or as a file, any is not a whole decimal number
+ * of at most 10 digits and at most 1e9, or `rotate` is not 0, 90, 180 or 270.
+ * Values up to 1e9 that fall outside the photo are left to
+ * {@link resolveFraming}, which clamps them.
  */
 export function parseFraming(form: FormData): Framing | null | 'invalid' {
   const raw = Object.values(FRAMING_FIELDS).map(name => form.getAll(name));
