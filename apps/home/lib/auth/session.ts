@@ -1,6 +1,7 @@
-// The login, logout and "who am I" logic, independent of Next.js so the tests
+// The login, logout and account deletion logic, independent of Next.js so the tests
 // can call it with plain Requests. app/api/*/route.ts wire it up.
 import {
+  clearedLegacySessionCookie,
   clearedSessionCookie,
   safeReturnUrl,
   SESSION_MAX_AGE_SECONDS,
@@ -41,6 +42,17 @@ const text = (status: number, message: string, headers: HeadersInit = {}) =>
       ...headers,
     },
   });
+
+/**
+ * Headers with `set-cookie` values, one header line each, plus no-store. Every
+ * response that sets or clears the session also expires the pre-#301 cookie.
+ */
+function withCookies(domain: string, ...cookies: string[]): Headers {
+  const headers = new Headers(noStore);
+  for (const cookie of [...cookies, clearedLegacySessionCookie(domain)])
+    headers.append('set-cookie', cookie);
+  return headers;
+}
 
 /**
  * True when the request comes from a page on `origin`. Browsers send `Origin`
@@ -109,10 +121,7 @@ export async function createSession(
 
   return new Response(null, {
     status: 204,
-    headers: {
-      ...noStore,
-      'set-cookie': sessionCookie(cookie, {domain: deps.domain}),
-    },
+    headers: withCookies(deps.domain, sessionCookie(cookie)),
   });
 }
 
@@ -148,14 +157,9 @@ export async function logout(
     }
   }
 
-  return new Response(null, {
-    status: 303,
-    headers: {
-      ...noStore,
-      location: safeReturnUrl(returnTo, deps.domain),
-      'set-cookie': clearedSessionCookie({domain: deps.domain}),
-    },
-  });
+  const headers = withCookies(deps.domain, clearedSessionCookie());
+  headers.set('location', safeReturnUrl(returnTo, deps.domain));
+  return new Response(null, {status: 303, headers});
 }
 
 /**
@@ -199,9 +203,10 @@ export async function deleteAccount(
   if (!confirmed) return text(400, 'confirmation missing');
 
   const home = `https://${deps.domain}/`;
-  const cleared = {
-    ...noStore,
-    'set-cookie': clearedSessionCookie({domain: deps.domain}),
+  const clearedTo = (location: string) => {
+    const headers = withCookies(deps.domain, clearedSessionCookie());
+    headers.set('location', location);
+    return new Response(null, {status: 303, headers});
   };
   const failed = (error: unknown, message: string) => {
     log(
@@ -219,12 +224,7 @@ export async function deleteAccount(
       'account service unavailable; nothing was deleted, please try again',
     );
   }
-  if (!user) {
-    return new Response(null, {
-      status: 303,
-      headers: {...cleared, location: `https://${deps.domain}/login`},
-    });
-  }
+  if (!user) return clearedTo(`https://${deps.domain}/login`);
   try {
     // Deleting the user ends every session for sensitive actions: lookups of
     // the uid find nothing from now on.
@@ -236,29 +236,5 @@ export async function deleteAccount(
       'the account may not have been deleted; please reload the account page and try again',
     );
   }
-  return new Response(null, {
-    status: 303,
-    headers: {...cleared, location: `${home}?deleted=1`},
-  });
-}
-
-/** What GET /api/me returns: the public profile, never the cookie or token. */
-export interface Me {
-  user: Pick<User, 'uid' | 'name' | 'email' | 'picture'> | null;
-}
-
-export async function me(
-  request: Request,
-  deps: Pick<SessionDeps, 'auth'>,
-): Promise<Response> {
-  const user = await deps.auth.getUser(request);
-  const body: Me = {
-    user: user && {
-      uid: user.uid,
-      name: user.name,
-      email: user.email,
-      picture: user.picture,
-    },
-  };
-  return Response.json(body, {headers: {...noStore, vary: 'Cookie'}});
+  return clearedTo(`${home}?deleted=1`);
 }

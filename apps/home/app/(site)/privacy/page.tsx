@@ -42,8 +42,7 @@ export default function Privacy() {
       <h2>Why</h2>
       <p>
         Only to let you sign in, keep you signed in, and show your name on the
-        site and on other apps under matabar.online. The data is not sold,
-        shared or used for anything else.
+        site. The data is not sold, shared or used for anything else.
       </p>
 
       <h2>Where it is kept</h2>
@@ -63,14 +62,14 @@ export default function Privacy() {
 
       <h2>Cookies</h2>
       <p>
-        Signing in sets one cookie, <code>__Secure-matabar-session</code>, for
-        matabar.online and its subdomains. It is a signed token that contains
-        your account id, email address, name and picture address; scripts on the
-        pages cannot read it. It lasts 14 days, is removed when you sign out,
-        and is needed for sign-in to work. While you sign in, whether in a
-        pop-up or by a full-page redirect to Google, the sign-in may keep
-        temporary state in this site&apos;s browser storage. There are no other
-        cookies and no tracking.
+        Signing in sets one cookie, <code>__Host-matabar-session</code>, for
+        matabar.online only. It is a signed token that contains your account id,
+        email address, name and picture address; scripts on the pages cannot
+        read it. It lasts 14 days, is removed when you sign out, and is needed
+        for sign-in to work. While you sign in, whether in a pop-up or by a
+        full-page redirect to Google, the sign-in may keep temporary state in
+        this site&apos;s browser storage. There are no other cookies and no
+        tracking.
       </p>
 
       <h2>Deleting your account</h2>

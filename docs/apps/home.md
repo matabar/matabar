@@ -95,15 +95,16 @@ Identity Platform unit, the API key and the owner steps in
 | Route                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /login?return=<url>`  | "Continue with Google": the Firebase JS SDK signs in in a popup (in-memory persistence, nothing kept in the browser), posts the ID token to `/api/session`, then goes to `return`. When the popup fails for any reason except a refused session (blocked, unsupported or closed early, as often in in-app browsers), the status line offers **Continue in this tab**, a full-page redirect sign-in that comes back to the same `/login?return=…` (see "Redirect fallback" below). Signed-in visitors go straight to `return`. When `return` is present, a `role="status"` line says why the visitor is here ("Sign in to see your account." for `/account`, "Sign in to continue." otherwise); it is chosen from a fixed list by the checked return path, and the query text is never shown. The first sign-in creates the account. |
-| `POST /api/session`        | JSON `{ idToken }`. Exchanges it for a 14-day session cookie (`createSessionCookie`) and sets it for `matabar.online` and its subdomains. Rejects a request whose `Origin` is not `https://matabar.online` (403), and a sign-in older than five minutes (`auth_time`, 401).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `POST /api/session`        | JSON `{ idToken }`. Exchanges it for a 14-day session cookie (`createSessionCookie`) and sets it host-only on `matabar.online` (expiring the old domain-wide cookie). Rejects a request whose `Origin` is not `https://matabar.online` (403), and a sign-in older than five minutes (`auth_time`, 401).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `GET /logout?return=<url>` | A confirmation page with a "Sign out" form (a state change, so not a plain link).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `POST /api/logout`         | Form field `return`. Checks `Origin`, revokes the user's sessions (`accounts:update` with `validSince` now), clears the cookie, and redirects to `return`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `POST /api/logout`         | Form field `return`. Checks `Origin`, revokes the user's sessions (`accounts:update` with `validSince` now), clears the cookie (and the old domain-wide one), and redirects to `return`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `GET /account`             | Name and email from the session cookie, a **Sign out** button (a form posting to `/api/logout`) and, in a bordered danger zone, **Delete account** (a form with a required confirmation box). Signed-out visitors go to `/login?return=…/account`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `POST /api/account/delete` | Form field `confirm=delete`. Checks `Origin`, then checks the session is not revoked (`accounts:lookup`: the user exists, is not disabled, and `auth_time` is not before `validSince`), deletes the user (`accounts:delete`), clears the cookie and goes to `/?deleted=1`. A revoked session only loses its cookie and goes to `/login`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `GET /api/me`              | "Who am I": `{ "user": { uid, name, email, picture } }` or `{ "user": null }`, never cached. Apps on subdomains verify the cookie themselves (see [Session cookie](#session-cookie)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 Every `return` goes through `safeReturnUrl`: only `https://` addresses on
-`matabar.online` or a subdomain, anything else gives the home page.
+`matabar.online` itself (no subdomain), anything else gives the home page. There
+is no "who am I" endpoint: `GET /api/me` was removed with the subdomain cookie
+([#301](https://github.com/matabar/matabar/issues/301)) and answers 404.
 
 - **Browser method.** `authDomain` is `matabar.online`, and `next.config.ts`
   proxies `/__/auth/*` to `matabar-online-prod.firebaseapp.com`, as in option 3
@@ -169,9 +170,10 @@ fails locally by design.
 The code is in `apps/home/lib/auth/` (it began as a separate package and was
 folded into the app because `home` is its only user). After a Google sign-in
 through GCP Identity Platform, the app sets an Identity Platform **session
-cookie** named `__Secure-matabar-session` with
-`Domain=matabar.online; Path=/; HttpOnly; Secure; SameSite=Lax` and a lifetime
-of 14 days. Browsers send it to the apex and to every subdomain. `lib/auth`
+cookie** named `__Host-matabar-session` with
+`Path=/; HttpOnly; Secure; SameSite=Lax`, no `Domain`, and a lifetime of 14
+days. It is host-only: browsers send it to `matabar.online` alone, never to a
+subdomain ([#301](https://github.com/matabar/matabar/issues/301)). `lib/auth`
 checks it locally: the RS256 signature against Google's published certificates
 (cached for the `max-age` Google sends, at least five minutes; an unknown key id
 refetches at most once a minute; a failed fetch keeps the last good keys), the
@@ -194,14 +196,18 @@ package again.
   expire. Before a sensitive action, check revocation server-side:
   `currentUnrevokedUser` in `lib/auth/session.ts` does this before deleting an
   account (its runtime account has the custom role `homeAuthUsers`).
-- **Cookie tossing.** Any host under `matabar.online` can set a cookie with the
-  same name for the whole domain. Browsers send the more specific one first, and
-  `lib/auth` reads the first. Only run trusted apps on subdomains.
+- **Cookie tossing.** The `__Host-` prefix makes browsers refuse the name with a
+  `Domain` attribute, so no subdomain can set or overwrite the session cookie
+  for `matabar.online`.
+- **The old cookie.** Until #301 the cookie was `__Secure-matabar-session` with
+  `Domain=matabar.online`. It is never read, so everyone signed in then was
+  signed out once; sign-in and sign-out also send a `Set-Cookie` that expires it
+  on that domain (`clearedLegacySessionCookie`).
 - **Creating cookies.** Only this app creates and clears them (`sessionCookie`,
-  `clearedSessionCookie`).
+  `clearedSessionCookie`); account deletion clears both cookies too.
 - **Return addresses.** `safeReturnUrl(value, domain)` accepts only `https://`
-  addresses on the domain or its subdomains (or a path such as `/account`), with
-  no credentials or port; anything else gives the home page, so there is no open
+  addresses on the domain itself (or a path such as `/account`), with no
+  credentials or port; anything else gives the home page, so there is no open
   redirect. `loginUrl(returnTo, config)` builds the login address with a checked
   `return`; `publicUrl(request)` is the address the visitor asked for (TLS ends
   before the app on Cloud Run, so `request.url` says `http:`).
@@ -209,8 +215,9 @@ package again.
 The tests are in `apps/home/tests/auth/`; they sign tokens with a key pair
 generated per run, standing in for Google's, and cover valid, missing,
 malformed, expired, tampered, wrongly signed, unsigned, foreign-project and
-ID-token cookies, the login redirect, the return-address checks, the cookie
-attributes, and key caching and rotation.
+ID-token cookies, the old cookie being ignored, the login redirect, the
+return-address checks (subdomains refused), the cookie attributes and the old
+cookie expired on sign-in and sign-out, and key caching and rotation.
 
 ## Security headers
 

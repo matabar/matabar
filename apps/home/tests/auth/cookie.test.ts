@@ -2,24 +2,32 @@ import {describe, expect, test} from 'bun:test';
 
 import {SESSION_COOKIE_NAME} from '../../lib/auth/config';
 import {
+  clearedLegacySessionCookie,
   clearedSessionCookie,
   readCookie,
   sessionCookie,
 } from '../../lib/auth/cookie';
 
 describe('sessionCookie', () => {
-  test('is shared with subdomains, HttpOnly, Secure, Lax, 14 days', () => {
-    expect(sessionCookie('abc', {domain: 'matabar.online'})).toBe(
-      '__Secure-matabar-session=abc; Domain=matabar.online; Path=/; Max-Age=1209600; HttpOnly; Secure; SameSite=Lax',
+  test('is host-only, HttpOnly, Secure, Lax, 14 days', () => {
+    expect(sessionCookie('abc')).toBe(
+      '__Host-matabar-session=abc; Path=/; Max-Age=1209600; HttpOnly; Secure; SameSite=Lax',
     );
   });
 
-  test('uses a __Secure- name, which allows Domain (unlike __Host-)', () => {
-    expect(SESSION_COOKIE_NAME.startsWith('__Secure-')).toBe(true);
+  test('uses a __Host- name, which forbids Domain and needs Path=/', () => {
+    expect(SESSION_COOKIE_NAME.startsWith('__Host-')).toBe(true);
+    expect(sessionCookie('abc')).not.toContain('Domain=');
   });
 
   test('clearing expires it with the same attributes', () => {
-    expect(clearedSessionCookie({domain: 'matabar.online'})).toBe(
+    expect(clearedSessionCookie()).toBe(
+      '__Host-matabar-session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
+    );
+  });
+
+  test('the old domain-wide cookie is expired on the domain it was set for', () => {
+    expect(clearedLegacySessionCookie('matabar.online')).toBe(
       '__Secure-matabar-session=; Domain=matabar.online; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
     );
   });
@@ -28,14 +36,14 @@ describe('sessionCookie', () => {
 describe('readCookie', () => {
   test('finds the named cookie among others', () => {
     expect(
-      readCookie('a=1; __Secure-matabar-session=tok; b=2', SESSION_COOKIE_NAME),
+      readCookie('a=1; __Host-matabar-session=tok; b=2', SESSION_COOKIE_NAME),
     ).toBe('tok');
   });
 
   test('takes the first of duplicates and ignores look-alike names', () => {
     expect(
       readCookie(
-        'x__Secure-matabar-session=no; __Secure-matabar-session=yes; __Secure-matabar-session=later',
+        'x__Host-matabar-session=no; __Host-matabar-session=yes; __Host-matabar-session=later',
         SESSION_COOKIE_NAME,
       ),
     ).toBe('yes');
