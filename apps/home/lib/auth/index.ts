@@ -5,12 +5,14 @@ import {loginUrl, publicUrl} from './return-url';
 import {verifySessionCookie, type User} from './verify';
 
 export {
+  LEGACY_SESSION_COOKIE_NAME,
   matabar,
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SECONDS,
   type AuthConfig,
 } from './config';
 export {
+  clearedLegacySessionCookie,
   clearedSessionCookie,
   readCookie,
   readSessionCookie,
