@@ -50,6 +50,10 @@ locals {
     "firebasehosting.googleapis.com",
     # Domain verification for the Cloud Run domain mappings.
     "siteverification.googleapis.com",
+    # Accounts (#298, #302): the Firestore (default) database that holds
+    # profiles and photos, and the security rules that deny every client.
+    "firestore.googleapis.com",
+    "firebaserules.googleapis.com",
     # Turned on by Google and Firebase as dependencies of the APIs above
     # (#95 says to leave them on). Adopted by imports in the project unit
     # (#100), so code equals the live set.

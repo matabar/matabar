@@ -177,6 +177,17 @@ Check DNSSEC with `dig +dnssec SOA matabar.online @1.1.1.1` and
 [dnsviz.net](https://dnsviz.net). Re-run the failed Deploy workflow; its `apply`
 job runs after the `plan` job unless the plan destroys or replaces anything.
 
+## What the bootstrap tier grants
+
+The grants the CI identities cannot make themselves, and the runtime account's
+roles, are made in `bootstrap/github-wif`, one page per stack:
+[GitHub Actions identity](github-actions-identity.md),
+[Cloud Run foundation](cloud-run-foundation.md),
+[Sign-in foundation](sign-in-foundation.md),
+[Firebase service account and Hosting permissions](firebase-service-account.md)
+and [Firestore](firestore.md) (the `(default)` database: the runtime grant, the
+apply role `firestoreConfigAdmin` and the plan reads, with the owner's steps).
+
 ## What cannot be done in this repository
 
 - `gcloud auth login` and Application Default Credentials
