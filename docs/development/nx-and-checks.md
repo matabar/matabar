@@ -40,9 +40,12 @@ checks rather than after the infra checks, because it is read-only and on the
 critical path. Each check is its own job (`fmt`, `validate`, `tflint`, `trivy`,
 `lint`, `typecheck`, `test`, `build`, `image`, `links`) running
 `nx affected -t <target>`, so a failure shows under its own name and unaffected
-jobs are skipped. A final `ci` job always runs (`re-actors/alls-green`). It
-fails when any job that ran failed or was cancelled, or when a job that is not
-in its `allowed-skips` was skipped, and passes when the listed jobs were
+jobs are skipped. `image`, the longest, is the exception: it does not wait for
+`changes` and has no `if`, because `nx affected -t image` finds the affected
+projects itself and runs nothing when none is affected, so it starts at once and
+passes rather than skips. A final `ci` job always runs (`re-actors/alls-green`).
+It fails when any job that ran failed or was cancelled, or when a job that is
+not in its `allowed-skips` was skipped, and passes when the listed jobs were
 skipped. Every job goes in the `needs` of `ci`, and in `allowed-skips` only if
 it may skip; `changes`, `branch` and `nx-config` must run, so they are not
 there. `ci` is the only required status check of the `protect-main` ruleset
