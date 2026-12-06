@@ -48,9 +48,8 @@ const securityHeaderRules = [
 const nextConfig: NextConfig = {
   // A self-contained server in .next/standalone, run by Bun in the container.
   output: 'standalone',
-  // Trace files from the workspace root so the @workspace packages are included.
+  // Trace files from the workspace root, where Bun installs the dependencies.
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
-  transpilePackages: ['@workspace/ui'],
   // Image optimisation needs sharp (a native module); the page has no images.
   images: {unoptimized: true},
   poweredByHeader: false,

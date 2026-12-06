@@ -1,5 +1,5 @@
 import {matabar, safeReturnUrl} from '../../../lib/auth';
-import {Button} from '@workspace/ui/components/button';
+import {Button} from '@/components/ui/button';
 import {redirect} from 'next/navigation';
 
 import {documentMetadata} from '@/app/_components/document';

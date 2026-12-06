@@ -22,14 +22,14 @@ quickly.
 
 ## Decisions
 
-| Topic      | Decision                                                           |
-| ---------- | ------------------------------------------------------------------ |
-| Dark mode  | A `.dark` class on `<html>`, following the system by default       |
-| Toggle     | A light, dark and system switch on the site and in the docs        |
-| Tokens     | One shadcn token set in `packages/ui`, read by Fumadocs' preset    |
-| Fonts      | Mono for brand, headings, nav, code and labels; system sans prose  |
-| Navigation | One brand mark and link list for the site header and Fumadocs' nav |
-| Hosting    | A `/docs` route inside `apps/home`                                 |
+| Topic      | Decision                                                                      |
+| ---------- | ----------------------------------------------------------------------------- |
+| Dark mode  | A `.dark` class on `<html>`, following the system by default                  |
+| Toggle     | A light, dark and system switch on the site and in the docs                   |
+| Tokens     | One shadcn token set in `apps/home/app/globals.css`, read by Fumadocs' preset |
+| Fonts      | Mono for brand, headings, nav, code and labels; system sans prose             |
+| Navigation | One brand mark and link list for the site header and Fumadocs' nav            |
+| Hosting    | A `/docs` route inside `apps/home`                                            |
 
 ### Dark mode and toggle
 
@@ -53,10 +53,10 @@ comes with the site header of
 [#188](https://github.com/matabar/matabar/issues/188) for the site and the docs
 together; until then both always follow the system.
 
-Why: Fumadocs, `packages/ui` and shadcn's `dark:` variants all key on the class,
-so one mechanism serves site and docs. In the prototype the class alone made the
-shadcn dark tokens apply, which gave the "Continue with Google" button dark text
-on green (the contrast failure of #183).
+Why: Fumadocs, the theme file in `apps/home/app/globals.css` and shadcn's
+`dark:` variants all key on the class, so one mechanism serves site and docs. In
+the prototype the class alone made the shadcn dark tokens apply, which gave the
+"Continue with Google" button dark text on green (the contrast failure of #183).
 
 Costs: `next-themes` adds one small inline script to `<head>` and `<html>` needs
 `suppressHydrationWarning`. The site's CSP covers the script; see
@@ -68,15 +68,15 @@ possible.
 
 ### Tokens
 
-`packages/ui/src/styles/globals.css` holds every shadcn token, light in `:root`
-and dark in `.dark`, with the site's values in both schemes, including the
-`--sidebar-*` tokens (the prototype's docs sidebar was still stock shadcn grey);
-`apps/home/app/globals.css` overrides none. Done in
+`apps/home/app/globals.css` holds every shadcn token, light in `:root` and dark
+in `.dark`, with the site's values in both schemes, including the `--sidebar-*`
+tokens (the prototype's docs sidebar was still stock shadcn grey); the Fumadocs
+imports below the theme override none of it. Done in
 [#183](https://github.com/matabar/matabar/issues/183), which set the
-contrast-checked values and a test that guards them (see
-[ui](../packages/ui.md), "Theme"). The docs import Fumadocs'
-`fumadocs-ui/css/shadcn.css` preset, which maps each `--color-fd-*` token to the
-shadcn token of the same name, so the docs follow the site with no second copy.
+contrast-checked values and a test that guards them (see [home](home.md),
+"Components and theme"). The docs import Fumadocs' `fumadocs-ui/css/shadcn.css`
+preset, which maps each `--color-fd-*` token to the shadcn token of the same
+name, so the docs follow the site with no second copy.
 
 Rejected: a hand-written `--color-fd-*` map (a second copy of the palette) and a
 stock Fumadocs preset (the docs would not look like the site).
@@ -85,11 +85,11 @@ stock Fumadocs preset (the docs would not look like the site).
 
 Monospace stays for the brand mark, headings, navigation, code and small UI
 labels. Paragraph text uses a system sans stack on the site and in the docs
-alike, as #190 describes. Both stacks live in the one `packages/ui` theme file
-(`--font-sans` and `--font-mono`); the base layer sets the body in sans and
-every `h1` to `h4` in `--font-heading`, which is the mono stack, and the brand
-mark, header, prompt lines and the "last updated" line add the `font-mono`
-utility. No web font is downloaded.
+alike, as #190 describes. Both stacks live in the one theme file,
+`apps/home/app/globals.css`, (`--font-sans` and `--font-mono`); the base layer
+sets the body in sans and every `h1` to `h4` in `--font-heading`, which is the
+mono stack, and the brand mark, header, prompt lines and the "last updated" line
+add the `font-mono` utility. No web font is downloaded.
 
 Rejected: all monospace (dense for long docs and legal text) and sans in the
 docs only (the docs would look like another site).

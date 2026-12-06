@@ -22,7 +22,7 @@ type Pair = {
 };
 
 const css = readFileSync(
-  join(import.meta.dir, '../src/styles/globals.css'),
+  join(import.meta.dir, '../../app/globals.css'),
   'utf8',
 );
 
@@ -341,7 +341,7 @@ describe.each(schemes)('$scheme scheme', ({vars}) => {
 
 test('the Button draws the fills these pairs assume', () => {
   const button = readFileSync(
-    join(import.meta.dir, '../src/components/button.tsx'),
+    join(import.meta.dir, '../../components/ui/button.tsx'),
     'utf8',
   );
   for (const cls of [
@@ -359,7 +359,7 @@ test('one global :focus-visible outline, and the Button keeps it', () => {
     /:focus-visible \{\s*outline: 2px solid var\(--ring\);\s*outline-offset: 2px;/,
   );
   const button = readFileSync(
-    join(import.meta.dir, '../src/components/button.tsx'),
+    join(import.meta.dir, '../../components/ui/button.tsx'),
     'utf8',
   );
   expect(button).not.toContain('outline-none');
