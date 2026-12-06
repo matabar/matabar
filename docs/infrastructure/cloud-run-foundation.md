@@ -25,10 +25,11 @@ What the bootstrap change contains:
     `artifactregistry.repositories.getIamPolicy`), so pull-request and drift
     plans of the Cloud Run units can refresh their resources. Without them those
     plans fail with 403.
-  - **The runtime service account** `home-run`, created here; its only role is
-    `homeAuthUsers` (see [Sign-in foundation](sign-in-foundation.md)). The apply
-    and deploy service accounts get `roles/iam.serviceAccountUser` on this one
-    account only, so they can attach it to the Cloud Run service and deploy
+  - **The runtime service account** `home-run`, created here; its roles are
+    `homeAuthUsers` (see [Sign-in foundation](sign-in-foundation.md)) and
+    `roles/datastore.user` on one database (see [Firestore](firestore.md)). The
+    apply and deploy service accounts get `roles/iam.serviceAccountUser` on this
+    one account only, so they can attach it to the Cloud Run service and deploy
     revisions as it; the later units need no further service-account grant. The
     Cloud Run unit refers to it by its fixed id (`home-run`), never by an
     output.
