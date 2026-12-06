@@ -1,4 +1,4 @@
-// The login, logout and account deletion logic, independent of Next.js so the
+// The login and logout logic and the revocation check, independent of Next.js so the
 // tests can call it with plain Requests. app/api/*/route.ts wire it up.
 import {
   clearedLegacySessionCookie,
@@ -33,7 +33,12 @@ export interface SessionDeps {
 
 const noStore = {'cache-control': 'no-store'};
 
-const text = (status: number, message: string, headers: HeadersInit = {}) =>
+/** A plain-text, uncached response. */
+export const text = (
+  status: number,
+  message: string,
+  headers: HeadersInit = {},
+) =>
   new Response(message, {
     status,
     headers: {
@@ -47,7 +52,7 @@ const text = (status: number, message: string, headers: HeadersInit = {}) =>
  * Headers with `set-cookie` values, one header line each, plus no-store. Every
  * response that sets or clears the session also expires the pre-#301 cookie.
  */
-function withCookies(domain: string, ...cookies: string[]): Headers {
+export function withCookies(domain: string, ...cookies: string[]): Headers {
   const headers = new Headers(noStore);
   for (const cookie of [...cookies, clearedLegacySessionCookie(domain)])
     headers.append('set-cookie', cookie);
@@ -179,62 +184,4 @@ export async function currentUnrevokedUser(
   if (record.validSince !== undefined && user.authTime < record.validSince)
     return null;
   return user;
-}
-
-/**
- * POST /api/account/delete (a form with `confirm=delete`): deletes the user
- * from Identity Platform after a revocation check, clears the cookie and
- * goes to the home page. A revoked or unknown session only loses its cookie.
- */
-export async function deleteAccount(
-  request: Request,
-  deps: SessionDeps,
-): Promise<Response> {
-  const log = deps.log ?? console.warn;
-  if (!isSameOrigin(request, deps.origin))
-    return text(403, 'cross-site request');
-
-  let confirmed = false;
-  try {
-    confirmed = (await request.formData()).get('confirm') === 'delete';
-  } catch {
-    // No form body.
-  }
-  if (!confirmed) return text(400, 'confirmation missing');
-
-  const home = `https://${deps.domain}/`;
-  const clearedTo = (location: string) => {
-    const headers = withCookies(deps.domain, clearedSessionCookie());
-    headers.set('location', location);
-    return new Response(null, {status: 303, headers});
-  };
-  const failed = (error: unknown, message: string) => {
-    log(
-      `delete account: ${error instanceof IdentityToolkitError ? error.message : 'unexpected error'}`,
-    );
-    return text(502, message);
-  };
-
-  let user: User | null;
-  try {
-    user = await currentUnrevokedUser(request, deps);
-  } catch (error) {
-    return failed(
-      error,
-      'account service unavailable; nothing was deleted, please try again',
-    );
-  }
-  if (!user) return clearedTo(`https://${deps.domain}/login`);
-  try {
-    // Deleting the user ends every session for sensitive actions: lookups of
-    // the uid find nothing from now on.
-    await deps.toolkit.deleteUser(user.uid);
-  } catch (error) {
-    // A timeout may hide a deletion that went through.
-    return failed(
-      error,
-      'the account may not have been deleted; please reload the account page and try again',
-    );
-  }
-  return clearedTo(`${home}?deleted=1`);
 }

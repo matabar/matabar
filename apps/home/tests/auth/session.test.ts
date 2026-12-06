@@ -16,13 +16,13 @@ import {
   type IdentityToolkit,
   type UserRecord,
 } from '../../lib/identity-toolkit';
+import {deleteAccount, type AccountDeps} from '../../lib/account';
+import {memoryDatabase} from '../../lib/db/memory';
 import {
   createSession,
   currentUnrevokedUser,
-  deleteAccount,
   logout,
   SIGN_IN_MAX_AGE_SECONDS,
-  type SessionDeps,
 } from '../../lib/auth/session';
 
 const projectId = 'matabar-online-prod';
@@ -86,8 +86,9 @@ function fakeToolkit(issue: () => Promise<string>): FakeToolkit {
   return toolkit;
 }
 
-function deps(toolkit: IdentityToolkit, logs: string[] = []): SessionDeps {
+function deps(toolkit: IdentityToolkit, logs: string[] = []): AccountDeps {
   return {
+    db: memoryDatabase(),
     origin,
     domain,
     projectId,
@@ -524,10 +525,47 @@ describe('POST /api/account/delete', () => {
     expect(response.status).toBe(502);
     expect(await response.text()).toContain('may not have been deleted');
     expect(response.headers.get('set-cookie')).toBeNull();
-    expect(looked).toEqual(['uid-8']);
+    // The revocation check, then the step's check that the user remains.
+    expect(looked).toEqual(['uid-8', 'uid-8']);
     expect(logs).toEqual([
-      'delete account: identity toolkit deleteUser: HTTP 504',
+      'delete account: identity platform user: identity toolkit deleteUser: HTTP 504',
     ]);
+  });
+
+  test('finishes when a failed call had deleted the user, and on a retry', async () => {
+    const cookie = await sessionCookieFor(nowSeconds - 60, 'uid-9');
+    const toolkit = fakeToolkit(async () => 'unused');
+    let gone = false;
+    let failures = 1;
+    toolkit.lookupUser = async () => (gone ? null : {disabled: false});
+    toolkit.deleteUser = async () => {
+      if (failures-- > 0) throw new IdentityToolkitError('deleteUser', 504);
+      gone = true;
+    };
+    const request = () =>
+      deleteRequest({confirm: 'delete'}, withCookie(cookie));
+
+    // The first attempt fails while the user remains; the retry finishes.
+    expect((await deleteAccount(request(), deps(toolkit))).status).toBe(502);
+    const retry = await deleteAccount(request(), deps(toolkit));
+    expect(retry.headers.get('location')).toBe(
+      'https://matabar.online/?deleted=1',
+    );
+    expect(gone).toBe(true);
+
+    // A call that timed out after Google deleted the user still finishes.
+    const timedOut = fakeToolkit(async () => 'unused');
+    let deleted = false;
+    timedOut.lookupUser = async () => (deleted ? null : {disabled: false});
+    timedOut.deleteUser = async () => {
+      deleted = true;
+      throw new IdentityToolkitError('deleteUser', 504);
+    };
+    const finished = await deleteAccount(request(), deps(timedOut));
+    expect(finished.headers.get('location')).toBe(
+      'https://matabar.online/?deleted=1',
+    );
+    expect(finished.headers.get('set-cookie')).toContain('Max-Age=0');
   });
 });
 

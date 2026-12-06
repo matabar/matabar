@@ -9,6 +9,10 @@ import {
 } from './auth';
 import {headers} from 'next/headers';
 
+import type {AccountDeps} from './account';
+import {firestoreDatabase} from './db/firestore';
+import {memoryDatabase} from './db/memory';
+import type {Database} from './db/types';
 import {identityToolkit, type IdentityToolkit} from './identity-toolkit';
 import type {SessionDeps} from './auth/session';
 
@@ -73,6 +77,17 @@ export const sessionDeps: SessionDeps = {
   keys,
   toolkit: withDevToolkit(identityToolkit({projectId: matabar.projectId})),
 };
+
+/**
+ * Firestore on the site; with the development user, an in-memory database that
+ * lives as long as the `next dev` process. The Firestore client is built on
+ * the first call that reaches it.
+ */
+const db: Database = devUser()
+  ? memoryDatabase()
+  : firestoreDatabase({projectId: matabar.projectId});
+
+export const accountDeps: AccountDeps = {...sessionDeps, db};
 
 /** The signed-in user of the current server component render, or null. */
 export async function currentUser(): Promise<User | null> {
