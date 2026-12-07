@@ -6,7 +6,6 @@
 @source "../**/*.{ts,tsx}";
 
 @theme inline {
-  --font-heading: var(--font-mono);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -45,106 +44,82 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
-  --font-sans:
-    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
-  --font-mono:
-    ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono',
-    monospace;
 }
 
 :root {
-  /* The site's terminal look: green on paper. Contrast pairs are guarded by
-     tests/contrast.test.ts. */
-  --background: #f6f6f3;
-  --foreground: #1a1f1b;
-  --card: #fbfbf9;
-  --card-foreground: #1a1f1b;
-  --popover: #fbfbf9;
-  --popover-foreground: #1a1f1b;
-  --primary: #0a7a3a;
-  --primary-foreground: #fafafa;
-  --secondary: #e8ebe7;
-  --secondary-foreground: #1a1f1b;
-  --muted: #e8ebe7;
-  --muted-foreground: #565f58;
-  --accent: #e1ebe3;
-  --accent-foreground: #1a1f1b;
-  --destructive: #a8201a;
-  --border: #d8dcd7;
-  --input: #858f87;
-  --ring: #0a7a3a;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: #eff1ed;
-  --sidebar-foreground: #1a1f1b;
-  --sidebar-primary: #0a7a3a;
-  --sidebar-primary-foreground: #fafafa;
-  --sidebar-accent: #e1ebe3;
-  --sidebar-accent-foreground: #1a1f1b;
-  --sidebar-border: #d8dcd7;
-  --sidebar-ring: #0a7a3a;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 
 .dark {
-  /* Green on near-black. */
-  --background: #0b0f0c;
-  --foreground: #d7e2d9;
-  --card: #111712;
-  --card-foreground: #d7e2d9;
-  --popover: #111712;
-  --popover-foreground: #d7e2d9;
-  --primary: #40d97a;
-  --primary-foreground: #0b0f0c;
-  --secondary: #1a221c;
-  --secondary-foreground: #d7e2d9;
-  --muted: #1a221c;
-  --muted-foreground: #95a298;
-  --accent: #17271c;
-  --accent-foreground: #d7e2d9;
-  --destructive: #ff8178;
-  --border: #252e27;
-  --input: #5f6d63;
-  --ring: #40d97a;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: #0f1410;
-  --sidebar-foreground: #d7e2d9;
-  --sidebar-primary: #40d97a;
-  --sidebar-primary-foreground: #0b0f0c;
-  --sidebar-accent: #17271c;
-  --sidebar-accent-foreground: #d7e2d9;
-  --sidebar-border: #252e27;
-  --sidebar-ring: #40d97a;
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
 }
 
 @layer base {
   * {
-    @apply border-border;
-  }
-  /* One keyboard focus indicator for every element: the brand green, 2px,
-     offset so it clears the element's own background (3:1 against the page
-     and the green button). :focus-visible keeps it off mouse clicks. */
-  :focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-  }
-  /* System sans for prose; monospace for headings, the brand mark and small
-     UI labels (the `font-mono` utility), and code. */
-  h1,
-  h2,
-  h3,
-  h4 {
-    font-family: var(--font-heading);
+    @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-background text-foreground;
   }
 }

@@ -628,9 +628,9 @@ the date forward.
 
 ## Components and theme
 
-The shadcn/ui components sit in `components/ui/` (today the `Button`) and are
-imported as `@/components/ui/<name>`; `lib/utils.ts` holds the `cn` helper. A
-`components.json` lets the shadcn CLI add components: run
+The shadcn/ui components sit in `components/ui/` (today the `Button`, never
+hand-edited) and are imported as `@/components/ui/<name>`; `lib/utils.ts` holds
+the `cn` helper. A `components.json` lets the shadcn CLI add components: run
 `bun --bun run shadcn add <component>` from `apps/home`, which runs the `shadcn`
 package the lockfile pins (the theme imports `shadcn/tailwind.css`); review what
 it generates before committing it. The CLI's imports use the `@/` alias this app
@@ -639,21 +639,19 @@ already has. Everything is one project, so the `fmt`, `lint`, `typecheck` and
 
 ### Theme
 
-`app/theme.css` holds every colour token: light values in `:root` and dark
-values in `.dark`. The dark set applies when an ancestor carries the `dark`
-class (the root layout sets it on `<html>` from the system preference), and so
-do Tailwind's `dark:` variants. The values are the site's terminal palette:
-green on paper in light mode, green on near-black in dark mode. Text pairs reach
-WCAG 2.2 AA (4.5:1) and the input boundary and the focus ring 3:1 in both
-schemes, including the Button's primary and destructive variants at rest and on
-hover. `tests/ui/contrast.test.ts` computes those ratios from the theme file and
-fails when a token change drops one below its minimum; add a pair there when a
-component draws text on a new token. Keyboard focus is one global rule:
-`:focus-visible` draws a 2px `--ring` outline (the brand green) offset 2px, for
-links, buttons and form controls alike, and shows only for keyboard focus. The
-Button adds no ring of its own. The font stacks belong to
-[#190](https://github.com/matabar/matabar/issues/190), and the chart tokens are
-stock shadcn (no chart is drawn).
+`app/theme.css` is what the shadcn CLI writes for this `components.json`
+(`radix-nova`, base colour `neutral`): the stock `:root` and `.dark` tokens, the
+stock `@theme inline` block and the stock base layer. The dark set applies when
+an ancestor carries the `dark` class (the root layout sets it on `<html>` from
+the system preference), and so do Tailwind's `dark:` variants. The site adds no
+colours, font stacks, heading font or global focus rule of its own; the `Button`
+is the CLI's output and is never hand-edited. `tests/ui/contrast.test.ts`
+computes WCAG 2.2 AA ratios from the theme file for the pairs the site still
+draws. The stock tokens fail some pairs that were removed from it as the owner's
+accepted trade-off of the stock-shadcn rebuild
+([#337](https://github.com/matabar/matabar/issues/337)): the input boundary, the
+focus ring, the light destructive button, muted text on muted, and the dark
+sidebar link.
 
 ## Docs
 
