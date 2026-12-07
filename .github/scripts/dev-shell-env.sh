@@ -20,9 +20,9 @@
 # machine that generated it), `out` (`nix develop` points it at ./outputs/out),
 # NIX_CFLAGS_COMPILE and NIX_LDFLAGS (compiler flags naming the environment
 # derivation's own output, whose hash changes with the Nix version; the shell
-# has no compiler) and the multi-line shellHook and buildPhase. The shellHook repairs git hooks
-# and prunes branches for local shells and does nothing in CI, so CI never
-# runs it.
+# has no compiler) and the multi-line shellHook and buildPhase. The shellHook
+# repairs git hooks and prunes branches for local shells and does nothing in
+# CI, so CI never runs it.
 #
 # Usage: dev-shell-env.sh write   regenerate the file
 #        dev-shell-env.sh check   fail when the file differs from what write
@@ -35,7 +35,11 @@ readonly installable='.#devShells.x86_64-linux.default'
 readonly env_file='.github/dev-shell/x86_64-linux.env'
 readonly fix_command='bun --bun nx run repo:dev-shell-env-fix'
 # Left out of the file (see the header for why).
-readonly skipped='["HOME","NIX_BUILD_TOP","NIX_ENFORCE_PURITY","NIX_LOG_FD","TEMP","TEMPDIR","TERM","TMP","TMPDIR","TZ","NIX_BUILD_CORES","out","NIX_CFLAGS_COMPILE","NIX_LDFLAGS","shellHook","buildPhase"]'
+readonly skipped='[
+  "HOME", "NIX_BUILD_TOP", "NIX_ENFORCE_PURITY", "NIX_LOG_FD", "TEMP",
+  "TEMPDIR", "TERM", "TMP", "TMPDIR", "TZ", "NIX_BUILD_CORES", "out",
+  "NIX_CFLAGS_COMPILE", "NIX_LDFLAGS", "shellHook", "buildPhase"
+]'
 
 # Prints the generated file on stdout.
 # Globals: installable, env_file, fix_command, skipped
@@ -78,7 +82,8 @@ main() {
       ;;
     check)
       if ! diff -u "${env_file}" - <<< "${content}"; then
-        echo "dev-shell-env: ${env_file} does not match flake.nix and flake.lock; run: ${fix_command}" >&2
+        echo "dev-shell-env: ${env_file} does not match flake.nix and" \
+          "flake.lock; run: ${fix_command}" >&2
         exit 1
       fi
       ;;

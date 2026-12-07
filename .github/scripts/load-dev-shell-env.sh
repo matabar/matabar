@@ -40,11 +40,25 @@ add_path() {
   done
 }
 
-# Globals: env_file, GITHUB_ENV, GITHUB_PATH
+# Fills host_env with the host's exported variables, before any local
+# variable of main can shadow one of them.
+# Globals: host_env
+read_host_env() {
+  local snapshot entry
+  snapshot="$(mktemp)"
+  env -0 > "${snapshot}"
+  while IFS= read -r -d '' entry; do
+    host_env["${entry%%=*}"]="${entry#*=}"
+  done < "${snapshot}"
+  rm -f -- "${snapshot}"
+}
+
+# Globals: env_file, host_env, GITHUB_ENV, GITHUB_PATH
 main() {
   local system
   system="$(uname -sm)"
-  [[ "${system}" == 'Linux x86_64' ]] || die "${env_file} is for x86_64-linux only"
+  [[ "${system}" == 'Linux x86_64' ]] \
+    || die "${env_file} is for x86_64-linux only"
   [[ -f "${env_file}" ]] || die "${env_file} is missing; check out .github"
   [[ -n "${GITHUB_ENV:-}" && -n "${GITHUB_PATH:-}" ]] \
     || die "GITHUB_ENV and GITHUB_PATH must be set (GitHub Actions only)"
@@ -65,23 +79,27 @@ main() {
     || die "${env_file} lists no store paths or variables"
 
   # Substitutes only: a path missing from the cache fails here, nothing builds.
-  nix-store --realise --no-gc-warning --option max-jobs 0 "${paths[@]}" > /dev/null
+  nix-store --realise --no-gc-warning --option max-jobs 0 "${paths[@]}" \
+    > /dev/null
 
-  local name value
+  local name value host
   for line in "${vars[@]}"; do
     name="${line%%=*}"
     value="${line#*=}"
     case "${name}" in
       PATH) add_path "${value}" ;;
       XDG_DATA_DIRS)
-        echo "XDG_DATA_DIRS=${value}${XDG_DATA_DIRS:+:${XDG_DATA_DIRS}}" >> "${GITHUB_ENV}"
+        host="${host_env[XDG_DATA_DIRS]-}"
+        echo "XDG_DATA_DIRS=${value}${host:+:${host}}" >> "${GITHUB_ENV}"
         ;;
       *)
-        [[ "${!name-}" != "${value}" ]] || continue
+        [[ "${host_env[${name}]-}" != "${value}" ]] || continue
         echo "${name}=${value}" >> "${GITHUB_ENV}"
         ;;
     esac
   done
 }
 
+declare -A host_env=()
+read_host_env
 main "$@"

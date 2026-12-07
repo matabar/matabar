@@ -27,7 +27,8 @@ main() {
   }
 
   local changed=false
-  git diff --quiet "${NX_BASE:?}" "${NX_HEAD:?}" -- "${files[@]}" || changed=true
+  git diff --quiet "${NX_BASE:?}" "${NX_HEAD:?}" -- "${files[@]}" \
+    || changed=true
   echo "dev_shell=${changed}" >> "${GITHUB_OUTPUT:-/dev/stdout}"
 }
 

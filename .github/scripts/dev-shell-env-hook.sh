@@ -17,7 +17,8 @@ main() {
   local system
   system="$(uname -sm)"
   if [[ "${system}" != 'Linux x86_64' ]]; then
-    echo "pre-commit: ${env_file} is generated on x86_64-linux only; run 'bun --bun nx run repo:dev-shell-env-fix' there before merging" >&2
+    echo "pre-commit: ${env_file} is generated on x86_64-linux only; run" \
+      "'bun --bun nx run repo:dev-shell-env-fix' there before merging" >&2
     return 0
   fi
   bun --bun nx run repo:dev-shell-env-fix
