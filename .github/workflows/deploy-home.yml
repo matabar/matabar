@@ -10,8 +10,10 @@ name: Deploy home
 # of main. The file name is part of the Workload Identity trust of the deploy
 # service account (infra/modules/gcp/github-wif): when called, GitHub's token
 # still names this file in job_workflow_ref, but renaming it breaks
-# authentication until that unit is applied again. Never trigger it with
-# pull_request_target: that runs on the default branch with its credentials.
+# authentication until that unit is applied again. Only deploy.yml (push and
+# workflow_dispatch) calls it. Never trigger it, or a workflow that calls it,
+# with pull_request_target or workflow_run: those run with the main ref, so
+# the token would pass the trust.
 on:
   workflow_call:
   workflow_dispatch:

@@ -827,6 +827,11 @@ Cloud Run revision of the service `home` in `europe-west4`. It runs in two ways:
   (use it to redeploy; run it from `main`, a dispatch from another branch is
   skipped).
 
+The job uses only published, SHA-pinned actions (`google-github-actions/auth`,
+`docker/login-action`, `docker/setup-buildx-action`, `docker/build-push-action`,
+`google-github-actions/deploy-cloudrun`) with no custom code and no Nx, so the
+job holds credentials but runs no repository code beyond the Docker build.
+
 The job's `deploy-home` concurrency group runs one deployment at a time, whether
 Deploy calls it or it is dispatched: a later one waits and never cancels a
 running one. GitHub keeps one pending job in the group and cancels the older
@@ -834,18 +839,6 @@ pending one; a cancelled call fails its Deploy run, so the next push deploys
 again. The group is the job's, not the workflow's, so a call does not nest
 inside Deploy's own `production-apply` group, which already runs one Deploy run
 (plan, apply and `home`) at a time.
-
-**Ordering an app change that needs infrastructure.** Deploy applies before it
-deploys, but the old revision keeps serving during the apply, and a blocked or
-failed apply holds the app back. So app code that needs new infrastructure (a
-bucket, secret, IAM binding or API) is written to work with the old
-infrastructure too: add the resource first, use it after. Prefer a separate
-infrastructure pull request merged first, then the app pull request; removing
-infrastructure goes the other way (the app stops using it first). All of it uses
-published, SHA-pinned actions (`google-github-actions/auth`,
-`docker/login-action`, `docker/setup-buildx-action`, `docker/build-push-action`,
-`google-github-actions/deploy-cloudrun`) with no custom code and no Nx, so the
-job holds credentials but runs no repository code beyond the Docker build.
 
 - **No long-lived keys.** The job authenticates with Workload Identity
   Federation as the service account `github-deploy-home` (repository variables
@@ -865,8 +858,20 @@ job holds credentials but runs no repository code beyond the Docker build.
   and ignores later image changes; this workflow sets the image (see
   [infrastructure docs](../infrastructure/cloud-run-service.md)). To go back to
   an earlier image, see "Roll back" below.
-- The workflow never uses `pull_request_target`, and it runs only in this
-  repository on `main`.
+- **Who may call it.** Only Deploy (`deploy.yml`, on a push to `main` or a
+  manual run) calls `deploy-home.yml`. A called job's token still names
+  `deploy-home.yml` on `main`, so a caller on `pull_request_target` or
+  `workflow_run` (both run with the `main` ref) would pass the trust: neither
+  this workflow nor any caller of it ever uses those triggers. It runs only in
+  this repository on `main`.
+
+**Ordering an app change that needs infrastructure.** Deploy applies before it
+deploys, but the old revision keeps serving during the apply, and a blocked or
+failed apply holds the app back. So app code that needs new infrastructure (a
+bucket, secret, IAM binding or API) is written to work with the old
+infrastructure too: add the resource first, use it after. Prefer a separate
+infrastructure pull request merged first, then the app pull request; removing
+infrastructure goes the other way (the app stops using it first).
 
 ## Roll back
 

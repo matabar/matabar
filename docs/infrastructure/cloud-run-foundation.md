@@ -50,12 +50,13 @@ What the bootstrap change contains:
     account is bound to that workflow ref only (the plan and apply providers do
     not map `job_workflow_ref`, so their tokens cannot use it, and the deploy
     provider maps neither `repository` nor `environment`, so its tokens match
-    neither the plan nor the apply binding). The deploy workflow must never use
-    the `pull_request_target` trigger, which runs on the default branch and
-    would satisfy the condition. It has no project roles: the repository and
-    service grants are made by the units that create those resources. It never
-    runs OpenTofu and does not use the `production` environment, so a merge to
-    `main` that changes the app deploys it.
+    neither the plan nor the apply binding). Neither the deploy workflow nor a
+    workflow that calls it (only `deploy.yml`) may use the `pull_request_target`
+    or `workflow_run` trigger, which run on the default branch and would satisfy
+    the condition. It has no project roles: the repository and service grants
+    are made by the units that create those resources. It never runs OpenTofu
+    and does not use the `production` environment, so a merge to `main` that
+    changes the app deploys it.
 
 Owner steps, in order (done for the live project; repeat them on a rebuild):
 
