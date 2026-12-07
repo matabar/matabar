@@ -17,6 +17,8 @@ import {SiteFooter, SiteHeader} from '../app/_components/site-chrome';
 import {StatusPage} from '../app/_components/status-page';
 import {ThemeSwitch} from '../app/_components/theme-switch';
 import type {Profile} from '../lib/db/types';
+import {Dialog} from '../components/ui/dialog';
+import {CropperBody} from '../app/(site)/account/photo-upload-form';
 import {MAX_INPUT_PIXELS} from '../lib/photos';
 import {FRAMING_FIELDS} from '../lib/photos/framing';
 
@@ -260,8 +262,8 @@ describe('the account page photo section', () => {
       expect(html).toMatch(
         /<form[^>]*action="\/api\/account\/photo" encType="multipart\/form-data" method="post">/,
       );
-      expect(html).toContain('<label for="photo-file"');
-      const input = html.match(/<input id="photo-file"[^>]*>/)?.[0] ?? '';
+      expect(html).toMatch(/<label [^>]*for="photo-file"/);
+      const input = html.match(/<input [^>]*id="photo-file"[^>]*>/)?.[0] ?? '';
       for (const attribute of [
         'type="file"',
         'name="photo"',
@@ -281,25 +283,41 @@ describe('the account page photo section', () => {
       expect(form).toBeDefined();
       for (const field of Object.values(FRAMING_FIELDS))
         expect(form).not.toContain(`name="${field}"`);
-      expect(html).toMatch(
-        /<dialog [^>]*aria-labelledby="photo-frame-heading"/,
-      );
-      expect(html).not.toMatch(/<dialog [^>]* open/);
+      // The cropper is a shadcn Dialog: closed, it renders nothing.
+      expect(html).not.toContain('role="dialog"');
+      expect(html).not.toContain('<canvas');
     }
   });
 
   test('the cropper offers each control by name', () => {
-    const html = render({});
+    // The Dialog's portal renders nothing on the server, so its content is
+    // rendered inside an open Dialog root.
+    const html = renderToStaticMarkup(
+      <Dialog open>
+        <CropperBody
+          setCanvas={() => {}}
+          view={null}
+          largest={1}
+          announcement=""
+          handlers={{}}
+          onZoom={() => {}}
+          onTurn={() => {}}
+          onCancel={() => {}}
+          onSave={() => {}}
+        />
+      </Dialog>,
+    );
     for (const text of [
       '>Frame your photo<',
       '>Rotate left<',
       '>Rotate right<',
       '>Cancel<',
       '>Save photo<',
-      '<label for="photo-zoom"',
+      '>Zoom<',
     ])
       expect(html).toContain(text);
-    expect(html).toMatch(/<input id="photo-zoom" type="range"/);
+    expect(html).toContain('id="photo-zoom-label"');
+    expect(html).toContain('role="slider"');
     expect(html).toMatch(/<canvas [^>]*tabindex="0"[^>]*aria-label="[^"]+"/);
     expect(html).toMatch(/aria-live="polite"/);
   });

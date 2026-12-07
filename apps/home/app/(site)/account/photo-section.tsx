@@ -1,6 +1,15 @@
 import Link from 'next/link';
 
+import {Alert} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 
 import {Avatar} from '@/app/_components/avatar';
 import type {Profile} from '@/lib/db/types';
@@ -85,7 +94,7 @@ function describe(profile: Profile): string {
  * without JavaScript. The upload is a multipart form whose file picker offers
  * JPEG, PNG and WebP; the server checks size and type again. With JavaScript,
  * the upload first opens the cropper (`PhotoUploadForm`). A result comes
- * back as a code in the query and is shown in a status line, an error with
+ * back as a code in the query and is shown in an alert, an error with
  * `role="alert"`.
  */
 export function PhotoSection({
@@ -101,66 +110,59 @@ export function PhotoSection({
   const canUseGoogle =
     source !== 'google' || profile.photoVersion === undefined;
   return (
-    <section id="photo" aria-labelledby="photo-heading" className="mb-10">
-      <h2 id="photo-heading" className="mb-4 text-lg font-bold">
-        Photo
-      </h2>
-      <div className="mb-4 flex items-center gap-4">
-        <Avatar
-          displayName={profile.displayName}
-          photoVersion={profile.photoVersion ?? null}
-          size="lg"
-        />
-        <p>{describe(profile)} Only you see it.</p>
-      </div>
-      <PhotoUploadForm
-        hint={
-          <>
-            JPEG, PNG or WebP, up to {MAX_UPLOAD_BYTES / 1024 / 1024} MB. You
-            can turn and frame it before it is saved (without JavaScript, the
-            centre square is used). Upload only a photo you may use (see the{' '}
-            <Link href="/terms" className="underline">
-              terms
-            </Link>
-            ).
-          </>
-        }
-      />
-      <div className="flex flex-wrap gap-2">
-        {canUseGoogle ? (
-          <form method="post" action="/api/account/photo/google">
-            <Button
-              type="submit"
-              variant="outline"
-              size="lg"
-              className="min-h-11"
-            >
-              Use my Google photo
-            </Button>
-          </form>
-        ) : null}
-        {source !== 'none' ? (
-          <form method="post" action="/api/account/photo/remove">
-            <Button
-              type="submit"
-              variant="outline"
-              size="lg"
-              className="min-h-11"
-            >
-              Remove photo
-            </Button>
-          </form>
-        ) : null}
-      </div>
-      {error !== null ? (
-        <p role="alert" className="mt-4 text-sm font-bold text-destructive">
-          {ERRORS[error]}
-        </p>
-      ) : (
-        <p role="status" className="mt-4 text-sm">
-          {saved !== null ? SAVED[saved] : null}
-        </p>
-      )}
+    <section id="photo" aria-labelledby="photo-heading">
+      <Card>
+        <CardHeader>
+          <CardTitle id="photo-heading">Photo</CardTitle>
+          <CardDescription>
+            {describe(profile)} Only you see it.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <Avatar
+            displayName={profile.displayName}
+            photoVersion={profile.photoVersion ?? null}
+            size="lg"
+          />
+          <PhotoUploadForm
+            hint={
+              <>
+                JPEG, PNG or WebP, up to {MAX_UPLOAD_BYTES / 1024 / 1024} MB.
+                You can turn and frame it before it is saved (without
+                JavaScript, the centre square is used). Upload only a photo you
+                may use (see the{' '}
+                <Button variant="link" asChild>
+                  <Link href="/terms">terms</Link>
+                </Button>
+                ).
+              </>
+            }
+          />
+        </CardContent>
+        <CardFooter className="flex-col items-start gap-4">
+          <div className="flex flex-wrap gap-2">
+            {canUseGoogle ? (
+              <form method="post" action="/api/account/photo/google">
+                <Button type="submit" variant="outline">
+                  Use my Google photo
+                </Button>
+              </form>
+            ) : null}
+            {source !== 'none' ? (
+              <form method="post" action="/api/account/photo/remove">
+                <Button type="submit" variant="outline">
+                  Remove photo
+                </Button>
+              </form>
+            ) : null}
+          </div>
+          {error !== null ? (
+            <Alert variant="destructive">{ERRORS[error]}</Alert>
+          ) : saved !== null ? (
+            <Alert role="status">{SAVED[saved]}</Alert>
+          ) : null}
+        </CardFooter>
+      </Card>
     </section>
   );
 }
