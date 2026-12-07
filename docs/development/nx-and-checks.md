@@ -281,8 +281,10 @@ entry for it.
    generator, the loader or the composite, its one job (no secret,
    `contents: read`) only checks out and runs the composite, so the next pull
    request hits. Deploy cannot be relied on for it, since it loads the dev shell
-   only when `infra/` or the site changed. The daily drift run also saves after
-   an eviction, and the workflow can be run by hand on `main`.
+   only when `infra/` or the site changed. Without it the entry would still be
+   saved within the hour: the `cleanup` job of `branch-cleanup.yml` runs hourly
+   on `main` and loads the dev shell (so does the daily drift run). The workflow
+   can also be run by hand on `main`.
 
 Nothing is committed and nothing needs regenerating by hand, so a Dependabot
 `flake.lock` pull request passes with no human step, and nothing changes on a
@@ -299,6 +301,6 @@ only entries saved on `main`; a pull request run restores its own entries or
 request whose code changes this composite already runs that code). A fork's run
 can never write to `main`'s scope. So the jobs that hold credentials (plan,
 apply, deploy) load only an environment that merged code generated, and the
-loader treats it as data. An entry that is not read for 7 days is evicted; the
-daily drift run reads it, and an evicted entry costs one miss per job until the
-next run on `main` (drift, Deploy, or `dev-shell-cache.yml` by hand).
+loader treats it as data. An entry that is not read for 7 days is evicted, but
+the hourly `cleanup` job of `branch-cleanup.yml` reads it, and it saves a new
+one after a miss, so an eviction costs at most about an hour of misses.

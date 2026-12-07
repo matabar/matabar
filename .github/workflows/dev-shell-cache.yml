@@ -5,7 +5,8 @@ name: Dev shell cache
 # evaluating the flake (docs/development/nx-and-checks.md, "CI dev shell").
 # The dev-shell composite saves only on main; Deploy loads the dev shell only
 # when infra/ or the site changed, so a flake-only merge would otherwise wait
-# for the daily drift run. Holds no secret and runs no Nx.
+# up to an hour for the next branch-cleanup run. Holds no secret and runs no
+# Nx.
 on:
   push:
     branches: [main]

@@ -24,7 +24,8 @@
 # derivation's own output, whose hash changes with the Nix version; the shell
 # has no compiler) and the multi-line shellHook and buildPhase. The shellHook
 # repairs git hooks and prunes branches for local shells and does nothing in
-# CI, so CI never runs it.
+# CI, so the loader does not run it (only the `nix develop` that runs this
+# script on a cache miss does).
 #
 # Usage: dev-shell-env.sh <output file>
 set -euo pipefail

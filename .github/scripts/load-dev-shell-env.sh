@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# Load the dev shell in a GitHub Actions job from its environment file
-# (written by dev-shell-env.sh; the dev-shell composite restores it from the
-# Actions cache or generates it), without evaluating flake.nix: fetch the
-# store paths it lists from the binary cache (cache.nixos.org, signatures
-# checked by Nix as for `nix develop`), then
-# export its variables to the later steps as nicknovitski/nix-develop did:
-# PATH entries go to $GITHUB_PATH (before the host's, skipping ones already on
-# it or missing), XDG_DATA_DIRS is prepended to the host's value, and every
-# other variable that differs from the host goes to $GITHUB_ENV. The
-# shellHook is not run (it does nothing in CI). Needs only bash, coreutils and
-# Nix (cachix/install-nix-action), so the dev-shell composite calls it before
-# any tool is on the PATH.
+# Load the dev shell in a GitHub Actions job from its environment file (written
+# by dev-shell-env.sh; the dev-shell composite restores it from the Actions
+# cache or generates it), without evaluating flake.nix: fetch the store paths
+# it lists from the binary cache (cache.nixos.org, signatures checked by Nix as
+# for `nix develop`), then export its variables to the later steps as
+# nicknovitski/nix-develop did: PATH entries go to $GITHUB_PATH (before the
+# host's, skipping ones already on it or missing), XDG_DATA_DIRS is prepended
+# to the host's value, and every other variable that differs from the host
+# goes to $GITHUB_ENV. The shellHook is not run (it does nothing in CI). Needs
+# only bash, coreutils and Nix (cachix/install-nix-action), so the dev-shell
+# composite calls it before any tool is on the PATH.
 #
 # The file is parsed, never sourced: only `realise` and `env` lines count.
 #
