@@ -78,6 +78,24 @@ The infra jobs (and `plan / terragrunt`) are described in
 [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md), the site jobs
 in [home docs](../apps/home.md#checks).
 
+## Nix store cache
+
+The pull request jobs restore the dev shell's Nix store (the nixpkgs source and
+the tools' closure) from the GitHub Actions cache before `Load dev shell`,
+read-only (`setup-nx` input `nix_cache: restore`, with
+`nix-community/cache-nix-action/restore`). The key is the runner OS plus a hash
+of `flake.nix` and `flake.lock`; on a miss the newest older entry is restored
+and Nix downloads the difference, and with no entry the shell loads cold as
+before. Only `nix-cache.yml` writes entries (`nix_cache: save`): on `main`,
+after a push that changes `flake.nix` or `flake.lock`, weekly and on manual
+dispatch, in a job that holds no cloud credentials and runs no Nx. It loads the
+shell cold, saves one entry per key with no garbage collection, and purges the
+older entries. A pull request cannot write an entry another run reads. Jobs that
+hold cloud credentials (`terragrunt-run.yml`) keep the default `nix_cache: none`
+and neither restore nor save
+([Nx in credentialed jobs](../infrastructure/plan-deploy-drift.md#nx-in-credentialed-jobs),
+rule 5).
+
 ## Workflow rules
 
 These hold for every workflow, job, composite action and CI script under
@@ -109,13 +127,15 @@ These hold for every workflow, job, composite action and CI script under
   [Run the checks locally](#run-the-checks-locally)). The
   `.github/actions/setup-nx` composite installs Nix, loads the dev shell, runs
   `bun install --frozen-lockfile --ignore-scripts` and, unless `set_shas` is
-  `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`, with no Nix
-  cache anywhere. Nx always runs as `bun --bun nx`, because the
-  `#!/usr/bin/env node` shebang would otherwise pick the `node` preinstalled on
-  runners and developer machines; `--bun` works from any directory
-  (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in `pr-checks.yml` is a
-  safety net only. The `oven/bun` tag in `apps/home/Dockerfile` follows the dev
-  shell's Bun by hand ([home docs](../apps/home.md#checks)).
+  `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`. Its `nix_cache`
+  input restores or saves the Nix store only where
+  [Nix store cache](#nix-store-cache) allows it. Nx always runs as
+  `bun --bun nx`, because the `#!/usr/bin/env node` shebang would otherwise pick
+  the `node` preinstalled on runners and developer machines; `--bun` works from
+  any directory (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in
+  `pr-checks.yml` is a safety net only. The `oven/bun` tag in
+  `apps/home/Dockerfile` follows the dev shell's Bun by hand
+  ([home docs](../apps/home.md#checks)).
 
 ## Outside Nx
 
@@ -126,8 +146,9 @@ with the reason for each; a new script or step outside Nx is added here.
 - Published actions, including `plan-comment`, the drift issue steps, `title`
   and `ci`.
 - Install and bootstrap of the toolchain (`cachix/install-nix-action`,
-  `nicknovitski/nix-develop`, `bun install`, the `setup-nx` composite), since Nx
-  is installed by it.
+  `nix-community/cache-nix-action`, `nicknovitski/nix-develop`, `bun install`,
+  the `setup-nx` composite and `nix-cache.yml`, which saves the Nix store),
+  since Nx is installed by it.
 - The glue scripts `nx-affected-projects.sh`, `find-open-issue.sh`,
   `render-drift-issue.sh` and `deploy-blocked-issue.sh`: they write workflow
   outputs, call `gh`, or render the drift issue body in the `issue` job of
@@ -215,7 +236,8 @@ from it, which can fail on a host with an older glibc. `tflint --init` downloads
 a ruleset from the GitHub API; set `GITHUB_TOKEN` if you hit its rate limit.
 
 CI installs Nix with `cachix/install-nix-action`, loads the dev shell with
-`nicknovitski/nix-develop` (no cache) and Nx with
+`nicknovitski/nix-develop` (the pull request jobs restore the Nix store from the
+Actions cache first, see [Nix store cache](#nix-store-cache)) and Nx with
 `bun install --frozen-lockfile --ignore-scripts`. Nx and the JavaScript
 dependencies are pinned by `bun.lock`, and Dependabot (`bun` ecosystem) bumps
 them. Node is still used only by GitHub's runtime for JavaScript actions (see

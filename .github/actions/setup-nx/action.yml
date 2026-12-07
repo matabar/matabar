@@ -13,17 +13,46 @@ inputs:
       GitHub API and exports variables that Nx would read.
     required: false
     default: "true"
+  nix_cache:
+    description: >-
+      The dev shell's Nix store in the GitHub Actions cache. "none" (the
+      default) neither restores nor saves: every job that holds cloud
+      credentials keeps it. "restore" restores the entry read-only, for the
+      pull request jobs. "save" loads the dev shell cold and saves it, only in
+      the credential-free nix-cache.yml on main, which needs `actions: write`
+      to purge the older entries.
+    required: false
+    default: "none"
 runs:
   using: composite
   steps:
     # Upstream Nix, installer checked against a sha256 pinned in the action.
-    # No cache: some jobs run with cloud credentials.
     - name: Install Nix
       uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+    # Read-only: only nix-cache.yml on main writes entries. The key changes
+    # with the dev shell; on a miss the newest older entry is restored and
+    # Nix downloads the difference, and with none the shell loads cold.
+    - name: Restore the Nix store
+      if: inputs.nix_cache == 'restore'
+      uses: nix-community/cache-nix-action/restore@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+      with:
+        primary-key: nix-dev-shell-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+        restore-prefixes-first-match: nix-dev-shell-${{ runner.os }}-
     # Realises the dev shell now (everything downloads here, before any
     # authentication) and exports its PATH and variables to the later steps.
     - name: Load dev shell
       uses: nicknovitski/nix-develop@9be7cfb4b10451d3390a75dc18ad0465bed4932a # v1.2.1
+    # Saves the store as the cold load left it (no garbage collection), one
+    # entry per key, and purges the older entries of main.
+    - name: Save the Nix store
+      if: inputs.nix_cache == 'save'
+      uses: nix-community/cache-nix-action/save@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+      with:
+        primary-key: nix-dev-shell-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+        purge: true
+        purge-prefixes: nix-dev-shell-${{ runner.os }}-
+        purge-created: 0
+        purge-primary-key: never
     # install-nix-action always writes the job's GITHUB_TOKEN into nix.conf;
     # nothing fetches after the dev shell is realised, so remove it.
     - name: Drop the Nix access token

@@ -1,0 +1,45 @@
+name: Nix cache
+
+# Saves the dev shell's Nix store for the pull request checks, which restore it
+# read-only (`setup-nx`, `nix_cache: restore`). Only main writes the entry, from
+# this job, which holds no cloud credentials and runs no Nx, so no pull request
+# can write an entry another run reads. A change to flake.nix or flake.lock
+# saves a new key and purges the older ones; the weekly run saves the entry
+# again if GitHub evicted it after seven days without a restore.
+on:
+  push:
+    branches: [main]
+    paths:
+      - flake.nix
+      - flake.lock
+  schedule:
+    - cron: "30 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nix-cache
+  cancel-in-progress: false
+
+jobs:
+  save:
+    name: save
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Purging the older entries deletes caches through the API.
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Load and save the dev shell
+        uses: ./.github/actions/setup-nx
+        with:
+          set_shas: "false"
+          nix_cache: save
