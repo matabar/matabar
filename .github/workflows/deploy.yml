@@ -33,7 +33,7 @@ jobs:
   # Finds the commit of the last successful Deploy run on a push to main
   # among the latest 100 commits, without cloud credentials or Nx. Empty when
   # there is none, or for a manual run: the plan and apply then cover every
-  # unit.
+  # unit, and the home job deploys the app.
   base:
     name: base
     runs-on: ubuntu-latest
@@ -43,6 +43,7 @@ jobs:
       actions: read
     outputs:
       revision: ${{ github.event_name == 'push' && steps.shas.outputs.noPreviousBuild != 'true' && steps.shas.outputs.base || '' }}
+      home: ${{ steps.home.outputs.home }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,6 +56,14 @@ jobs:
         uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
         with:
           set-environment-variables-for-job: "false"
+
+      # Whether the site changed since that run (every path when there is no
+      # base), so the home job below deploys only then. Plain bash and git.
+      - name: Check for home changes
+        id: home
+        env:
+          BASE: ${{ github.event_name == 'push' && steps.shas.outputs.noPreviousBuild != 'true' && steps.shas.outputs.base || '' }}
+        run: .github/scripts/home-changed.sh
 
   # Plan first with the read-only identity, so the apply below only runs for a
   # plan that is already visible in this run (job log and artifact) and
@@ -175,3 +184,27 @@ jobs:
         with:
           issue-number: ${{ steps.find.outputs.number }}
           comment: "Deploy applied without a blocked destroy: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+  # Deploys the app after the infrastructure, in the same run and under the
+  # same production-apply group, so a new revision never serves before the
+  # infrastructure it needs (#373). It runs only when the site changed since
+  # the last successful Deploy, the plan succeeded, the report did not block
+  # the run, and the apply succeeded or had nothing to apply. A failed deploy
+  # fails the run, so the next push deploys again. The job is the reusable
+  # deploy-home.yml: its OIDC token's job_workflow_ref names that file on
+  # main, which is what the deploy identity trusts (infra/modules/gcp/
+  # github-wif). Never authenticate as the deploy identity in a job written
+  # here: its job_workflow_ref would name deploy.yml.
+  home:
+    name: home
+    needs: [base, plan, apply, report]
+    if: >-
+      always()
+      && needs.base.outputs.home == 'true'
+      && needs.plan.result == 'success'
+      && needs.report.result == 'success'
+      && (needs.apply.result == 'success' || needs.apply.result == 'skipped')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-home.yml

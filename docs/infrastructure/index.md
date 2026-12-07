@@ -48,8 +48,9 @@ repositories, including the private archive, have been deleted.
 - `.github/workflows/`: `pr-checks` (every check on the affected projects, plus
   the infra plan; see
   [Nx and pull request checks](../development/nx-and-checks.md)), `deploy` (plan
-  and gated apply on `main`), `drift` (daily plan), `terragrunt-run` (shared
-  plan/apply) and `deploy-home` (builds and deploys the app; see
+  and gated apply on `main`, then the app deploy), `drift` (daily plan),
+  `terragrunt-run` (shared plan/apply) and `deploy-home` (builds and deploys the
+  app, called by `deploy` or dispatched to roll back; see
   [home](../apps/home.md#deploy)). See
   [Plan, deploy and drift](plan-deploy-drift.md).
 - `infra/live/`: Live infrastructure configurations.

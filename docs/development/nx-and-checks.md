@@ -109,10 +109,11 @@ These hold for every workflow, job, composite action and CI script under
   [Run the checks locally](#run-the-checks-locally)). If a job uses a tool, it
   loads the dev shell: the only tools a job may take from the runner without it
   are bash, git and coreutils (what a host has without the dev shell, as
-  locally). A job that only runs published actions (`base` in `deploy.yml`,
-  `plan-comment`, `ci`, `deploy-home`) or plain bash and git (`branch`) loads
-  nothing. The `.github/actions/dev-shell` composite is the one way to load it:
-  it installs Nix, loads the dev shell from its committed environment
+  locally). A job that only runs published actions (`plan-comment`, `ci`,
+  `deploy-home`) or plain bash and git (`branch`, and `base` in `deploy.yml`,
+  which also runs `home-changed.sh`) loads nothing. The
+  `.github/actions/dev-shell` composite is the one way to load it: it installs
+  Nix, loads the dev shell from its committed environment
   ([CI dev shell](#ci-dev-shell)) and drops the Nix access token. The job token
   reaches only the Nix installer, for Nix's own downloads, and is dropped before
   any repository step or credential uses a token. Jobs that need no Nx call it
@@ -147,6 +148,9 @@ with the reason for each; a new script or step outside Nx is added here.
   outputs, call `gh`, or render the drift issue body in the `issue` job of
   `drift.yml` and the blocked deploy issue in the `report` job of `deploy.yml`,
   neither of which installs Nx.
+- The glue script `home-changed.sh`: the `base` job of `deploy.yml` writes with
+  it whether the site changed since the last successful Deploy, with plain bash
+  and git and no Nx, before any job holds credentials.
 - The glue script `delete-leftover-branches.sh`: the `cleanup` job of
   `branch-cleanup.yml` deletes leftover branches with the job token and installs
   no Nx ([Branch cleanup](branch-cleanup.md)).
