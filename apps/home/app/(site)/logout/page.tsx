@@ -1,5 +1,13 @@
 import {matabar, safeReturnUrl} from '../../../lib/auth';
 import {Button} from '@/components/ui/button';
+import {
+  Card,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {H1} from '@/app/_components/typography';
 import {redirect} from 'next/navigation';
 
 import {documentMetadata} from '@/app/_components/document';
@@ -28,19 +36,27 @@ export default async function LogoutPage({
   if (!(await currentHeaderAccount())) redirect(returnTo);
 
   return (
-    <main id="main" className="mx-auto max-w-2xl px-4 py-10 leading-relaxed">
-      <h1 className="mb-4 text-2xl font-bold">Sign out</h1>
-      <p className="mb-8">
-        Signing out ends your session in this browser and in every other browser
-        where you are signed in. Other browsers stop showing your name the next
-        time they load a page.
-      </p>
-      <form method="post" action="/api/logout">
-        <input type="hidden" name="return" value={returnTo} />
-        <Button type="submit" size="lg">
-          Sign out
-        </Button>
-      </form>
+    <main id="main" className="mx-auto w-full max-w-2xl p-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <H1>Sign out</H1>
+          </CardTitle>
+          <CardDescription>
+            Signing out ends your session in this browser and in every other
+            browser where you are signed in. Other browsers stop showing your
+            name the next time they load a page.
+          </CardDescription>
+        </CardHeader>
+        <CardFooter>
+          <form method="post" action="/api/logout">
+            <input type="hidden" name="return" value={returnTo} />
+            <Button type="submit" size="lg">
+              Sign out
+            </Button>
+          </form>
+        </CardFooter>
+      </Card>
     </main>
   );
 }
