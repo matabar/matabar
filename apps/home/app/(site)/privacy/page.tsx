@@ -104,11 +104,15 @@ export default function Privacy() {
       <H2>Sign-in protection</H2>
       <P>
         The sign-in page uses Google reCAPTCHA Enterprise, through Firebase App
-        Check, to tell real browsers from automated sign-in attempts. While that
-        page is open, reCAPTCHA collects information about your browser and how
-        the page is used and sends it to Google, which may set its own cookies
-        for google.com. The site receives only a short-lived token, which it
-        does not store. reCAPTCHA runs on the sign-in page only.
+        Check, to tell real browsers from automated sign-in attempts. It starts
+        when you open the sign-in page. While it runs, reCAPTCHA collects
+        information about your browser and how the pages are used and sends it
+        to Google, which may set its own cookies for google.com. If you go on to
+        another page of the site from the sign-in page without signing in, it
+        keeps running in that tab, with its badge in the corner, until you
+        reload or close the tab; signing in ends it. Google returns a
+        short-lived token to your browser, which sends it only to Google with
+        the sign-in; the site&apos;s server never receives or stores it.
       </P>
 
       <H2>Deleting your account</H2>

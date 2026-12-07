@@ -3,8 +3,6 @@ import {createMDX} from 'fumadocs-mdx/next';
 import type {NextConfig} from 'next';
 
 import {
-  LOGIN_PATH,
-  loginDirectives,
   PHOTO_PATH,
   photoHeaders,
   SECURITY_HEADERS_SOURCE,
@@ -45,13 +43,10 @@ const firebaseRewrites = [
 // HSTS, CSP (report-only, with framing enforced), Referrer-Policy and
 // Permissions-Policy on every response except the Firebase helper; see
 // lib/security-headers.ts and docs/apps/home.md, "Security headers".
-const dev = process.env.NODE_ENV === 'development';
 const securityHeaderRules = [
-  {source: SECURITY_HEADERS_SOURCE, headers: securityHeaders({dev})},
-  // The sign-in page adds App Check and reCAPTCHA Enterprise (#379).
   {
-    source: LOGIN_PATH,
-    headers: securityHeaders({dev, extra: loginDirectives}),
+    source: SECURITY_HEADERS_SOURCE,
+    headers: securityHeaders({dev: process.env.NODE_ENV === 'development'}),
   },
   // The profile photo's own enforced policy, `default-src 'none'`.
   {source: PHOTO_PATH, headers: photoHeaders()},
