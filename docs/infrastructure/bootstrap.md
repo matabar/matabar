@@ -183,7 +183,7 @@ The grants the CI identities cannot make themselves, and the runtime account's
 roles, are made in `bootstrap/github-wif`, one page per stack:
 [GitHub Actions identity](github-actions-identity.md),
 [Cloud Run foundation](cloud-run-foundation.md),
-[Sign-in foundation](sign-in-foundation.md),
+[Sign-in foundation](sign-in-foundation.md) (also the App Check prerequisites),
 [Firebase service account and Hosting permissions](firebase-service-account.md)
 and [Firestore](firestore.md) (the `(default)` database: the runtime grant, the
 apply role `firestoreConfigAdmin` and the plan reads, with the owner's steps).
@@ -195,8 +195,9 @@ does not exist" until a re-apply
 ([#121](https://github.com/matabar/matabar/issues/121),
 [#312](https://github.com/matabar/matabar/issues/312)). The state roles have
 `state_roles_propagation` ([State backend](state-backend.md)),
-`firestoreConfigAdmin` has `firestore_role_propagation`, and the five project
-roles (`runDomainMappingsAdmin`, `planRunReader`, `homeAuthUsers`,
+`firestoreConfigAdmin` has `firestore_role_propagation`, `appCheckAdmin` has
+`app_check_role_propagation`, and the five project roles
+(`runDomainMappingsAdmin`, `planRunReader`, `homeAuthUsers`,
 `identityPlatformConfigAdmin`, `secretContainersAdmin`) share
 `project_roles_propagation`. A new custom role is added to one of them. Adding a
 sleep to roles that already exist changes no binding: the planned role id is the

@@ -325,7 +325,7 @@ resource "google_project_iam_custom_role" "plan_run_reader" {
   project     = var.project_id
   role_id     = "planRunReader"
   title       = "Plan reader for Cloud Run units"
-  description = "Read-only permissions for plans that the predefined viewer roles lack (Cloud Run, Artifact Registry, Identity Platform configuration, Firebase Hosting site, enabled API list, Firestore database and field metadata, Firebase rules). Granted to the plan service account only."
+  description = "Read-only permissions for plans that the predefined viewer roles lack (Cloud Run, Artifact Registry, Identity Platform, Firebase Hosting, Firebase web apps, App Check, reCAPTCHA keys, enabled APIs, Firestore and rules metadata). Granted to the plan service account only."
   permissions = var.plan_extra_permissions
 }
 
@@ -413,6 +413,38 @@ resource "google_project_iam_custom_role" "identity_platform_config_admin" {
 resource "google_project_iam_member" "apply_identity_platform_config" {
   project = var.project_id
   role    = time_sleep.project_roles_propagation.triggers["identity_platform_config_admin"]
+  member  = "serviceAccount:${google_service_account.apply.email}"
+}
+
+# Apply identity for App Check on sign-in (#377), used by the identity-platform
+# unit: one Firebase web app, its App Check reCAPTCHA Enterprise config, the
+# App Check service config of identitytoolkit and the reCAPTCHA Enterprise
+# key. A role of its own rather than more permissions in
+# identityPlatformConfigAdmin, which configures Identity Platform itself. No
+# web app delete and no debug tokens.
+resource "google_project_iam_custom_role" "app_check_admin" {
+  project     = var.project_id
+  role_id     = "appCheckAdmin"
+  title       = "App Check admin for sign-in"
+  description = "Create, read and update Firebase web apps, their App Check reCAPTCHA Enterprise config and App Check service configs, and manage reCAPTCHA Enterprise keys; no web app delete, no debug tokens. Granted to the apply service account only."
+  permissions = var.app_check_permissions
+}
+
+# A new custom role is not usable in a binding for a short while (#121): wait
+# before binding it, so the owner's apply converges in one run. A sleep of its
+# own, so adding it does not replace project_roles_propagation. Replaced (and
+# waits again) only if the role is recreated.
+resource "time_sleep" "app_check_role_propagation" {
+  create_duration = "60s"
+
+  triggers = {
+    app_check_admin = google_project_iam_custom_role.app_check_admin.id
+  }
+}
+
+resource "google_project_iam_member" "apply_app_check" {
+  project = var.project_id
+  role    = time_sleep.app_check_role_propagation.triggers["app_check_admin"]
   member  = "serviceAccount:${google_service_account.apply.email}"
 }
 
