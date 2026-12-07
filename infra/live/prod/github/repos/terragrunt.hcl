@@ -25,6 +25,20 @@ locals {
     GH_PLAN_APP_CLIENT_ID  = "Iv23lidllOAvQoph47kY"
     GH_APPLY_APP_CLIENT_ID = "Iv23lizEZOZ4imTFS0Np"
   }
+
+  # The variables that existed before they were in code (#100), the only ones
+  # the imports below adopt. A variable added later is created by the apply,
+  # and an import of it would fail, so it is not listed here.
+  imported_variables = [
+    "WIF_PLAN_PROVIDER",
+    "WIF_PLAN_SERVICE_ACCOUNT",
+    "WIF_APPLY_PROVIDER",
+    "WIF_APPLY_SERVICE_ACCOUNT",
+    "WIF_DEPLOY_PROVIDER",
+    "WIF_DEPLOY_SERVICE_ACCOUNT",
+    "GH_PLAN_APP_CLIENT_ID",
+    "GH_APPLY_APP_CLIENT_ID",
+  ]
 }
 
 # The variables were set with `gh variable set` before they were in code
@@ -37,7 +51,7 @@ generate "imports" {
   disable   = get_env("GITHUB_UNIT_SKIP_IMPORTS", "false") == "true"
   contents  = <<-EOF
     import {
-      for_each = toset(${jsonencode(keys(local.actions_variables))})
+      for_each = toset(${jsonencode(local.imported_variables)})
       to       = github_actions_variable.this[each.key]
       id       = "${local.repository_name}:$${each.key}"
     }

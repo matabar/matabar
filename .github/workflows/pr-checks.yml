@@ -95,7 +95,24 @@ jobs:
         with:
           set_shas: "false"
       - name: Check the dev shell environment
+        id: check
         run: bun --bun nx run repo:dev-shell-env
+      # A pull request from this repository whose file no longer matches gets
+      # it regenerated here and committed by dev-shell-env-commit.yml, which
+      # runs from main after this run. The job still fails, so `ci` stays red
+      # on this head; the new commit runs every check again. Forks only fail.
+      - name: Regenerate the dev shell environment
+        id: fix
+        if: failure() && steps.check.outcome == 'failure' && github.event.pull_request.head.repo.full_name == github.repository
+        run: bun --bun nx run repo:dev-shell-env-fix
+      - name: Upload the regenerated file
+        if: failure() && steps.fix.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dev-shell-env
+          path: .github/dev-shell/x86_64-linux.env
+          if-no-files-found: error
+          retention-days: 1
 
   # The Conventional Branch naming rule (AGENTS.md, Workflow & Git, "Branching").
   # Runs on every pull request without Nx or the dev shell: the script needs

@@ -112,8 +112,9 @@ unit is a local one; the Deploy keeps them in line after that. In order:
    gets a new number).
 2. Create the two GitHub Apps (see GitHub Apps in
    [Outside code](outside-code.md)) and put their client IDs in the unit
-   (`GH_PLAN_APP_CLIENT_ID`, `GH_APPLY_APP_CLIENT_ID`). Commit both edits on a
-   branch; CI cannot plan them yet.
+   (`GH_PLAN_APP_CLIENT_ID`, `GH_APPLY_APP_CLIENT_ID`; a new `matabar-dev-shell`
+   App's goes in `DEV_SHELL_APP_CLIENT_ID`). Commit both edits on a branch; CI
+   cannot plan them yet.
 3. Apply the GitHub unit locally, with the owner's own `gh` login for that shell
    only. If the repository variables do not exist (a rebuild from nothing), skip
    the import blocks, which would fail on a missing variable:
@@ -125,13 +126,15 @@ unit is a local one; the Deploy keeps them in line after that. In order:
 
    Without `GITHUB_UNIT_SKIP_IMPORTS` the imports adopt variables that still
    exist and set their values; if only some exist, delete the rest with
-   `gh variable delete` first. This apply also creates the `production` and
-   `github-plan` environments.
+   `gh variable delete` first. This apply also creates the `production`,
+   `github-plan` and `dev-shell-env` environments.
 
 4. Store the two Apps' keys in the `github-plan` and `production` environments
    (see GitHub Apps in [Outside code](outside-code.md)), then merge the branch
    from steps 1 and 2 through a pull request. Until the keys are stored, the
-   drift and Deploy plans fail at the token step, and so does an apply.
+   drift and Deploy plans fail at the token step, and so does an apply. The
+   `matabar-dev-shell` App's key goes in `dev-shell-env` the same way; it is not
+   needed to bootstrap.
 
 The GitHub unit imports `matabar/matabar` and its vulnerability alerts, protects
 `main`, and creates the `production` environment (no required reviewer, see

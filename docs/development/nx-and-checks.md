@@ -56,7 +56,10 @@ conventions without Nx: `title` (the pull request title, see AGENTS.md,
 rule 5). The `links` job is advisory only: it checks external links on the
 prerendered HTML after a build, and a failing link check never fails the job.
 Only `plan-comment` may write to the pull request, and fork pull requests get no
-cloud credentials (the `plan` job condition stays).
+cloud credentials (the `plan` job condition stays). The one other writer is
+`dev-shell-env-commit.yml`, outside the pull request run, which commits a
+regenerated dev shell file to a branch of this repository
+([CI dev shell](#ci-dev-shell)).
 
 **Every task through Nx.** Checks, plan, apply, formatting, manual Terragrunt
 and the site build are Nx targets. Plan and apply run in jobs that hold cloud
@@ -150,6 +153,10 @@ with the reason for each; a new script or step outside Nx is added here.
 - The glue script `delete-leftover-branches.sh`: the `cleanup` job of
   `branch-cleanup.yml` deletes leftover branches with the job token and installs
   no Nx ([Branch cleanup](branch-cleanup.md)).
+- The glue scripts `dev-shell-env-artifact.sh` and `dev-shell-env-commit.sh`:
+  `dev-shell-env-commit.yml` checks the regenerated file and commits it through
+  the GitHub API with an App token, in jobs that run no pull request code and
+  install no Nx ([CI dev shell](#ci-dev-shell)).
 - The glue script `nix-drop-access-token.sh`: it removes the job token that
   `cachix/install-nix-action` writes into the Nix configuration, once the dev
   shell is realised, and fails if the configuration is missing.
@@ -277,6 +284,47 @@ the target's `inputs` (`flake.nix`, `flake.lock`, the generator, the file)
 changed, because evaluating the flake is what the file saves: the `changes` job
 decides with `dev-shell-env-changed.sh`, which reads that list from
 `project.json`. The `pre-commit` hook regenerates the file when `flake.nix` or
-`flake.lock` is staged ([Git hooks](git-hook.md)). A Dependabot `flake.lock`
-pull request fails the job until someone runs `repo:dev-shell-env-fix` on its
-branch and pushes the result.
+`flake.lock` is staged ([Git hooks](git-hook.md)); on a Mac it skips with a
+note.
+
+**Automatic regeneration**
+([#372](https://github.com/matabar/matabar/issues/372)). A Dependabot
+`flake.lock` update, or a flake change committed on a Mac, reaches the pull
+request with a stale file. CI fixes it in two steps, so the pull request's own
+code never runs next to a write credential:
+
+1. In `pr-checks.yml`, when the check fails on a pull request from this
+   repository, the `dev-shell-env` job runs `repo:dev-shell-env-fix` and uploads
+   the file as the `dev-shell-env` artifact (one day). The job still fails, so
+   `ci` is red on that head. It holds no secret and a read-only token, as
+   before. A fork's pull request gets no artifact; its check keeps failing and
+   names `repo:dev-shell-env-fix`.
+2. `dev-shell-env-commit.yml` runs on `workflow_run` when PR checks completes,
+   always from `main`'s copy of the workflow. Its `inspect` job (no secret,
+   `actions: read`) downloads the artifact and checks it with
+   `dev-shell-env-artifact.sh` (one file, size cap, only the line shapes that
+   `dev-shell-env.sh` writes), because a pull request's run could upload
+   anything. Only when there is a file, the `commit` job, in the `dev-shell-env`
+   environment (main only, holding the App key), checks it again, loads the dev
+   shell, mints a token of the `matabar-dev-shell` GitHub App limited to
+   `contents: write` on this repository, and runs `dev-shell-env-commit.sh`. The
+   script checks out nothing and runs no Nx: through the REST API it confirms
+   that an open pull request from this repository has that branch at the head
+   the file was made for, and commits the one file on top of that head as
+   `chore(deps): regenerate the CI dev shell environment`, moving the branch by
+   fast-forward only (never `main`, never a force). A branch that moved on is
+   left alone; its newer run regenerates. A head that is already such a commit
+   and still differs fails instead of looping.
+
+An App token, not the job's `GITHUB_TOKEN`, makes the commit, because GitHub
+starts no workflow for a push made with `GITHUB_TOKEN`: the App's push starts PR
+checks again, so `ci`, and then the verifier and reviewer, run on the new head.
+`workflow_run` is used because it is not among the events GitHub restricts when
+Dependabot triggers them, so the App key can stay an Actions environment secret,
+never a Dependabot secret readable by pull request code. The App, its key and
+the environment are in [Outside code](../infrastructure/outside-code.md) and
+[GitHub repositories](../infrastructure/github-repositories.md). After the bot's
+commit, Dependabot stops rebasing that pull request on its own; when a newer
+`flake.lock` is needed, comment `@dependabot recreate` (or let Dependabot
+supersede the pull request): the new head fails the check again and is
+regenerated the same way.

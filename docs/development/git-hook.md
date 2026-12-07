@@ -27,8 +27,9 @@ install the hooks once per clone, after
 regenerates and stages the CI dev shell environment
 (`.github/scripts/dev-shell-env-hook.sh`, through `repo:dev-shell-env-fix`; see
 [CI dev shell](nx-and-checks.md#ci-dev-shell)); on a machine that is not
-x86_64-linux it only warns, and the `dev-shell-env` job catches a stale file.
-The `main` guard compares the current branch name with `main`, so a commit on a
+x86_64-linux (a Mac) it skips with a note and never blocks the commit: CI
+regenerates the file on the pull request and commits it to the branch. The
+`main` guard compares the current branch name with `main`, so a commit on a
 detached HEAD is not blocked:
 
 ```bash

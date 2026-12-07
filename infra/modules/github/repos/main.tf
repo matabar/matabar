@@ -217,6 +217,21 @@ resource "github_repository_environment" "plan" {
   }
 }
 
+# Holds the dev shell GitHub App's key (DEV_SHELL_APP_PRIVATE_KEY), which
+# dev-shell-env-commit.yml uses to commit a regenerated CI dev shell file to a
+# pull request branch (#372). That workflow runs on workflow_run, from main;
+# only protected branches (main) may deploy here, so no pull request run can
+# read the key. No reviewers: the commit is unattended.
+resource "github_repository_environment" "dev_shell" {
+  repository  = github_repository.this.name
+  environment = var.dev_shell_environment
+
+  deployment_branch_policy {
+    protected_branches     = true
+    custom_branch_policies = false
+  }
+}
+
 # Repository Actions variables (#100). The WIF_* ones were first set with
 # `gh variable set` from the github-wif outputs; the unit imports them.
 resource "github_actions_variable" "this" {

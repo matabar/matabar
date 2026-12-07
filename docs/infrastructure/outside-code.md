@@ -90,6 +90,24 @@ Rebuilding the project repeats them; the drift plan cannot see them.
   page, store it with the same `gh secret set`, re-run the Deploy workflow, then
   delete the old key on the App's page.
 
+- **GitHub App** `matabar-dev-shell`, made the same way for
+  `dev-shell-env-commit.yml`, which commits a regenerated CI dev shell file to a
+  pull request branch ([#372](https://github.com/matabar/matabar/issues/372);
+  [CI dev shell](../development/nx-and-checks.md#ci-dev-shell)). Permissions:
+  `contents=write` only (Metadata read comes with it); the workflow also narrows
+  each token to Contents write on this repository. Its client ID is the
+  repository variable `DEV_SHELL_APP_CLIENT_ID` in the GitHub unit. Its key is
+  `DEV_SHELL_APP_PRIVATE_KEY` in the `dev-shell-env` environment, which the
+  GitHub unit creates (main only), so store it after that environment exists:
+
+  ```bash
+  gh secret set DEV_SHELL_APP_PRIVATE_KEY --repo matabar/matabar --env dev-shell-env < <downloaded .pem>
+  ```
+
+  Until the key is stored, the workflow's `commit` job fails at the token step
+  and the pull request keeps its failing `dev-shell-env` check. Rotation as
+  above; to test a new key, push a flake change on a branch with a stale file.
+
 - **The registrar (Namecheap)**: the four Cloud DNS name servers and the DS
   record (key tag, algorithm 13, digest type 2) were entered in Namecheap's web
   UI. The `namecheap/namecheap` provider has no DS resource, and its API only
