@@ -36,12 +36,16 @@ jobs:
       contents: write
       pull-requests: read
     steps:
-      # Only the cleanup script is needed from the repository.
+      # Only .github and the root files (flake.nix, flake.lock) are needed.
       - name: Checkout scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: .github/scripts
+          sparse-checkout: .github
           persist-credentials: false
+
+      # gh and jq come from the dev shell, loaded before the token is used.
+      - name: Load dev shell
+        uses: ./.github/actions/dev-shell
 
       - name: Delete leftover branches
         env:

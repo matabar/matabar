@@ -24,6 +24,9 @@
               shellcheck
               shfmt
               markdownlint-cli2
+              # The CI glue scripts under .github/scripts.
+              gh
+              jq
             ];
             # sharp's prebuilt Linux binaries (apps/home, lib/photos) link
             # libstdc++, which Nix's loader does not find on the host. Only the
