@@ -1,5 +1,6 @@
 'use client';
 
+import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {getApps, initializeApp} from 'firebase/app';
 import {
@@ -133,9 +134,13 @@ export function SignIn({returnTo}: {returnTo: string}) {
           </Button>
         ) : null}
       </div>
-      <p role="status" aria-live="polite" className="text-sm">
-        {state.kind === 'error' ? state.message : null}
-      </p>
+      <div role="status" aria-live="polite">
+        {state.kind === 'error' ? (
+          <Alert variant="destructive">
+            <AlertDescription>{state.message}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
     </div>
   );
 }
