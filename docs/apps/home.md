@@ -790,7 +790,9 @@ and the aggregate `ci` check.
 `next.config.ts`) and `build` does not depend on `typecheck`: the `typecheck`
 job, which `ci` requires, is the one place `tsc` runs, so the `build` job, the
 `image` build and the home deploy skip it. A bare `nx run home:build` therefore
-does not type-check; run `typecheck` (or `bun run check`) for that.
+does not type-check; run `typecheck` (or `bun run check`) for that. Both
+targets set `parallelism: false` because `next typegen` and `next build` both
+write `.next/types`, so one Nx run never executes them at the same time.
 
 These replace the old `html` and `links` targets: the HTML is now generated, so
 html-validate has nothing hand-written to check, and internal links are covered
