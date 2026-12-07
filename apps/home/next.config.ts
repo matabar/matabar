@@ -64,6 +64,10 @@ const nextConfig: NextConfig = {
   // Firestore client's REST mode fails to encode writes ("toProto3JSON").
   serverExternalPackages: ['@google-cloud/firestore'],
   poweredByHeader: false,
+  // The build does not type-check: `home:typecheck` (the `typecheck` job, which
+  // `ci` requires) is the one place `tsc` runs, so the `build` job, the image
+  // build and the deploy do not repeat it.
+  typescript: {ignoreBuildErrors: true},
   headers: async () => securityHeaderRules,
   redirects: async () => [wwwRedirect, registerRedirect],
   rewrites: async () => firebaseRewrites,
