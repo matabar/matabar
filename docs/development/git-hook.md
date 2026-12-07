@@ -1,6 +1,6 @@
 # Git hooks
 
-Three optional hooks, run by [Lefthook](https://lefthook.dev) (pinned in
+Five optional hooks, run by [Lefthook](https://lefthook.dev) (pinned in
 `package.json` and `bun.lock`, configured in `lefthook.yml`). `commit-msg`
 checks the commit message against the conventions
 (`.github/scripts/check-commit-message.sh`, the same script as the `title` job).
@@ -42,6 +42,21 @@ config, is left alone with a warning. It does nothing in CI, inside a git hook
 or before `bun install` has run (it then says to run it), and never fails the
 shell. On a clone that is already broken, re-enter the shell once; by hand,
 `bun --bun lefthook install --reset-hooks-path` does the same.
+
+Two more hooks, `post-merge` and `post-checkout`, run
+`.github/scripts/prune-gone-branches.sh`, and so does the dev shell when it
+starts. `fetch.prune` (set by the dev shell) drops only the remote-tracking
+`origin/<branch>` ref of a branch GitHub deleted; the local branch stays, marked
+`[gone]` in `git branch -vv`. The script deletes every such local branch,
+whether its pull request merged or was closed without merging (the
+`Branch cleanup` workflow deletes both on the remote, see
+[Branch cleanup](branch-cleanup.md)). It skips the checked-out branch, a branch
+checked out in another worktree and a branch that never had an upstream, does
+nothing in CI, never fails git, and prints one line per deletion with the
+commit: restore it with `git branch <name> <sha>`. A branch whose upstream is
+gone but whose last commits were never pushed is deleted too; the printed commit
+and the reflog recover it. Run it by hand any time:
+`.github/scripts/prune-gone-branches.sh`.
 
 Claude Code sessions also run three hooks from `.claude/settings.json` (see
 [AI agent conventions](ai-agents.md)). Nothing else is enforced locally. The
