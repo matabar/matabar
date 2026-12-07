@@ -37,7 +37,7 @@ nonce_of() {
 # Outputs: progress on stdout, the reason for a failure on stderr
 main() {
   local port body www user headers txt h auth docs search photo page first
-  local second
+  local second photo_headers
   trap cleanup EXIT
 
   docker build -f apps/home/Dockerfile -t "${tag}" .
@@ -85,9 +85,10 @@ main() {
     exit 1
   fi
   # The profile photo keeps its own policy, without scripts at all.
-  photo="$(curl -sS -o /dev/null -D - "http://127.0.0.1:${port}/api/account/photo")"
+  photo_headers="$(curl -sS -o /dev/null -D - \
+    "http://127.0.0.1:${port}/api/account/photo")"
   if ! grep -qi "^content-security-policy: default-src 'none'; frame-ancestors 'none'" \
-    <<< "${photo}"; then
+    <<< "${photo_headers}"; then
     echo "the profile photo does not get its own policy" >&2
     exit 1
   fi
