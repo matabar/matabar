@@ -38,8 +38,10 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   layout). Both share `app/_components/status-page.tsx`. `/register` redirects
   to `/login` (a temporary redirect in `next.config.ts`; there is one sign-in
   page, [#185](https://github.com/matabar/matabar/issues/185)). The two text
-  pages share `app/_components/document.tsx`; they are the privacy and terms
-  links of the Google OAuth consent screen
+  pages share `app/_components/document.tsx` (layout classes only) and the
+  shadcn Typography class strings in `app/_components/typography.tsx` (title,
+  date line, headings, paragraphs, lists, inline code, links); they are the
+  privacy and terms links of the Google OAuth consent screen
   ([#67](https://github.com/matabar/matabar/issues/67)).
   `/.well-known/security.txt` and `/api/csp-report` are described under
   [Security headers](#security-headers). `/docs` renders this documentation (see

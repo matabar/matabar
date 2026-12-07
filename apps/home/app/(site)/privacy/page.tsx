@@ -1,7 +1,14 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
 
 import {Document, documentMetadata} from '@/app/_components/document';
+import {
+  ExternalLink,
+  H2,
+  InlineCode,
+  List,
+  P,
+  TextLink,
+} from '@/app/_components/typography';
 
 export const metadata: Metadata = documentMetadata(
   '/privacy',
@@ -12,15 +19,15 @@ export const metadata: Metadata = documentMetadata(
 export default function Privacy() {
   return (
     <Document title="Privacy" updated="6 December 2026">
-      <p>
+      <P>
         matabar.online is a personal site with sign-in through Google. This page
         says what it stores about you when you sign in, why, and how to remove
         it.
-      </p>
+      </P>
 
-      <h2>What is stored</h2>
-      <p>When you sign in with Google, the site keeps an account with:</p>
-      <ul>
+      <H2>What is stored</H2>
+      <P>When you sign in with Google, the site keeps an account with:</P>
+      <List>
         <li>
           your Google account&apos;s email address and whether Google has
           verified it;
@@ -48,52 +55,52 @@ export default function Privacy() {
           you sent, its name, how you framed it and its metadata (such as where
           and when it was taken) are not kept.
         </li>
-      </ul>
-      <p>
+      </List>
+      <P>
         Nothing else is collected: no password (Google handles the sign-in), no
         contacts, no location, no analytics and no advertising.
-      </p>
+      </P>
 
-      <h2>Why</h2>
-      <p>
+      <H2>Why</H2>
+      <P>
         Only to let you sign in, keep you signed in, and show your display name
         and photo to you on the site. Nobody else sees it. The data is not sold,
         shared or used for anything else.
-      </p>
+      </P>
 
-      <h2>Where it is kept</h2>
-      <p>
+      <H2>Where it is kept</H2>
+      <P>
         Accounts are held in Google Cloud Identity Platform, which processes
         them on the site&apos;s behalf. Your display name and photo are kept in
         the site&apos;s own database, Google Cloud Firestore in the{' '}
-        <code>europe-west4</code> region (the Netherlands), which only the
-        site&apos;s server can read. The site&apos;s server fetches your Google
-        photo itself, so Google sees the request come from the site, not from
-        your browser.
-      </p>
+        <InlineCode>europe-west4</InlineCode> region (the Netherlands), which
+        only the site&apos;s server can read. The site&apos;s server fetches
+        your Google photo itself, so Google sees the request come from the site,
+        not from your browser.
+      </P>
 
-      <h2>Server logs</h2>
-      <p>
+      <H2>Server logs</H2>
+      <P>
         Like any website, every request (signed in or not) is recorded in Google
         Cloud&apos;s request logs: IP address, browser, page and time. They are
         used only to run and secure the site and are deleted after the retention
         period (30 days by default).
-      </p>
+      </P>
 
-      <h2>Cookies</h2>
-      <p>
-        Signing in sets one cookie, <code>__Host-matabar-session</code>, for
-        matabar.online only. It is a signed token that contains your account id,
-        email address, name and picture address; scripts on the pages cannot
-        read it. It lasts 14 days, is removed when you sign out, and is needed
-        for sign-in to work. While you sign in, whether in a pop-up or by a
-        full-page redirect to Google, the sign-in may keep temporary state in
-        this site&apos;s browser storage. There are no other cookies and no
-        tracking.
-      </p>
+      <H2>Cookies</H2>
+      <P>
+        Signing in sets one cookie,{' '}
+        <InlineCode>__Host-matabar-session</InlineCode>, for matabar.online
+        only. It is a signed token that contains your account id, email address,
+        name and picture address; scripts on the pages cannot read it. It lasts
+        14 days, is removed when you sign out, and is needed for sign-in to
+        work. While you sign in, whether in a pop-up or by a full-page redirect
+        to Google, the sign-in may keep temporary state in this site&apos;s
+        browser storage. There are no other cookies and no tracking.
+      </P>
 
-      <h2>Deleting your account</h2>
-      <p>
+      <H2>Deleting your account</H2>
+      <P>
         Open the account page while signed in and choose{' '}
         <strong>Delete account</strong>. The site erases your display name and
         photo first, then your account in Identity Platform, which signs you out
@@ -104,18 +111,18 @@ export default function Privacy() {
         or with the button on the account page. The site erases your data at
         once, its own recovery copies expire within 7 days, and Google Cloud
         then removes it from its systems under its{' '}
-        <a href="https://docs.cloud.google.com/security/deletion">
+        <ExternalLink href="https://docs.cloud.google.com/security/deletion">
           deletion terms
-        </a>
+        </ExternalLink>
         . There is no other contact address for privacy requests: deletion is
         self-service.
-      </p>
+      </P>
 
-      <h2>Changes</h2>
-      <p>
+      <H2>Changes</H2>
+      <P>
         If this page changes, the date above changes with it. See also the{' '}
-        <Link href="/terms">terms of use</Link>.
-      </p>
+        <TextLink href="/terms">terms of use</TextLink>.
+      </P>
     </Document>
   );
 }
