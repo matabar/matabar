@@ -375,7 +375,7 @@ jobs:
       pull-requests: read
     steps:
       # The dev shell loads before the title action uses the token. The last
-      # step's script runs grep, sed and awk from it.
+      # step's script runs awk from it.
       - name: Checkout
         if: github.event.pull_request.user.login != 'dependabot[bot]'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
