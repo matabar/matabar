@@ -1,5 +1,6 @@
 // The security headers of every page and route response of the site (#194),
-// set by next.config.ts; its own redirects answer without them. Independent of Next.js, so the tests import it directly.
+// set by next.config.ts; its own redirects answer without them. Independent of
+// Next.js, so the tests import it directly.
 //
 // The Content Security Policy is report-only for now: browsers send what it
 // would block to /api/csp-report (lib/csp-report.ts) and block nothing. Only

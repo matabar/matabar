@@ -605,8 +605,8 @@ from `lib/security-headers.ts`:
 
 `/__/auth/*` is Firebase's own page, proxied from `firebaseapp.com`: `/login`
 frames it and it loads Google scripts the site policy does not list, so it keeps
-Firebase's headers. HSTS still covers the whole host through every other
-response.
+Firebase's headers. HSTS still covers the whole host through every other page
+and route response.
 
 **HSTS preload.** The owner chose the preload list
 ([#201](https://github.com/matabar/matabar/issues/201)): it is the only setting
