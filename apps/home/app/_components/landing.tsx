@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import {H1, Lead} from '@/app/_components/typography';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {siteDescription} from '../../lib/site';
@@ -17,10 +18,8 @@ export function Landing({
       id="main"
       className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-4 p-4"
     >
-      <h1 className="scroll-m-20 text-center text-4xl font-extrabold tracking-tight text-balance">
-        matabar.online
-      </h1>
-      <p className="text-xl text-muted-foreground">{siteDescription}</p>
+      <H1>matabar.online</H1>
+      <Lead>{siteDescription}</Lead>
       <Button asChild>
         <Link href="/docs">Read the docs</Link>
       </Button>

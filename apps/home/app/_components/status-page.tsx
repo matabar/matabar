@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import {H1} from '@/app/_components/typography';
 import {Button} from '@/components/ui/button';
 import {
   Empty,
@@ -27,9 +28,7 @@ export function StatusPage({
       <Empty>
         <EmptyHeader>
           <EmptyTitle>
-            <h1 className="scroll-m-20 text-4xl font-extrabold tracking-tight text-balance">
-              {title}
-            </h1>
+            <H1>{title}</H1>
           </EmptyTitle>
           <EmptyDescription>{children}</EmptyDescription>
         </EmptyHeader>

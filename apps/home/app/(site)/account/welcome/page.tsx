@@ -13,7 +13,8 @@ import {documentMetadata} from '@/app/_components/document';
 import {welcomePath} from '@/lib/account';
 import {suggestedDisplayName} from '@/lib/profiles';
 import {currentAccountView} from '@/lib/server';
-import {H1, NameField, nameError} from '../name-field';
+import {H1} from '@/app/_components/typography';
+import {NameField, nameError} from '../name-field';
 
 export const metadata = {
   ...documentMetadata(
@@ -54,7 +55,7 @@ export default async function WelcomePage({
 
   return (
     <main id="main" className="mx-auto flex max-w-2xl flex-col gap-6 p-4">
-      <h1 className={H1}>What should we call you?</h1>
+      <H1>What should we call you?</H1>
       <Card>
         <CardHeader>
           <CardDescription>

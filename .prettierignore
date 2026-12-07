@@ -10,3 +10,6 @@
 .opencode/
 .nx/
 apps/home/next-env.d.ts
+# Written by the shadcn CLI and kept exactly as it writes them (#347).
+apps/home/components/ui/
+apps/home/app/theme.css
