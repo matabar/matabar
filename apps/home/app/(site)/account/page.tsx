@@ -17,7 +17,8 @@ import {redirect} from 'next/navigation';
 import {documentMetadata} from '@/app/_components/document';
 import {welcomePath} from '@/lib/account';
 import {currentAccountView} from '@/lib/server';
-import {H1, NameField, nameError} from './name-field';
+import {H1} from '@/app/_components/typography';
+import {NameField, nameError} from './name-field';
 import {PhotoSection, photoError, photoSaved} from './photo-section';
 
 export const metadata = {
@@ -46,7 +47,7 @@ export default async function AccountPage({
 
   return (
     <main id="main" className="mx-auto flex max-w-2xl flex-col gap-6 p-4">
-      <h1 className={H1}>Account</h1>
+      <H1>Account</H1>
 
       <Card>
         <form
@@ -151,7 +152,7 @@ export default async function AccountPage({
 function FinishDeletion() {
   return (
     <main id="main" className="mx-auto flex max-w-2xl flex-col gap-6 p-4">
-      <h1 className={H1}>Your account is being deleted</h1>
+      <H1>Your account is being deleted</H1>
       <Card>
         <CardHeader>
           <CardDescription>

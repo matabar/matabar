@@ -114,6 +114,14 @@
         "cwd": "{projectRoot}",
         "command": "lychee --max-retries 3 --retry-wait-time 5 --timeout 20 --accept '200..=299,403,429' --no-progress --root-dir \"$PWD/.next/server/app\" --exclude /_next/ --scheme http --scheme https '.next/server/app/**/*.html'"
       }
+    },
+    "shadcn-refresh": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "bun --bun run scripts/shadcn-refresh.ts"
+      }
     }
   }
 }

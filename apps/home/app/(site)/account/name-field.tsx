@@ -7,10 +7,6 @@ import {
 import {Input} from '@/components/ui/input';
 import {MAX_DISPLAY_NAME_LENGTH, type DisplayNameError} from '@/lib/profiles';
 
-/** The shadcn Typography page's h1, verbatim (shadcn has no heading component). */
-export const H1 =
-  'scroll-m-20 text-center text-4xl font-extrabold tracking-tight text-balance';
-
 const MESSAGES: Record<DisplayNameError, string> = {
   empty: 'Enter a name of at least one character.',
   'too-long': `That name is too long. Use at most ${MAX_DISPLAY_NAME_LENGTH} characters.`,

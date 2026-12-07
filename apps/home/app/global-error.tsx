@@ -2,6 +2,7 @@
 
 import './globals.css';
 
+import {H1} from '@/app/_components/typography';
 import {Button} from '@/components/ui/button';
 import {
   Empty,
@@ -28,9 +29,7 @@ export default function GlobalError({reset}: {reset: () => void}) {
           <Empty>
             <EmptyHeader>
               <EmptyTitle>
-                <h1 className="scroll-m-20 text-4xl font-extrabold tracking-tight text-balance">
-                  Something went wrong
-                </h1>
+                <H1>Something went wrong</H1>
               </EmptyTitle>
               <EmptyDescription>
                 The site could not be shown. Trying again often works; if it

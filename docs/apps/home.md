@@ -644,8 +644,42 @@ the form components, never hand-edited) and are imported as
 `bun --bun run shadcn add <component>` from `apps/home`, which runs the `shadcn`
 package the lockfile pins (the theme imports `shadcn/tailwind.css`); review what
 it generates before committing it. The CLI's imports use the `@/` alias this app
-already has. Everything is one project, so the `fmt`, `lint`, `typecheck` and
-`test` targets of `home` check these files too.
+already has. Everything is one project, so the `lint`, `typecheck` and `test`
+targets of `home` check these files too; Prettier skips `components/ui/` and
+`app/theme.css` (`.prettierignore`), so they stay byte for byte as the CLI
+writes them.
+
+### The stock shadcn rule
+
+Everything the site renders outside `/docs` is built from stock shadcn/ui
+components, with no custom styling (the owner's decision in
+[#337](https://github.com/matabar/matabar/issues/337)):
+
+- Outside `components/ui/` and `app/docs/`, a `className` holds only layout
+  (flex and grid with their direction, wrap and alignment, gap, padding, margin
+  and `space-*`, width, `max-w-*`, `mx-auto`, `min-h-svh`, `flex-1`, `aspect-*`,
+  their breakpoint prefixes, `sr-only`, `hidden`/`block` per colour scheme for
+  the theme icon, and the `focus:` utilities of the skip link), or one whole
+  class string of the shadcn
+  [Typography](https://ui.shadcn.com/docs/components/typography) examples,
+  verbatim, through `app/_components/typography.tsx` (`H1`, `H2`, `P`, `Lead`,
+  `Muted`, `List`, `InlineCode`). No colours, fonts, borders, arbitrary values,
+  computed class names, inline `style` (except `app/opengraph-image.tsx`, an
+  image) or CSS of its own: the look comes from component props and variants.
+- `app/globals.css` only imports the theme and Fumadocs' styles.
+- `components/ui/` and `app/theme.css` are the CLI's output and never
+  hand-edited.
+
+`tests/ui/stock-shadcn.test.ts`, part of `home:test` and so of `ci`, enforces
+it: it reads every `.ts` and `.tsx` file under `app/`, `components/` and `lib/`
+and fails on a class or stylesheet outside the rule, and it compares each file
+in `components/ui/` and `app/theme.css` with the SHA-256 recorded in
+`tests/ui/shadcn-files.json`. To add or update a component, run
+`bun --bun run shadcn add <name>` in `apps/home` and then
+`bun --bun nx run home:shadcn-refresh`, which re-adds every component with
+`--overwrite` and records the hashes again; commit both. The registry
+(`ui.shadcn.com`) is not reachable from Claude Code cloud sessions, so the
+refresh runs on a machine that reaches it.
 
 ### Theme
 
