@@ -1,8 +1,9 @@
 name: Dev shell
 description: >-
   Installs Nix and puts the flake dev shell (flake.nix, flake.lock) on the PATH
-  of the following steps, then removes the job's token from the Nix
-  configuration. The one way a job loads the dev shell; setup-nx calls it.
+  of the following steps, from its committed x86_64-linux environment
+  (.github/dev-shell/x86_64-linux.env) so nixpkgs is never evaluated, then
+  removes the job's token from the Nix configuration. The one way a job loads the dev shell; setup-nx calls it.
   Check out the repository first, with at least .github (root files such as
   flake.nix and flake.lock come with any cone-mode sparse checkout).
 runs:
@@ -14,9 +15,12 @@ runs:
       uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
     # Realises the dev shell now (everything downloads here, before any
     # authentication or repository step) and exports its PATH and variables
-    # to the later steps.
+    # to the later steps. The environment is generated from the flake by
+    # dev-shell-env.sh and checked against it by the dev-shell-env job, so
+    # only the tools download, not the nixpkgs source.
     - name: Load dev shell
-      uses: nicknovitski/nix-develop@9be7cfb4b10451d3390a75dc18ad0465bed4932a # v1.2.1
+      shell: bash
+      run: .github/scripts/load-dev-shell-env.sh
     # install-nix-action always writes the job's GITHUB_TOKEN into nix.conf;
     # nothing fetches after the dev shell is realised, so remove it.
     - name: Drop the Nix access token

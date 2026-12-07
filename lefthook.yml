@@ -15,6 +15,11 @@ pre-commit:
       glob: "infra/**/*.{tf,hcl}"
       run: .github/scripts/dev-shell.sh .github/scripts/format-staged.sh {staged_files}
       stage_fixed: true
+    # CI loads the dev shell from a generated file (dev-shell-env.sh); keep it
+    # in step with the flake.
+    dev-shell-env:
+      glob: "{flake.nix,flake.lock}"
+      run: .github/scripts/dev-shell.sh .github/scripts/dev-shell-env-hook.sh
 commit-msg:
   commands:
     conventional-commit:

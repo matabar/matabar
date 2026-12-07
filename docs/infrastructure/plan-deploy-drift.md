@@ -82,12 +82,12 @@ from CI plan and apply.
 Tool versions come from `flake.lock` at the repository root (opentofu,
 terragrunt, tflint, trivy and the others in the dev shell, from
 nixpkgs-unstable); Dependabot's `nix` ecosystem bumps it. CI installs Nix with
-`cachix/install-nix-action` and loads the dev shell with
-`nicknovitski/nix-develop` (through `setup-nx`, before authentication, with no
-Nix cache), so the step that runs after authentication downloads nothing. The
-`plan` check stays red until the `WIF_PLAN_PROVIDER` and
-`WIF_PLAN_SERVICE_ACCOUNT` repository variables exist (the GitHub unit manages
-them; on a rebuild its first apply is local).
+`cachix/install-nix-action` and loads the dev shell from its committed
+environment ([CI dev shell](../development/nx-and-checks.md#ci-dev-shell),
+through `setup-nx`, before authentication, with no Nix cache), so the step that
+runs after authentication downloads nothing. The `plan` check stays red until
+the `WIF_PLAN_PROVIDER` and `WIF_PLAN_SERVICE_ACCOUNT` repository variables
+exist (the GitHub unit manages them; on a rebuild its first apply is local).
 
 A push to `main` runs Deploy. Its `base` job, which holds no cloud credentials
 and runs no Nx, finds the commit of the last successful Deploy run on a push to
