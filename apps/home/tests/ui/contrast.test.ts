@@ -289,13 +289,14 @@ test('the colour maths matches known WCAG ratios', () => {
     21,
     5,
   );
-  const green = parseColor('#40d97a');
-  const back = parseColor(`oklch(${rgbToOklch(green).join(' ')})`);
-  expect(back.r).toBeCloseTo(green.r, 4);
-  expect(back.g).toBeCloseTo(green.g, 4);
-  expect(back.b).toBeCloseTo(green.b, 4);
-  // The failure reported in #183: near-white text on the dark-mode green.
-  expect(
-    ratio(parseColor('oklch(0.985 0 0)'), parseColor('#40d97a')),
-  ).toBeCloseTo(1.76, 1);
+  const blue = parseColor('#2563eb');
+  const back = parseColor(`oklch(${rgbToOklch(blue).join(' ')})`);
+  expect(back.r).toBeCloseTo(blue.r, 4);
+  expect(back.g).toBeCloseTo(blue.g, 4);
+  expect(back.b).toBeCloseTo(blue.b, 4);
+  // White on #767676 is the known 4.54:1 boundary of WCAG AA.
+  expect(ratio(parseColor('#ffffff'), parseColor('#767676'))).toBeCloseTo(
+    4.54,
+    1,
+  );
 });

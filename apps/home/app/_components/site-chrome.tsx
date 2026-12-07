@@ -25,7 +25,7 @@ export function SiteHeader({account}: {account: HeaderAccount | null}) {
       </Button>
       <header className="flex flex-wrap items-center justify-between gap-2 p-2">
         <Button asChild variant="ghost">
-          <Link href="/">$ matabar.online</Link>
+          <Link href="/">matabar.online</Link>
         </Button>
         <nav aria-label="Site" className="flex flex-wrap items-center gap-2">
           <Button asChild variant="ghost">
