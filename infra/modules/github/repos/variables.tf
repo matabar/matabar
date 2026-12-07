@@ -25,12 +25,6 @@ variable "plan_environment" {
   default     = "github-plan"
 }
 
-variable "dev_shell_environment" {
-  type        = string
-  description = "Environment that holds the dev shell GitHub App's key, used by dev-shell-env-commit.yml. Only protected branches (main) may use it."
-  default     = "dev-shell-env"
-}
-
 variable "required_checks" {
   type        = list(string)
   description = "Status check contexts required before merging to the default branch."

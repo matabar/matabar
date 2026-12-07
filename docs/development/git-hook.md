@@ -23,14 +23,8 @@ pinned tools: when the shell is not loaded and `nix` is on the `PATH`, it enters
 fails. `bun install --ignore-scripts` skips Lefthook's own install step, so
 install the hooks once per clone, after
 `bun install --frozen-lockfile --ignore-scripts` (it is written to
-`.git/hooks`). When `flake.nix` or `flake.lock` is staged, `pre-commit` also
-regenerates and stages the CI dev shell environment
-(`.github/scripts/dev-shell-env-hook.sh`, through `repo:dev-shell-env-fix`; see
-[CI dev shell](nx-and-checks.md#ci-dev-shell)); on a machine that is not
-x86_64-linux (a Mac) it skips with a note and never blocks the commit: CI
-regenerates the file on the pull request and commits it to the branch. The
-`main` guard compares the current branch name with `main`, so a commit on a
-detached HEAD is not blocked:
+`.git/hooks`). The `main` guard compares the current branch name with `main`, so
+a commit on a detached HEAD is not blocked:
 
 ```bash
 bun --bun lefthook install

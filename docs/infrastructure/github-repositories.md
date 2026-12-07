@@ -94,12 +94,6 @@ The `github-plan` environment holds the plan App's key (see GitHub Apps in
 branches (that is `main`) may use it, so the drift and Deploy plans can read the
 key and a pull request branch cannot.
 
-The `dev-shell-env` environment holds the `matabar-dev-shell` App's key, in the
-same way: no reviewers, protected branches only. Its one reader is the `commit`
-job of `dev-shell-env-commit.yml`, which runs on `workflow_run` from `main`
-([CI dev shell](../development/nx-and-checks.md#ci-dev-shell)). That App has
-Contents write only and is not used by this unit.
-
 Migration from the two-repository layout: the former `personal-infra` and
 `matabar.online` resources (repositories, alerts, rulesets, environment) were
 forgotten from state with `removed` blocks (`destroy = false`), then the old
@@ -125,17 +119,15 @@ commit messages again (owner decision, 2026-12-03). That is why its key lives in
 the `github-plan` environment and pull request plans get no GitHub token.
 
 **Actions variables.** The six `WIF_*` repository variables and the GitHub Apps'
-client IDs (`GH_PLAN_APP_CLIENT_ID`, `GH_APPLY_APP_CLIENT_ID`,
-`DEV_SHELL_APP_CLIENT_ID`; public, written in the unit) are
-`github_actions_variable` resources (`actions_variables` in the unit). The first
-eight were set with `gh variable set` and were adopted with `import` blocks that
-the unit generates into `imports.tf`
-([#100](https://github.com/matabar/matabar/issues/100)); `imported_variables`
-lists them, and a variable added since is created by the apply. The values are
-built from `infra/live/prod/env.hcl`: `project_number`, the pool
-`github-actions`, the providers `github-plan`, `github-apply` and
-`github-deploy`, and the service account addresses. The module checks their
-shape (a full provider name, a service account email). They are CI's own
-credentials: a wrong value makes every plan and apply fail to authenticate, and
-CI cannot then repair it. Fix such a value with a local apply of this unit (see
+client IDs (`GH_PLAN_APP_CLIENT_ID`, `GH_APPLY_APP_CLIENT_ID`; public, written
+in the unit) are `github_actions_variable` resources (`actions_variables` in the
+unit). They were first set with `gh variable set` and were adopted with `import`
+blocks that the unit generates into `imports.tf`
+([#100](https://github.com/matabar/matabar/issues/100)). The values are built
+from `infra/live/prod/env.hcl`: `project_number`, the pool `github-actions`, the
+providers `github-plan`, `github-apply` and `github-deploy`, and the service
+account addresses. The module checks their shape (a full provider name, a
+service account email). They are CI's own credentials: a wrong value makes every
+plan and apply fail to authenticate, and CI cannot then repair it. Fix such a
+value with a local apply of this unit (see
 [Bootstrap and cutover](bootstrap.md)).
