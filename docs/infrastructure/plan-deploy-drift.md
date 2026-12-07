@@ -56,12 +56,12 @@ a normal checkout.
 - `plan` and `apply` are Nx targets (`infra:plan`, `infra:apply`, uncached).
   Each checks the Workload Identity settings (`require-workload-identity.sh`),
   then runs `terragrunt-ci.sh`. The reusable workflow `terragrunt-run.yml`
-  installs tools and Nx (`setup-nx` with `set_shas: "false"`) before
+  installs tools and Nx (`dev-shell-nx` with `set_shas: "false"`) before
   authenticating, then makes one call,
   `bun --bun nx run infra:<mode> --skip-nx-cache --loadDotEnvFiles=false`, with
   `NX_NO_CLOUD`, `NX_DAEMON=false` and `NX_LOAD_DOT_ENV_FILES=false`. Order of
-  its steps: checkout, fetch main, setup tools and Nx, Google auth, App token,
-  `nx run`, upload log. The rules for Nx in a credentialed job are under
+  its steps: checkout, fetch main, set up dev shell and Nx, Google auth, App
+  token, `nx run`, upload log. The rules for Nx in a credentialed job are under
   [Nx in credentialed jobs](#nx-in-credentialed-jobs) below. Run locally with
   `TG_FILTER=... PROVIDER=x SERVICE_ACCOUNT=y bun --bun nx run infra:plan` (it
   writes `.github/ci-out/plan.md`; a failing unit exits non-zero).
@@ -85,10 +85,11 @@ terragrunt, tflint, trivy and the others in the dev shell, from
 nixpkgs-unstable); Dependabot's `nix` ecosystem bumps it. CI installs Nix with
 `cachix/install-nix-action` and loads the dev shell from its committed
 environment ([CI dev shell](../development/nx-and-checks.md#ci-dev-shell),
-through `setup-nx`, before authentication, with no Nix cache), so the step that
-runs after authentication downloads nothing. The `plan` check stays red until
-the `WIF_PLAN_PROVIDER` and `WIF_PLAN_SERVICE_ACCOUNT` repository variables
-exist (the GitHub unit manages them; on a rebuild its first apply is local).
+through `dev-shell-nx`, before authentication, with no Nix cache), so the step
+that runs after authentication downloads nothing. The `plan` check stays red
+until the `WIF_PLAN_PROVIDER` and `WIF_PLAN_SERVICE_ACCOUNT` repository
+variables exist (the GitHub unit manages them; on a rebuild its first apply is
+local).
 
 A push to `main` runs Deploy. Its `base` job, which holds no cloud credentials
 and runs no Nx, finds the commit of the last successful Deploy run on a push to
@@ -223,11 +224,11 @@ site's deploy job holds credentials but runs no Nx; its rules are in
    (the `plan` job condition in `pr-checks.yml` stays).
 2. A credentialed job runs only `nx run <project>:<target>`; never
    `nx affected`, `show`, `graph` or `import`, and no `nrwl/nx-set-shas`
-   (`setup-nx` input `set_shas: "false"`; Deploy's base revision comes from
+   (`dev-shell-nx` input `set_shas: "false"`; Deploy's base revision comes from
    `nrwl/nx-set-shas` in its own `base` job, which has no cloud credentials and
    runs no Nx). Unit selection stays Terragrunt's Git filter; the "is infra
    affected" gate stays in the unprivileged `changes` job.
-3. `bun install --frozen-lockfile --ignore-scripts` (inside `setup-nx`) runs
+3. `bun install --frozen-lockfile --ignore-scripts` (inside `dev-shell-nx`) runs
    before authentication; nothing installs or updates Nx afterwards.
 4. Authentication comes last: Google auth and the App token run after the
    install and right before the single `nx run` step.
