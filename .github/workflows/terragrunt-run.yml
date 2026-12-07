@@ -93,7 +93,7 @@ jobs:
       # in the job. Nothing installs or updates Nx after this step. No
       # nx-set-shas: only `nx run` runs in this job, never `nx affected`.
       - name: Setup tools and Nx
-        uses: ./.github/actions/setup-nx
+        uses: ./.github/actions/dev-shell-nx
         with:
           set_shas: "false"
 
