@@ -17,8 +17,10 @@
 # Kept: every exported variable except the ones `nix develop` itself skips or
 # sets per run (HOME, NIX_BUILD_TOP, NIX_ENFORCE_PURITY, NIX_LOG_FD, TEMP,
 # TEMPDIR, TERM, TMP, TMPDIR, TZ), NIX_BUILD_CORES (the core count of the
-# machine that generated it), `out` (`nix develop` points it at ./outputs/out)
-# and the multi-line shellHook and buildPhase. The shellHook repairs git hooks
+# machine that generated it), `out` (`nix develop` points it at ./outputs/out),
+# NIX_CFLAGS_COMPILE and NIX_LDFLAGS (compiler flags naming the environment
+# derivation's own output, whose hash changes with the Nix version; the shell
+# has no compiler) and the multi-line shellHook and buildPhase. The shellHook repairs git hooks
 # and prunes branches for local shells and does nothing in CI, so CI never
 # runs it.
 #
@@ -32,9 +34,8 @@ shopt -s inherit_errexit
 readonly installable='.#devShells.x86_64-linux.default'
 readonly env_file='.github/dev-shell/x86_64-linux.env'
 readonly fix_command='bun --bun nx run repo:dev-shell-env-fix'
-# A multi-line value cannot be one line of the file; these two are not needed
-# in CI (see the header).
-readonly skipped='["HOME","NIX_BUILD_TOP","NIX_ENFORCE_PURITY","NIX_LOG_FD","TEMP","TEMPDIR","TERM","TMP","TMPDIR","TZ","NIX_BUILD_CORES","out","shellHook","buildPhase"]'
+# Left out of the file (see the header for why).
+readonly skipped='["HOME","NIX_BUILD_TOP","NIX_ENFORCE_PURITY","NIX_LOG_FD","TEMP","TEMPDIR","TERM","TMP","TMPDIR","TZ","NIX_BUILD_CORES","out","NIX_CFLAGS_COMPILE","NIX_LDFLAGS","shellHook","buildPhase"]'
 
 # Prints the generated file on stdout.
 # Globals: installable, env_file, fix_command, skipped
