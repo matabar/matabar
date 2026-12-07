@@ -35,6 +35,10 @@ inputs = {
   authorized_domains = [local.env.domain]
   api_key_referrers  = ["https://${local.env.domain}/*"]
 
+  # App Check (#378): the reCAPTCHA Enterprise key runs on the apex (and would
+  # on its subdomains, which reCAPTCHA allows with it).
+  recaptcha_allowed_domains = [local.env.domain]
+
   # The plan identity reads the secret when the Google provider is on.
   secret_accessor_members = ["serviceAccount:${local.env.ci_plan_service_account}"]
 
