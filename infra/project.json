@@ -27,6 +27,7 @@
     },
     "validate": {
       "executor": "nx:run-commands",
+      "inputs": ["default"],
       "options": {
         "cwd": "{projectRoot}",
         "commands": [
@@ -38,6 +39,7 @@
     },
     "tflint": {
       "executor": "nx:run-commands",
+      "inputs": ["default"],
       "options": {
         "cwd": "{projectRoot}",
         "commands": [
@@ -49,6 +51,7 @@
     },
     "trivy": {
       "executor": "nx:run-commands",
+      "inputs": ["default"],
       "options": {
         "cwd": "{workspaceRoot}",
         "command": "trivy config --config infra/trivy.yaml ."
