@@ -59,8 +59,8 @@ a normal checkout.
   authenticating, then makes one call,
   `bun --bun nx run infra:<mode> --skip-nx-cache --loadDotEnvFiles=false`, with
   `NX_NO_CLOUD`, `NX_DAEMON=false` and `NX_LOAD_DOT_ENV_FILES=false`. Order of
-  its steps: checkout, fetch main, setup tools and Nx, Google auth, App token,
-  `nx run`, upload log. The rules for Nx in a credentialed job are under
+  its steps: checkout, fetch main, set up dev shell and Nx, Google auth, App
+  token, `nx run`, upload log. The rules for Nx in a credentialed job are under
   [Nx in credentialed jobs](#nx-in-credentialed-jobs) below. Run locally with
   `TG_FILTER=... PROVIDER=x SERVICE_ACCOUNT=y bun --bun nx run infra:plan` (it
   writes `.github/ci-out/plan.md`; a failing unit exits non-zero).
