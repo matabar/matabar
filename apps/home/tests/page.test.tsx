@@ -30,6 +30,13 @@ test('the landing page shows the domain as its heading', () => {
   expect(signedOut).toContain('matabar.online');
 });
 
+test('the header brand is the plain text matabar.online', () => {
+  const html = renderToStaticMarkup(<SiteHeader account={null} />);
+  expect(html).toContain('>matabar.online</a>');
+  expect(html).not.toContain('$ matabar');
+  expect(html).not.toContain('font-mono');
+});
+
 test('the landing page is the main landmark the skip link targets', () => {
   expect(signedOut).toContain('<main id="main"');
 });

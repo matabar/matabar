@@ -24,7 +24,7 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   self-service deletion, no contact address by design), `/terms` (terms of use).
   The pages above sit in the `app/(site)` route group, whose layout adds the
   shared chrome from `app/_components/site-chrome.tsx`: a skip link, a
-  `<header>` with the `$ matabar.online` mark, **Docs**, a theme menu (the
+  `<header>` with the plain `matabar.online` link, **Docs**, a theme menu (the
   shadcn dark-mode toggle: an icon button that opens **Light**, **Dark** and
   **System**, set through `next-themes`) and **Sign in** (or, when signed in,
   the display name linked to `/account`, see [Display names](#display-names)),
@@ -39,9 +39,9 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   **Try again** button calling `reset()`, `noindex`), and `app/global-error.tsx`
   is the last resort when the root layout itself fails (light theme only, as it
   replaces the layout). All three are built from shadcn `Empty` and `Button`
-  (the 404 and site error pages share `app/_components/status-page.tsx`); there
-  is no prompt line. `/register` redirects to `/login` (a temporary redirect in
-  `next.config.ts`; there is one sign-in page,
+  (the 404 and site error pages share `app/_components/status-page.tsx`); the
+  pages carry no prompt line. `/register` redirects to `/login` (a temporary
+  redirect in `next.config.ts`; there is one sign-in page,
   [#185](https://github.com/matabar/matabar/issues/185)). The two text pages
   share `app/_components/document.tsx` (layout classes only) and the shadcn
   Typography class strings in `app/_components/typography.tsx` (title, date
