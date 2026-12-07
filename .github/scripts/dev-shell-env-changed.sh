@@ -13,6 +13,9 @@ set -euo pipefail
 # Keep `set -e` inside command substitutions (ShellCheck SC2311).
 shopt -s inherit_errexit
 
+# Globals: NX_BASE, NX_HEAD, GITHUB_OUTPUT
+# Outputs: dev_shell=true|false to $GITHUB_OUTPUT (stdout when unset); reads
+#   the target's inputs from project.json
 main() {
   local list
   list="$(jq -r '.targets["dev-shell-env"].inputs[]

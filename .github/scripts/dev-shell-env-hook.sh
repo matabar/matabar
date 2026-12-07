@@ -13,6 +13,9 @@ shopt -s inherit_errexit
 
 readonly env_file='.github/dev-shell/x86_64-linux.env'
 
+# Globals: env_file
+# Outputs: a warning on stderr when the machine is not x86_64-linux;
+#   otherwise regenerates env_file and stages it with git add
 main() {
   local system
   system="$(uname -sm)"

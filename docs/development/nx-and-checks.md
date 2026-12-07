@@ -256,8 +256,8 @@ composite runs `.github/scripts/load-dev-shell-env.sh`, which reads
 cache.nixos.org (signatures checked by Nix; substitutes only, nothing builds)
 and exports the variables to the later steps the way `nix develop` sets them:
 the dev shell's `PATH` and `XDG_DATA_DIRS` before the host's, every other
-variable as is. The `shellHook` is not run; it repairs git hooks and prunes
-branches, and does nothing in CI.
+variable that differs from the host's. The `shellHook` is not run; it repairs
+git hooks and prunes branches, and does nothing in CI.
 
 The file is generated, never edited: `.github/scripts/dev-shell-env.sh` keeps
 the exported variables of
