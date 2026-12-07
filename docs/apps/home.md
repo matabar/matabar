@@ -38,9 +38,10 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   the docs and to sign-in); a failing site page shows `app/(site)/error.tsx` (a
   **Try again** button calling `reset()`, `noindex`), and `app/global-error.tsx`
   is the last resort when the root layout itself fails (light theme only, as it
-  replaces the layout). Both share `app/_components/status-page.tsx`.
-  `/register` redirects to `/login` (a temporary redirect in `next.config.ts`;
-  there is one sign-in page,
+  replaces the layout). All three are built from shadcn `Empty` and `Button`
+  (the 404 and site error pages share `app/_components/status-page.tsx`); there
+  is no prompt line. `/register` redirects to `/login` (a temporary redirect in
+  `next.config.ts`; there is one sign-in page,
   [#185](https://github.com/matabar/matabar/issues/185)). The two text pages
   share `app/_components/document.tsx` (layout classes only) and the shadcn
   Typography class strings in `app/_components/typography.tsx` (title, date
