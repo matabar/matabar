@@ -140,11 +140,25 @@ describe('the site outside components/ui and /docs', () => {
     expect(wrong).toEqual([]);
   });
 
-  test('has no inline style', () => {
+  test('has no inline style or style element', () => {
     const styled = files.filter(file =>
-      /\bstyle=\{/.test(readFileSync(join(root, file), 'utf8')),
+      /\bstyle=\{|<style\b/.test(readFileSync(join(root, file), 'utf8')),
     );
     expect(styled).toEqual([]);
+  });
+
+  test('imports no stylesheet but globals.css, from the two root layouts', () => {
+    const imports = files.flatMap(file =>
+      [
+        ...readFileSync(join(root, file), 'utf8').matchAll(
+          /\b(?:import|require)\b[^'"`;]*['"`]([^'"`]+\.(?:css|scss|sass|less))['"`]/g,
+        ),
+      ].map(match => `${file}: ${match[1]}`),
+    );
+    expect(imports.sort()).toEqual([
+      'app/global-error.tsx: ./globals.css',
+      'app/layout.tsx: ./globals.css',
+    ]);
   });
 
   test('has no stylesheet beyond the theme and the Fumadocs imports', () => {

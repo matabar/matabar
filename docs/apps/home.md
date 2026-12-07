@@ -672,14 +672,21 @@ components, with no custom styling (the owner's decision in
 
 `tests/ui/stock-shadcn.test.ts`, part of `home:test` and so of `ci`, enforces
 it: it reads every `.ts` and `.tsx` file under `app/`, `components/` and `lib/`
-and fails on a class or stylesheet outside the rule, and it compares each file
-in `components/ui/` and `app/theme.css` with the SHA-256 recorded in
+and fails on a class outside the rule, a computed `className`, an inline `style`
+or `<style>` element, a stylesheet file other than `app/globals.css` and
+`app/theme.css`, and any stylesheet import except `./globals.css` in the two
+root layouts (`app/layout.tsx`, `app/global-error.tsx`); it also compares each
+file in `components/ui/` and `app/theme.css` with the SHA-256 recorded in
 `tests/ui/shadcn-files.json`. To add or update a component, run
 `bun --bun run shadcn add <name>` in `apps/home` and then
 `bun --bun nx run home:shadcn-refresh`, which re-adds every component with
 `--overwrite` and records the hashes again; commit both. The registry
 (`ui.shadcn.com`) is not reachable from Claude Code cloud sessions, so the
-refresh runs on a machine that reaches it.
+refresh runs on a machine that reaches it. The CLI writes `cn` imports from
+shadcn's `cn` package, so the app has no `lib/utils.ts`; `aliases.utils` in
+`components.json` still names `@/lib/utils` because the CLI requires the field.
+If a later component imports `@/lib/utils`, `typecheck` fails, and that pull
+request adds the file back.
 
 ### Theme
 
