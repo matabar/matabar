@@ -1,5 +1,5 @@
-// The security headers of every response of the site (#194), set by
-// next.config.ts. Independent of Next.js, so the tests import it directly.
+// The security headers of every page and route response of the site (#194),
+// set by next.config.ts; its own redirects answer without them. Independent of Next.js, so the tests import it directly.
 //
 // The Content Security Policy is report-only for now: browsers send what it
 // would block to /api/csp-report (lib/csp-report.ts) and block nothing. Only
@@ -151,7 +151,8 @@ export function securityHeaders(
  * helper under /__/auth/, which is Firebase's own page proxied from
  * firebaseapp.com. It is framed by /login (/__/auth/iframe) and loads Google
  * scripts the site policy does not list, so it keeps Firebase's headers.
- * HSTS still reaches the whole host from every other response.
+ * HSTS still reaches the whole host from every other page and route response
+ * (the next.config.ts redirects answer before headers() applies).
  */
 export const SECURITY_HEADERS_SOURCE = '/:path((?!__/auth/).*)';
 

@@ -574,9 +574,10 @@ which also drops the browser's cached copy of the photo.
 
 ## Security headers
 
-Every response except the Firebase helper under `/__/auth/` carries these
-headers ([#194](https://github.com/matabar/matabar/issues/194)), set in
-`next.config.ts` from `lib/security-headers.ts`:
+Every response except the Firebase helper under `/__/auth/` and the redirects in
+`next.config.ts` (see "HSTS preload" below) carries these headers
+([#194](https://github.com/matabar/matabar/issues/194)), set in `next.config.ts`
+from `lib/security-headers.ts`:
 
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`: one
   year, on every subdomain, and eligible for the browsers' HSTS preload list
