@@ -29,8 +29,9 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   **System**, set through `next-themes`) and **Sign in** (or, when signed in,
   the display name linked to `/account`, see [Display names](#display-names)),
   and a `<footer>` with the privacy and terms links. Every page has one
-  `<main id="main">`, and every header and footer link is at least 44px high
-  (the theme menu button is the stock icon button). The site says "Sign in" and
+  `<main id="main">`. The skip link, the header links and the footer links are
+  stock shadcn `Button`s (`asChild` around `next/link`; `ghost` in the header,
+  `link` in the footer), and the shell keeps only layout classes. The site says "Sign in" and
   "Sign out" throughout; `/docs` sits outside the group with Fumadocs' own
   header. Unknown addresses get the branded `app/not-found.tsx` (status 404,
   `noindex`, the shared chrome through `SiteShell`, links home, to the docs and
