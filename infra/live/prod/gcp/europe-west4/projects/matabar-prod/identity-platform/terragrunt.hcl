@@ -14,8 +14,9 @@ locals {
   env = read_terragrunt_config(find_in_parent_folders("env.hcl")).locals
 }
 
-# Ordering only: the project unit enables identitytoolkit, secretmanager and
-# apikeys, and github-wif grants the plan and apply roles. Both are
+# Ordering only: the project unit enables identitytoolkit, secretmanager,
+# apikeys, firebaseappcheck and recaptchaenterprise, and github-wif grants the
+# plan and apply roles (appCheckAdmin and planRunReader for App Check). Both are
 # bootstrap-tier with local state; shared values come from env.hcl.
 dependencies {
   paths = [

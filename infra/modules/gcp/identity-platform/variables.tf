@@ -1,6 +1,6 @@
 variable "project_id" {
   type        = string
-  description = "GCP project that runs Identity Platform. It needs billing and identitytoolkit.googleapis.com."
+  description = "GCP project that runs Identity Platform. It needs billing, identitytoolkit.googleapis.com, and for App Check firebaseappcheck.googleapis.com and recaptchaenterprise.googleapis.com."
 }
 
 variable "authorized_domains" {
@@ -22,7 +22,7 @@ variable "secret_accessor_members" {
 
 variable "labels" {
   type        = map(string)
-  description = "Labels on the secret."
+  description = "Labels on the secret and the reCAPTCHA Enterprise key."
   default     = {}
 }
 
