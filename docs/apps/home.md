@@ -639,15 +639,15 @@ the date forward.
 
 The shadcn/ui components sit in `components/ui/` (`Button`, `Alert`, `Card` and
 the form components, never hand-edited) and are imported as
-`@/components/ui/<name>`; `lib/utils.ts` holds the `cn` helper. A
-`components.json` lets the shadcn CLI add components: run
-`bun --bun run shadcn add <component>` from `apps/home`, which runs the `shadcn`
-package the lockfile pins (the theme imports `shadcn/tailwind.css`); review what
-it generates before committing it. The CLI's imports use the `@/` alias this app
-already has. Everything is one project, so the `lint`, `typecheck` and `test`
-targets of `home` check these files too; Prettier skips `components/ui/` and
-`app/theme.css` (`.prettierignore`), so they stay byte for byte as the CLI
-writes them.
+`@/components/ui/<name>`; they take the `cn` helper from shadcn's `cn` package,
+as the CLI writes them. A `components.json` lets the shadcn CLI add components:
+run `bun --bun run shadcn add <component>` from `apps/home`, which runs the
+`shadcn` package the lockfile pins (the theme imports `shadcn/tailwind.css`);
+review what it generates before committing it. The CLI's imports use the `@/`
+alias this app already has. Everything is one project, so the `lint`,
+`typecheck` and `test` targets of `home` check these files too; Prettier skips
+`components/ui/` and `app/theme.css` (`.prettierignore`), so they stay byte for
+byte as the CLI writes them.
 
 ### The stock shadcn rule
 
