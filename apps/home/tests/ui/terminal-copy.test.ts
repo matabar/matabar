@@ -72,7 +72,11 @@ function texts(file: string, code: string): string[] {
       ts.isTemplateTail(node) ||
       ts.isJsxText(node)
     ) {
-      found.push(node.text);
+      found.push(
+        ts.isJsxText(node)
+          ? node.text.replace(/&(?:gt|#62|#x3e);/gi, '>')
+          : node.text,
+      );
     }
     ts.forEachChild(node, visit);
   };
@@ -125,6 +129,10 @@ describe('texts', () => {
       'four',
       'five',
     ]);
+  });
+
+  test('decodes a JSX entity for the prompt glyph', () => {
+    expect(texts('x.tsx', 'const a = <p>&gt; name</p>;')).toEqual(['> name']);
   });
 });
 
