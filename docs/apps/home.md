@@ -30,19 +30,19 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   **System**, set through `next-themes`) and **Sign in** (or, when signed in,
   the display name linked to `/account`, see [Display names](#display-names)),
   and a `<footer>` with the privacy and terms links. Every page has one
-  `<main id="main">`, and every header and footer control is at least 44px high.
-  The site says "Sign in" and "Sign out" throughout; `/docs` sits outside the
-  group with Fumadocs' own header. Unknown addresses get the branded
-  `app/not-found.tsx` (status 404, `noindex`, the shared chrome through
-  `SiteShell`, links home, to the docs and to sign-in); a failing site page
-  shows `app/(site)/error.tsx` (a **Try again** button calling `reset()`,
-  `noindex`), and `app/global-error.tsx` is the last resort when the root layout
-  itself fails (light theme only, as it replaces the layout). Both share
-  `app/_components/status-page.tsx`. `/register` redirects to `/login` (a
-  temporary redirect in `next.config.ts`; there is one sign-in page,
-  [#185](https://github.com/matabar/matabar/issues/185)). The two text pages
-  share `app/_components/document.tsx`; they are the privacy and terms links of
-  the Google OAuth consent screen
+  `<main id="main">`, and every header and footer link is at least 44px high
+  (the theme menu button is the stock icon button). The site says "Sign in" and
+  "Sign out" throughout; `/docs` sits outside the group with Fumadocs' own
+  header. Unknown addresses get the branded `app/not-found.tsx` (status 404,
+  `noindex`, the shared chrome through `SiteShell`, links home, to the docs and
+  to sign-in); a failing site page shows `app/(site)/error.tsx` (a **Try again**
+  button calling `reset()`, `noindex`), and `app/global-error.tsx` is the last
+  resort when the root layout itself fails (light theme only, as it replaces the
+  layout). Both share `app/_components/status-page.tsx`. `/register` redirects
+  to `/login` (a temporary redirect in `next.config.ts`; there is one sign-in
+  page, [#185](https://github.com/matabar/matabar/issues/185)). The two text
+  pages share `app/_components/document.tsx`; they are the privacy and terms
+  links of the Google OAuth consent screen
   ([#67](https://github.com/matabar/matabar/issues/67)).
   `/.well-known/security.txt` and `/api/csp-report` are described under
   [Security headers](#security-headers). `/docs` renders this documentation (see
