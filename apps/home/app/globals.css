@@ -3,17 +3,3 @@
 /* Fumadocs' styles for /docs; its shadcn preset reads the theme tokens above. */
 @import 'fumadocs-ui/css/shadcn.css';
 @import 'fumadocs-ui/css/preset.css';
-
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-@utility animate-blink {
-  animation: blink 1.1s steps(1) infinite;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
