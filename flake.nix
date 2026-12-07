@@ -35,6 +35,13 @@
             # Marks this dev shell, so .github/scripts/dev-shell.sh (used by the
             # git and Claude Code hooks) knows it need not enter it again.
             MATABAR_DEV_SHELL = "1";
+            # git reads these as one config entry (fetch.prune=true), so a plain
+            # fetch or pull in the shell drops remote-tracking refs of branches
+            # GitHub deleted after a merge. Nothing is written to a git config
+            # file.
+            GIT_CONFIG_COUNT = "1";
+            GIT_CONFIG_KEY_0 = "fetch.prune";
+            GIT_CONFIG_VALUE_0 = "true";
           };
         });
     };
