@@ -277,7 +277,7 @@ jobs:
         uses: ./.github/actions/setup-nx
       # Advisory: external sites can be down or rate-limit CI. Retries are
       # enabled and a failure never fails the job (it shows on the step). The
-      # target builds the app first and checks the prerendered HTML.
+      # target runs lychee over the docs and page sources, with no build.
       - name: External links (advisory)
         continue-on-error: true
         run: bun --bun nx affected -t links-external
