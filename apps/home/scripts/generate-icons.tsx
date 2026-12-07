@@ -1,6 +1,7 @@
 // Regenerates app/apple-icon.png (180x180) and app/favicon.ico (16, 32 and 48
 // px) from the same plain mark as app/icon.svg: a lowercase "m" in near-white
-// on a near-black rounded square (square corners for the Apple icon, which iOS rounds itself), in the font bundled with next/og.
+// on a near-black rounded square, in the font bundled with next/og. The Apple
+// icon has square corners, because iOS rounds it itself.
 //
 // Usage, from the repository root: bun --bun run apps/home/scripts/generate-icons.tsx
 import {writeFileSync} from 'node:fs';
