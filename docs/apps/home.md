@@ -637,18 +637,19 @@ Logging with `jsonPayload.message="csp-violation"` or a text search for
 `csp-violation`.
 
 **App Check and reCAPTCHA.** The site policy also allows what App Check with
-reCAPTCHA Enterprise needs on the sign-in page: scripts from
+reCAPTCHA Enterprise needs on the sign-in page. For reCAPTCHA, the paths
+Google's reCAPTCHA FAQ names for a policy without a nonce: scripts from
 `https://www.google.com/recaptcha/` and `https://www.gstatic.com/recaptcha/`,
 frames from `https://www.google.com/recaptcha/` and
 `https://recaptcha.google.com/recaptcha/`, and calls to
-`https://www.google.com/recaptcha/` and the App Check token exchange at
-`https://content-firebaseappcheck.googleapis.com` (the paths Google's reCAPTCHA
-FAQ names for a policy without a nonce). They are in every page's policy, not
-only `/login`'s: the links into `/login` (the header's "Sign in", the status
-pages) are client-side navigations, after which the document keeps the policy of
-the page it was first loaded as. For the same reason App Check keeps running in
-a tab that leaves `/login` by a client-side link without signing in, until a
-reload; the privacy page says so.
+`https://www.google.com/recaptcha/`. For App Check, calls to its token exchange
+at `https://content-firebaseappcheck.googleapis.com`, the only host the App
+Check SDK calls. They are in every page's policy, not only `/login`'s: the links
+into `/login` (the header's "Sign in", the status pages) are client-side
+navigations, after which the document keeps the policy of the page it was first
+loaded as. For the same reason App Check keeps running in a tab that leaves
+`/login` by a client-side link without signing in, until a reload; the privacy
+page says so.
 
 **Adding a section.** A future section such as a Fumadocs `/docs`
 ([#189](https://github.com/matabar/matabar/issues/189)) fits the policy as it is
