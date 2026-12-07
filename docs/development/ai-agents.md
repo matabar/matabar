@@ -70,11 +70,13 @@ is hand-written, and the refresh must keep it.
   and `bun run check:all` (they only run the two Nx commands and install
   nothing), the two merged `bun --bun nx affected` and `run-many` check commands
   from Commands, the exact `bun --bun nx` check commands for each tool group and
-  each project's check targets by name, `nx show`, a few exact read-only `git`
-  commands such as `git status` and `git diff` with no arguments, the `gh` view,
-  list, diff and checks subcommands, and the reviewer subagent's REST reads:
-  `gh api -X GET` on this repository's pull requests, issues, issue lists and
-  check runs.
+  each project's check targets by name, the same check commands prefixed with
+  `nix develop --command` (the verifier's form, which puts the dev shell's tools
+  on the `PATH` in a session started outside it), `nx show`, a few exact
+  read-only `git` commands such as `git status` and `git diff` with no
+  arguments, the `gh` view, list, diff and checks subcommands, and the reviewer
+  subagent's REST reads: `gh api -X GET` on this repository's pull requests,
+  issues, issue lists and check runs.
 - **`ask`** makes those `gh api` rules prompt again when the rest of the line
   sets another method or another host, adds a header, or reads a local file into
   the request (`-F`, `--field`, `--input`), because `*` in a Bash rule matches
@@ -220,7 +222,11 @@ or switch branches until both have returned.
   request and the repository (the read-only `gh` and `git` commands that
   `permissions.allow` lists, plus the REST reads its definition names).
   `verifier` runs only the check commands that `permissions.allow` lists, plus
-  the REST pull request reads its definition names.
+  the REST pull request reads its definition names. It runs each check as
+  `nix develop --command <command>`, so the pinned tools of `flake.nix` are on
+  the `PATH` in a Claude Code cloud session too, which starts outside the dev
+  shell (#335); such a session needs `nix` on the `PATH`, and without it the
+  verifier reports `could not verify` instead of installing anything.
 - **No writes**: neither edits, commits, pushes, merges, comments on a pull
   request or changes cloud or GitHub state. The reviewer's one write is the
   out-of-scope issue (a REST `POST` to `repos/matabar/matabar/issues`, only for
