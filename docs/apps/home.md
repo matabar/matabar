@@ -817,10 +817,12 @@ Cloud Run revision of the service `home` in `europe-west4`. It runs in two ways:
   succeeded or had nothing to apply, and the site changed since the last
   successful Deploy: the app (not its README), `docs/` (served at `/docs`), the
   root `package.json`, `bun.lock`, `tsconfig.common.json`, `.dockerignore` or
-  the two deploy workflow files (`.github/scripts/home-changed.sh`, in Deploy's
-  `base` job, which holds no credentials). A manual Deploy run has no base and
-  deploys the app. A failed `home` job fails the Deploy run, so the next push
-  diffs from the last successful run and deploys the app again.
+  the two deploy workflow files (`.github/scripts/deploy-changes.sh`, in
+  Deploy's `base` job, which holds no credentials). When nothing under `infra/`
+  changed since that run, the plan, apply and report are skipped and the job
+  starts right after `base`. A manual Deploy run has no base and deploys the
+  app. A failed `home` job fails the Deploy run, so the next push diffs from the
+  last successful run and deploys the app again.
 - **By hand, at once.** A dispatch of **Deploy home** from the Actions tab runs
   without a plan or apply: with `image_tag` it is the rollback (see
   [Roll back](#roll-back)), without it it builds and deploys the head of `main`
