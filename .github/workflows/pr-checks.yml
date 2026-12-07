@@ -46,8 +46,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Setup Nx
-        uses: ./.github/actions/setup-nx
+      - name: Set up dev shell and Nx
+        uses: ./.github/actions/dev-shell-nx
       - name: List affected projects
         id: affected
         run: .github/scripts/nx-affected-projects.sh
@@ -106,8 +106,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Setup Nx
-        uses: ./.github/actions/setup-nx
+      - name: Set up dev shell and Nx
+        uses: ./.github/actions/dev-shell-nx
       - name: nx affected fmt
         run: bun --bun nx affected -t fmt
 
@@ -125,8 +125,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Setup Nx
-        uses: ./.github/actions/setup-nx
+      - name: Set up dev shell and Nx
+        uses: ./.github/actions/dev-shell-nx
       - name: nx affected validate
         run: bun --bun nx affected -t validate
 
@@ -144,8 +144,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Setup Nx
-        uses: ./.github/actions/setup-nx
+      - name: Set up dev shell and Nx
+        uses: ./.github/actions/dev-shell-nx
       - name: nx affected tflint
         env:
           # tflint --init downloads the google ruleset from the GitHub API.
@@ -167,8 +167,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Setup Nx
-        uses: ./.github/actions/setup-nx
+      - name: Set up dev shell and Nx
+        uses: ./.github/actions/dev-shell-nx
       - name: nx affected trivy
         run: bun --bun nx affected -t trivy
 
@@ -186,8 +186,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Setup Nx
-        uses: ./.github/actions/setup-nx
+      - name: Set up dev shell and Nx
+        uses: ./.github/actions/dev-shell-nx
       - name: nx affected test
         run: bun --bun nx affected -t test
 
@@ -205,8 +205,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Setup Nx
-        uses: ./.github/actions/setup-nx
+      - name: Set up dev shell and Nx
+        uses: ./.github/actions/dev-shell-nx
       - name: nx affected build
         run: bun --bun nx affected -t build
 
@@ -227,8 +227,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Setup Nx
-        uses: ./.github/actions/setup-nx
+      - name: Set up dev shell and Nx
+        uses: ./.github/actions/dev-shell-nx
       - name: nx affected image
         run: bun --bun nx affected -t image
 
@@ -246,8 +246,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Setup Nx
-        uses: ./.github/actions/setup-nx
+      - name: Set up dev shell and Nx
+        uses: ./.github/actions/dev-shell-nx
       # Advisory: external sites can be down or rate-limit CI. Retries are
       # enabled and a failure never fails the job (it shows on the step). The
       # target runs lychee over the docs and page sources, with no build.
@@ -269,8 +269,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Setup Nx
-        uses: ./.github/actions/setup-nx
+      - name: Set up dev shell and Nx
+        uses: ./.github/actions/dev-shell-nx
       - name: nx affected lint
         run: bun --bun nx affected -t lint
 
@@ -288,8 +288,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Setup Nx
-        uses: ./.github/actions/setup-nx
+      - name: Set up dev shell and Nx
+        uses: ./.github/actions/dev-shell-nx
       - name: nx affected typecheck
         run: bun --bun nx affected -t typecheck
 

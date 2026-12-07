@@ -367,8 +367,8 @@ because a change elsewhere can break them too:
 - **Tools**: one dev shell (`flake.nix`, pinned by `flake.lock`) defines every
   tool, locally and in CI, and Nx runs on Bun (`bun --bun nx`), never Node. If a
   job uses a tool, it loads the dev shell (`.github/actions/dev-shell`, or
-  `setup-nx`, which calls it); only bash, git and coreutils come from the runner
-  (`docs/development/nx-and-checks.md`, "Tools").
+  `dev-shell-nx`, which calls it); only bash, git and coreutils come from the
+  runner (`docs/development/nx-and-checks.md`, "Tools").
 - **Deploy order**: on a push to `main`, Deploy applies the infrastructure and
   then calls `deploy-home.yml` for the site; only that file's job authenticates
   as the deploy identity. An app change that needs new infrastructure works with

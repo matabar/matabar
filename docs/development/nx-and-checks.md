@@ -120,7 +120,7 @@ These hold for every workflow, job, composite action and CI script under
   any repository step or credential uses a token. Jobs that need no Nx call it
   directly (`nx-config`, `title`, the `issue` job of `drift.yml`, the `report`
   job of `deploy.yml`, `cleanup` in `branch-cleanup.yml`, `warm` in
-  `dev-shell-cache.yml`); the `.github/actions/setup-nx` composite calls it,
+  `dev-shell-cache.yml`); the `.github/actions/dev-shell-nx` composite calls it,
   then runs `bun install --frozen-lockfile --ignore-scripts` and, unless
   `set_shas` is `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`.
   There is no Nix store cache anywhere; the one cache is the dev shell's
@@ -142,7 +142,7 @@ with the reason for each; a new script or step outside Nx is added here.
   and `ci`.
 - Install and bootstrap of the toolchain (`cachix/install-nix-action`,
   `dev-shell-env.sh`, `load-dev-shell-env.sh`, `bun install`, the `dev-shell`
-  and `setup-nx` composites), since Nx is installed by it.
+  and `dev-shell-nx` composites), since Nx is installed by it.
 - The glue scripts `nx-affected-projects.sh`, `find-open-issue.sh`,
   `render-drift-issue.sh` and `deploy-blocked-issue.sh`: they write workflow
   outputs, call `gh`, or render the drift issue body in the `issue` job of
