@@ -106,6 +106,12 @@ export default tseslint.config(
   },
   prettier,
   {
+    // Stock shadcn components, exactly as the CLI writes them and never
+    // hand-edited (#337): turn off only the rules they trip.
+    files: ['apps/home/components/ui/**/*.{ts,tsx}'],
+    rules: {eqeqeq: 'off'},
+  },
+  {
     ignores: [
       'apps/home/next-env.d.ts',
       '.agents/skills/link-workspace-packages/**',
