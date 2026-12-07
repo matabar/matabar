@@ -27,8 +27,8 @@ quickly.
 | Dark mode  | A `.dark` class on `<html>`, following the system by default                |
 | Toggle     | A light, dark and system switch on the site and in the docs                 |
 | Tokens     | One shadcn token set in `apps/home/app/theme.css`, read by Fumadocs' preset |
-| Fonts      | Mono for brand, headings, nav, code and labels; system sans prose           |
-| Navigation | One brand mark and link list for the site header and Fumadocs' nav          |
+| Fonts      | Stock shadcn: system sans for everything, mono for code only                |
+| Navigation | One brand name and link list for the site header and Fumadocs' nav          |
 | Hosting    | A `/docs` route inside `apps/home`                                          |
 
 ### Dark mode and toggle
@@ -83,24 +83,20 @@ stock Fumadocs preset (the docs would not look like the site).
 
 ### Fonts
 
-Monospace stays for the brand mark, headings, navigation, code and small UI
-labels. Paragraph text uses a system sans stack on the site and in the docs
-alike, as #190 describes. Both stacks live in the one theme file,
-`apps/home/app/theme.css` (`--font-sans` and `--font-mono`); the base layer sets
-the body in sans and every `h1` to `h4` in `--font-heading`, which is the mono
-stack, and the brand mark, header, prompt lines and the "last updated" line add
-the `font-mono` utility. No web font is downloaded.
+Text is set in the system sans stack on the site and in the docs alike, as #190
+describes; only code uses monospace, as in stock shadcn. Both stacks live in the
+one theme file, `apps/home/app/theme.css`. No web font is downloaded.
 
 Rejected: all monospace (dense for long docs and legal text) and sans in the
 docs only (the docs would look like another site).
 
 ### Navigation
 
-The brand mark (`$ matabar.online`) and the list of top-level links live in one
-shared module. The site header of #188 renders them, and the docs pass the same
-mark as Fumadocs' `nav.title` and the same list as its `links`. The docs keep
-Fumadocs' own sidebar, search and mobile drawer. The site header gets a **Docs**
-link.
+The brand name (the plain text `matabar.online`) and the list of top-level links
+live in one shared module. The site header of #188 renders them, and the docs
+pass the same name as Fumadocs' `nav.title` and the same list as its `links`.
+The docs keep Fumadocs' own sidebar, search and mobile drawer. The site header
+gets a **Docs** link.
 
 Rejected: turning Fumadocs' nav off and rendering the site header above
 `DocsLayout`, which fights its sidebar and mobile drawer.
