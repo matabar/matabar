@@ -45,10 +45,12 @@ Phase 3 of [#64](https://github.com/matabar/matabar/issues/64)
   plan identity reads it (`firebasehosting.sites.get` in `planRunReader`), the
   apply identity reads and updates it (`identityPlatformConfigAdmin`).
 - **A browser API key** `home-web` for the client SDK on the sign-in page. It
-  may call only `identitytoolkit` and `securetoken`, and only from
+  may call only `identitytoolkit`, `securetoken` and `firebaseappcheck` (the App
+  Check token exchange, see [App Check](#app-check)), and only from
   `https://matabar.online/*`. It is public by design and is committed in
   `apps/home`. Read it with
   `gcloud services api-keys get-key-string "$(terragrunt output -raw api_key_name)"`.
+- **App Check** for sign-in, in monitor-only mode ([App Check](#app-check)).
 
 Prerequisites: the bootstrap change in
 [Sign-in foundation](sign-in-foundation.md), applied by the owner.
@@ -123,3 +125,68 @@ to the auth handler. The handler could only pick up another key from
 `/__/firebase/init.json`. `apps/home` does not proxy that path (Next answers
 404), and on `firebaseapp.com` it returns 404 too (checked 2026-12-03): the
 project has the Firebase Hosting default site above but no Firebase web app.
+
+## App Check
+
+The second of four pull requests that protect sign-in with Firebase App Check
+and reCAPTCHA Enterprise ([#378](https://github.com/matabar/matabar/issues/378);
+the APIs and the CI roles came first, in
+[Sign-in foundation](sign-in-foundation.md), "App Check prerequisites";
+[#379](https://github.com/matabar/matabar/issues/379) adds the client and
+[#380](https://github.com/matabar/matabar/issues/380) enforcement). The same
+unit manages:
+
+- **A reCAPTCHA Enterprise key** `home-web` (`google_recaptcha_enterprise_key`):
+  a score key (`SCORE`) for `matabar.online`, whose subdomains reCAPTCHA allows
+  with it. It does not allow all domains, AMP traffic or testing scores. Its id
+  is the site key, which is public (it is sent to every browser): output
+  `recaptcha_site_key`.
+- **A Firebase web app** `home` (`google_firebase_web_app`, `google-beta`), the
+  app App Check registers. App Check attests apps, and the project had none.
+  `api_key_id` is the `uid` of `home-web`: without it Firebase associates a key
+  itself or provisions a new one, and the key Firebase provisioned at
+  initialization was unrestricted (see the second-key check above). The apply
+  identity cannot delete web apps, so the resource has
+  `deletion_policy = "ABANDON"`: a destroy only drops it from state. The app id
+  is public: output `web_app_id`.
+- **The web app's reCAPTCHA Enterprise registration**
+  (`google_firebase_app_check_recaptcha_enterprise_config`) with the key's site
+  key. App Check exchanges the page's reCAPTCHA token for an App Check token,
+  calling `firebaseappcheck.googleapis.com` with `home-web`, hence that API in
+  the key's list. `token_ttl` is set explicitly to `3600s`, the service default:
+  every exchange is a reCAPTCHA assessment (billed past the free monthly tier),
+  so a shorter lifetime costs more assessments per visitor, and a longer one
+  lets a stolen token be replayed for longer. An hour covers a sign-in visit
+  with one exchange.
+- **App Check for Authentication** (`google_firebase_app_check_service_config`
+  for `identitytoolkit.googleapis.com`) with `enforcement_mode = "UNENFORCED"`
+  (`app_check_auth_enforcement_mode`): App Check metrics are collected and no
+  request is rejected. Destroying the resource turns App Check off for the
+  service.
+
+What each identity may do (custom roles from
+[Sign-in foundation](sign-in-foundation.md), "App Check prerequisites"): the
+plan identity reads the web app, the two App Check configs and the key
+(`planRunReader`); the apply identity creates, reads and updates the web app,
+reads and updates the App Check configs, and manages the key (`appCheckAdmin`).
+Neither can delete the web app or touch debug tokens.
+
+**No App Check debug tokens.** `google_firebase_app_check_debug_token` keeps the
+secret token in state, and nothing needs one: local development and the tests of
+`apps/home` run without the real project, because sign-in works only from
+`https://matabar.online`. A later need gets its own issue.
+
+**Hosting and `/__/firebase/init.json`.** The Hosting default site's `app_id`
+stays unset, so the site is not linked to the new web app. Before the web app
+existed, `init.json` answered 404 on `firebaseapp.com` (second-key check above).
+If Hosting now serves a configuration there, the only key it can name is
+`home-web`, the web app's key. After the apply that creates the web app, check
+both:
+
+```bash
+curl -sS https://matabar-online-prod.firebaseapp.com/__/firebase/init.json
+gcloud services api-keys list --project=matabar-online-prod
+```
+
+`init.json` must answer 404 or name `home-web`'s key string, and `home-web` must
+be the only key; anything else is handled as in the second-key check above.

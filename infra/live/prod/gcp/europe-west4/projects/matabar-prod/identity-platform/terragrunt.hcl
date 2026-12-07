@@ -14,8 +14,9 @@ locals {
   env = read_terragrunt_config(find_in_parent_folders("env.hcl")).locals
 }
 
-# Ordering only: the project unit enables identitytoolkit, secretmanager and
-# apikeys, and github-wif grants the plan and apply roles. Both are
+# Ordering only: the project unit enables identitytoolkit, secretmanager,
+# apikeys, firebaseappcheck and recaptchaenterprise, and github-wif grants the
+# plan and apply roles (appCheckAdmin and planRunReader for App Check). Both are
 # bootstrap-tier with local state; shared values come from env.hcl.
 dependencies {
   paths = [
@@ -34,6 +35,10 @@ inputs = {
   # The sign-in page runs on the apex only.
   authorized_domains = [local.env.domain]
   api_key_referrers  = ["https://${local.env.domain}/*"]
+
+  # App Check (#378): the reCAPTCHA Enterprise key runs on the apex (and would
+  # on its subdomains, which reCAPTCHA allows with it).
+  recaptcha_allowed_domains = [local.env.domain]
 
   # The plan identity reads the secret when the Google provider is on.
   secret_accessor_members = ["serviceAccount:${local.env.ci_plan_service_account}"]

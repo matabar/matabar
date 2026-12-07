@@ -1,6 +1,6 @@
 variable "project_id" {
   type        = string
-  description = "GCP project that runs Identity Platform. It needs billing and identitytoolkit.googleapis.com."
+  description = "GCP project that runs Identity Platform. It needs billing, identitytoolkit.googleapis.com, and for App Check firebaseappcheck.googleapis.com and recaptchaenterprise.googleapis.com."
 }
 
 variable "authorized_domains" {
@@ -22,7 +22,7 @@ variable "secret_accessor_members" {
 
 variable "labels" {
   type        = map(string)
-  description = "Labels on the secret."
+  description = "Labels on the secret and the reCAPTCHA Enterprise key."
   default     = {}
 }
 
@@ -50,10 +50,11 @@ variable "api_key_referrers" {
 
 variable "api_key_services" {
   type        = list(string)
-  description = "APIs the browser API key may call: the Identity Platform sign-in endpoints and the token service of the client SDK."
+  description = "APIs the browser API key may call: the Identity Platform sign-in endpoints, the token service of the client SDK and the App Check token exchange."
   default = [
     "identitytoolkit.googleapis.com",
     "securetoken.googleapis.com",
+    "firebaseappcheck.googleapis.com",
   ]
 }
 
@@ -61,4 +62,48 @@ variable "hosting_site_id" {
   type        = string
   description = "Firebase Hosting default site to adopt (its id equals the project id). It serves the sign-in handler (/__/auth/*) that apps/home proxies. Null before adoption leaves it unmanaged; once it is in state, stop managing it with a removed block (null would plan a destroy, which prevent_destroy rejects)."
   default     = null
+}
+
+variable "recaptcha_key_display_name" {
+  type        = string
+  description = "Display name of the reCAPTCHA Enterprise score key of the sign-in page."
+  default     = "home-web"
+}
+
+variable "recaptcha_allowed_domains" {
+  type        = list(string)
+  description = "Domains allowed to use the reCAPTCHA Enterprise key; their subdomains are allowed too."
+
+  validation {
+    condition     = length(var.recaptcha_allowed_domains) > 0
+    error_message = "recaptcha_allowed_domains must name at least one domain (an empty list would not restrict the key)."
+  }
+}
+
+variable "web_app_display_name" {
+  type        = string
+  description = "Display name of the Firebase web app that App Check registers for apps/home."
+  default     = "home"
+}
+
+variable "app_check_token_ttl" {
+  type        = string
+  description = "Lifetime of the App Check tokens exchanged from reCAPTCHA Enterprise, in seconds with an s suffix, between 30 minutes and 7 days."
+  default     = "3600s"
+
+  validation {
+    condition     = can(regex("^[0-9]+s$", var.app_check_token_ttl)) && try(tonumber(trimsuffix(var.app_check_token_ttl, "s")) >= 1800 && tonumber(trimsuffix(var.app_check_token_ttl, "s")) <= 604800, false)
+    error_message = "app_check_token_ttl must be whole seconds with an s suffix, from 1800s to 604800s."
+  }
+}
+
+variable "app_check_auth_enforcement_mode" {
+  type        = string
+  description = "App Check enforcement for Authentication (identitytoolkit.googleapis.com): UNENFORCED collects metrics only, ENFORCED rejects requests without a valid token."
+  default     = "UNENFORCED"
+
+  validation {
+    condition     = contains(["UNENFORCED", "ENFORCED"], var.app_check_auth_enforcement_mode)
+    error_message = "app_check_auth_enforcement_mode must be UNENFORCED or ENFORCED."
+  }
 }
