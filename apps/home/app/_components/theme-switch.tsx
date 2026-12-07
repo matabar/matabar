@@ -1,23 +1,44 @@
 'use client';
 
+import {Moon, Sun} from 'lucide-react';
 import {useTheme} from 'next-themes';
 
+import {Button} from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+
 /**
- * Switches between the light and dark theme. The label names the theme it
- * switches to and is chosen by CSS (the `dark` class next-themes sets before
- * the first paint), so server and browser render the same markup.
+ * The shadcn dark-mode toggle for Next.js: a button that opens a menu with
+ * Light, Dark and System. The icon is chosen by CSS (the `dark` class
+ * next-themes sets before the first paint), so server and browser render the
+ * same markup.
  */
-export function ThemeSwitch({className}: {className?: string}) {
-  const {resolvedTheme, setTheme} = useTheme();
+export function ThemeSwitch() {
+  const {setTheme} = useTheme();
   return (
-    <button
-      type="button"
-      aria-label="Switch colour theme"
-      className={className}
-      onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-    >
-      <span className="dark:hidden">Dark</span>
-      <span className="hidden dark:inline">Light</span>
-    </button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="icon">
+          <Sun className="dark:hidden" />
+          <Moon className="hidden dark:block" />
+          <span className="sr-only">Toggle theme</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => setTheme('light')}>
+          Light
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme('dark')}>
+          Dark
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme('system')}>
+          System
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
