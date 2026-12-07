@@ -36,5 +36,10 @@ branches are not touched; delete a merged one with `git branch -d <name>`. Run
 `git fetch --prune` once, or reload the shell, on a clone that already lists
 deleted branches.
 
+The dev shell also installs the git hooks when they are missing and unsets a
+stale `core.hooksPath` in the clone's `.git/config`
+([Git hooks](../development/git-hook.md)); after `bun install`, re-enter the
+shell once on a clone that was set up before.
+
 After a `flake.lock` bump, run `nix develop` once so the hooks find the new
 shell already built.
