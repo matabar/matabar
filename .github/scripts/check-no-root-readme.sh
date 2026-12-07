@@ -19,7 +19,8 @@ main() {
     fi
   done
   if ((${#found[@]} > 0)); then
-    echo "The repository root must not hold ${found[*]} (the repository README is .github/README.md, issue #407)." >&2
+    echo "The repository root must not hold ${found[*]}." \
+      "The repository README is .github/README.md (issue #407)." >&2
     exit 1
   fi
   echo "The repository root holds no README.md."
