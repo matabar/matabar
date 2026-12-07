@@ -27,5 +27,14 @@ markdownlint-cli2 need not be installed globally; if they are, the dev shell's
 copies come first on the `PATH` inside it. The git pre-commit hook and the
 Claude Code hooks enter the dev shell on their own when started outside it
 (`.github/scripts/dev-shell.sh`), so a GUI git client or a Claude Code session
-started from another terminal uses the pinned tools too. After a `flake.lock`
-bump, run `nix develop` once so the hooks find the new shell already built.
+started from another terminal uses the pinned tools too.
+
+The dev shell also sets `fetch.prune=true` for git (through `GIT_CONFIG_*`
+variables, so no git config file changes): a `git fetch` or `git pull` inside it
+drops the remote-tracking refs of branches GitHub deleted after a merge. Local
+branches are not touched; delete a merged one with `git branch -d <name>`. Run
+`git fetch --prune` once, or reload the shell, on a clone that already lists
+deleted branches.
+
+After a `flake.lock` bump, run `nix develop` once so the hooks find the new
+shell already built.
