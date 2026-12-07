@@ -103,16 +103,16 @@
     },
     "links-external": {
       "executor": "nx:run-commands",
-      "dependsOn": ["build"],
       "inputs": [
         "default",
+        "{workspaceRoot}/docs/**/*.md",
         {
           "runtime": "lychee --version"
         }
       ],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "lychee --max-retries 3 --retry-wait-time 5 --timeout 20 --accept '200..=299,403,429' --no-progress --root-dir \"$PWD/.next/server/app\" --exclude /_next/ --scheme http --scheme https '.next/server/app/**/*.html'"
+        "command": "lychee --max-retries 3 --retry-wait-time 5 --timeout 20 --accept '200..=299,403,429' --no-progress --exclude '^https?://(localhost|127\\.0\\.0\\.1|([a-z0-9-]+\\.)?example\\.(com|org))([:/]|$)' --scheme http --scheme https '../../docs/**/*.md' 'app/**/*.{ts,tsx}' 'components/**/*.{ts,tsx}'"
       }
     },
     "shadcn-refresh": {
