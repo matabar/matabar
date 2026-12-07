@@ -11,6 +11,7 @@ import {
   type PhotoError,
   type PhotoSaved,
 } from '../app/(site)/account/photo-section';
+import {Checkbox} from '../components/ui/checkbox';
 import {Landing} from '../app/_components/landing';
 import {SiteFooter, SiteHeader} from '../app/_components/site-chrome';
 import {StatusPage} from '../app/_components/status-page';
@@ -174,6 +175,19 @@ test("the name field ties a refused name's reason to the field, announces it and
   expect(refused).toContain('aria-invalid="true"');
   expect(refused).toContain('autofocus=""');
   expect(refused).toContain('at most 40 characters');
+});
+
+test('the deletion confirmation posts confirm=delete from a form', () => {
+  const html = renderToStaticMarkup(
+    <form>
+      <Checkbox name="confirm" value="delete" required />
+    </form>,
+  );
+  const input = html.match(/<input[^>]*>/)?.[0] ?? '';
+  expect(input).toContain('type="checkbox"');
+  expect(input).toContain('name="confirm"');
+  expect(input).toContain('value="delete"');
+  expect(input).toContain('required');
 });
 
 test('only the known name errors are shown', () => {

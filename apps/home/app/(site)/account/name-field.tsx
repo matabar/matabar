@@ -1,4 +1,15 @@
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '@/components/ui/field';
+import {Input} from '@/components/ui/input';
 import {MAX_DISPLAY_NAME_LENGTH, type DisplayNameError} from '@/lib/profiles';
+
+/** The shadcn Typography page's h1, verbatim (shadcn has no heading component). */
+export const H1 =
+  'scroll-m-20 text-center text-4xl font-extrabold tracking-tight text-balance';
 
 const MESSAGES: Record<DisplayNameError, string> = {
   empty: 'Enter a name of at least one character.',
@@ -26,15 +37,13 @@ export function NameField({
   error: DisplayNameError | null;
 }) {
   return (
-    <div className="space-y-2">
-      <label htmlFor="display-name" className="block font-bold">
-        Display name
-      </label>
-      <p id="display-name-hint" className="text-sm opacity-70">
+    <Field data-invalid={error !== null ? true : undefined}>
+      <FieldLabel htmlFor="display-name">Display name</FieldLabel>
+      <FieldDescription id="display-name-hint">
         1 to {MAX_DISPLAY_NAME_LENGTH} characters. Only you see it, in the
         header and on this page.
-      </p>
-      <input
+      </FieldDescription>
+      <Input
         id="display-name"
         name="displayName"
         type="text"
@@ -50,17 +59,10 @@ export function NameField({
             ? 'display-name-error display-name-hint'
             : 'display-name-hint'
         }
-        className="block min-h-11 w-full max-w-md rounded-lg border border-input bg-background px-3 aria-invalid:border-destructive"
       />
       {error !== null ? (
-        <p
-          id="display-name-error"
-          role="alert"
-          className="text-sm font-bold text-destructive"
-        >
-          {MESSAGES[error]}
-        </p>
+        <FieldError id="display-name-error">{MESSAGES[error]}</FieldError>
       ) : null}
-    </div>
+    </Field>
   );
 }
