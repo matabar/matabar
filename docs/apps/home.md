@@ -24,11 +24,13 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   self-service deletion, no contact address by design), `/terms` (terms of use).
   The pages above sit in the `app/(site)` route group, whose layout adds the
   shared chrome from `app/_components/site-chrome.tsx`: a skip link, a
-  `<header>` with the `$ matabar.online` mark, **Docs**, a light/dark theme
-  switch and **Sign in** (or, when signed in, the display name linked to
-  `/account`, see [Display names](#display-names)), and a `<footer>` with the
-  privacy and terms links. Every page has one `<main id="main">`, and every
-  header and footer control is at least 44px high. The site says "Sign in" and
+  `<header>` with the `$ matabar.online` mark, **Docs**, a theme menu (the
+  shadcn dark-mode toggle: an icon button that opens **Light**, **Dark** and
+  **System**, set through `next-themes`) and **Sign in** (or, when signed in,
+  the display name linked to `/account`, see [Display names](#display-names)),
+  and a `<footer>` with the privacy and terms links. Every page has one
+  `<main id="main">`, and every header and footer link is at least 44px high
+  (the theme menu button is the stock icon button). The site says "Sign in" and
   "Sign out" throughout; `/docs` sits outside the group with Fumadocs' own
   header. Unknown addresses get the branded `app/not-found.tsx` (status 404,
   `noindex`, the shared chrome through `SiteShell`, links home, to the docs and
@@ -416,11 +418,13 @@ The profile's photo state is three fields
   one more than the last), so a changed photo has a new address. No profile, a
   deletion marker, a stale session or no photo answer 404. The `img-src` of the
   site policy does not change: the photo is `'self'`.
-- **Shown.** The header shows the photo beside the name (`alt=""`, since the
-  name follows as text), or the initials (the first cluster of the first two
-  words, `aria-hidden`) when there is none; `/account` shows it larger with the
-  [upload form](#uploads) and the two buttons, plain forms that work without
-  JavaScript.
+- **Shown.** The photo and the initials are the shadcn `Avatar` (`AvatarImage`,
+  `AvatarFallback`) at its stock sizes: the header shows the photo beside the
+  name (`alt=""`, since the name follows as text), or the initials (the first
+  cluster of the first two words, `aria-hidden`) when there is none or while the
+  photo loads, because Radix loads the image in the browser; `/account` shows it
+  larger (`size="lg"`) with the [upload form](#uploads) and the two buttons,
+  plain forms that work without JavaScript.
 
 ### Uploads
 
@@ -710,15 +714,16 @@ Always run Next.js with `bun --bun` (or through Nx): without `--bun` the
 ## JavaScript budget
 
 The landing, privacy and terms pages are server components. The only client code
-on them is the theme provider and the theme switch of the shared header (the
-sign-in control is a plain link), so what they ship is nearly all React and the
-Next.js client: about 137 kB gzipped in 7 chunks (measured December 2026).
-`scripts/check-js-budget.ts` runs after `next build` in the `build` target and
-fails if any of the three pages exceeds 145 kB gzipped, so a new client
-component or dependency on them is noticed. It adds the route's `rootMainFiles`
-and `entryJSFiles` from the build output; the legacy polyfill chunk is not
-counted because browsers that run modules never fetch it. Change the budget in
-the script when a bigger page is intended.
+on them is the theme provider, the theme menu of the shared header (the shadcn
+`DropdownMenu`, which brings Radix's menu and its popper) and the shadcn
+`Avatar` (the sign-in control is a plain link). They ship React and the Next.js
+client, about 137 kB gzipped in 7 chunks before the menu, and 183 kB in 10
+chunks with it (measured December 2026). `scripts/check-js-budget.ts` runs after
+`next build` in the `build` target and fails if any of the three pages exceeds
+190 kB gzipped, so a new client component or dependency on them is noticed. It
+adds the route's `rootMainFiles` and `entryJSFiles` from the build output; the
+legacy polyfill chunk is not counted because browsers that run modules never
+fetch it. Change the budget in the script when a bigger page is intended.
 
 ## Checks
 
