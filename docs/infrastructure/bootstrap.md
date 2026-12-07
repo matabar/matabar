@@ -188,6 +188,20 @@ roles, are made in `bootstrap/github-wif`, one page per stack:
 and [Firestore](firestore.md) (the `(default)` database: the runtime grant, the
 apply role `firestoreConfigAdmin` and the plan reads, with the owner's steps).
 
+Every binding of a custom role made in `bootstrap/github-wif` takes the role id
+from a 60-second `time_sleep` keyed on the role ids, so a rebuild of the unit
+(or a recreated role) converges in one apply instead of failing with "Role ...
+does not exist" until a re-apply
+([#121](https://github.com/matabar/matabar/issues/121),
+[#312](https://github.com/matabar/matabar/issues/312)). The state roles have
+`state_roles_propagation` ([State backend](state-backend.md)),
+`firestoreConfigAdmin` has `firestore_role_propagation`, and the five project
+roles (`runDomainMappingsAdmin`, `planRunReader`, `homeAuthUsers`,
+`identityPlatformConfigAdmin`, `secretContainersAdmin`) share
+`project_roles_propagation`. A new custom role is added to one of them. Adding a
+sleep to roles that already exist changes no binding: the planned role id is the
+same value, so the plan shows only the sleep to add.
+
 ## What cannot be done in this repository
 
 - `gcloud auth login` and Application Default Credentials

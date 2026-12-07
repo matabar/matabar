@@ -213,6 +213,23 @@ resource "google_service_account_iam_member" "apply_wif" {
   member             = "principalSet://iam.googleapis.com/projects/${data.google_project.this.number}/locations/global/workloadIdentityPools/${google_iam_workload_identity_pool.github.workload_identity_pool_id}/attribute.environment/${var.production_environment}"
 }
 
+# A new custom role is not usable in a binding for a short while (#121, #312):
+# wait before binding the project custom roles below, so a rebuild converges in
+# one apply. The bindings read the role ids from the triggers, so each waits for
+# this sleep. Replaced (and waits again) only if a role is recreated; the other
+# bindings keep their role ids and do not change.
+resource "time_sleep" "project_roles_propagation" {
+  create_duration = "60s"
+
+  triggers = {
+    run_domain_mappings            = google_project_iam_custom_role.run_domain_mappings.id
+    plan_run_reader                = google_project_iam_custom_role.plan_run_reader.id
+    runtime_auth_users             = google_project_iam_custom_role.runtime_auth_users.id
+    identity_platform_config_admin = google_project_iam_custom_role.identity_platform_config_admin.id
+    secret_containers_admin        = google_project_iam_custom_role.secret_containers_admin.id
+  }
+}
+
 # Cloud Run domain mappings are not covered by the predefined Cloud Run roles
 # (the docs name Project > Editor). A custom role with only the mapping
 # permissions keeps the apply identity narrow.
@@ -226,7 +243,7 @@ resource "google_project_iam_custom_role" "run_domain_mappings" {
 
 resource "google_project_iam_member" "apply_domain_mappings" {
   project = var.project_id
-  role    = google_project_iam_custom_role.run_domain_mappings.id
+  role    = time_sleep.project_roles_propagation.triggers["run_domain_mappings"]
   member  = "serviceAccount:${google_service_account.apply.email}"
 }
 
@@ -314,7 +331,7 @@ resource "google_project_iam_custom_role" "plan_run_reader" {
 
 resource "google_project_iam_member" "plan_run_reader" {
   project = var.project_id
-  role    = google_project_iam_custom_role.plan_run_reader.id
+  role    = time_sleep.project_roles_propagation.triggers["plan_run_reader"]
   member  = "serviceAccount:${google_service_account.plan.email}"
 }
 
@@ -332,7 +349,7 @@ resource "google_project_iam_custom_role" "runtime_auth_users" {
 
 resource "google_project_iam_member" "runtime_auth_users" {
   project = var.project_id
-  role    = google_project_iam_custom_role.runtime_auth_users.id
+  role    = time_sleep.project_roles_propagation.triggers["runtime_auth_users"]
   member  = "serviceAccount:${google_service_account.runtime.email}"
 }
 
@@ -395,7 +412,7 @@ resource "google_project_iam_custom_role" "identity_platform_config_admin" {
 
 resource "google_project_iam_member" "apply_identity_platform_config" {
   project = var.project_id
-  role    = google_project_iam_custom_role.identity_platform_config_admin.id
+  role    = time_sleep.project_roles_propagation.triggers["identity_platform_config_admin"]
   member  = "serviceAccount:${google_service_account.apply.email}"
 }
 
@@ -412,7 +429,7 @@ resource "google_project_iam_custom_role" "secret_containers_admin" {
 
 resource "google_project_iam_member" "apply_secret_containers" {
   project = var.project_id
-  role    = google_project_iam_custom_role.secret_containers_admin.id
+  role    = time_sleep.project_roles_propagation.triggers["secret_containers_admin"]
   member  = "serviceAccount:${google_service_account.apply.email}"
 }
 
