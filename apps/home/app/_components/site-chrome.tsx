@@ -35,7 +35,7 @@ export function SiteHeader({account}: {account: HeaderAccount | null}) {
           <Link href="/docs" className={link}>
             Docs
           </Link>
-          <ThemeSwitch className={`${item} cursor-pointer text-primary`} />
+          <ThemeSwitch />
           {account ? (
             <Link
               href="/account"
@@ -48,7 +48,6 @@ export function SiteHeader({account}: {account: HeaderAccount | null}) {
                   <Avatar
                     displayName={account.displayName}
                     photoVersion={account.photoVersion}
-                    size={28}
                   />
                   <bdi dir="auto">{account.displayName}</bdi>
                 </>
