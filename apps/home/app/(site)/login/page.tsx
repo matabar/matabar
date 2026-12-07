@@ -1,5 +1,15 @@
 import {matabar, safeReturnUrl} from '../../../lib/auth';
 import Link from 'next/link';
+import {Button} from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {H1} from '@/app/_components/typography';
 import {redirect} from 'next/navigation';
 
 import {documentMetadata} from '@/app/_components/document';
@@ -29,29 +39,31 @@ export default async function LoginPage({
   const hasReturn = typeof value === 'string' && value !== '';
 
   return (
-    <main id="main" className="mx-auto max-w-2xl px-4 py-10 leading-relaxed">
-      <h1 className="mb-4 text-2xl font-bold">Sign in</h1>
-      <LoginReason returnTo={hasReturn ? returnTo : null} />
-      <p className="mb-8">
-        Use your Google account. The first sign-in creates your account; there
-        is no separate registration. Signing in sets one cookie that keeps you
-        signed in on matabar.online for 14 days. See the{' '}
-        <Link
-          href="/privacy"
-          className="text-primary underline underline-offset-4"
-        >
-          privacy notice
-        </Link>{' '}
-        and the{' '}
-        <Link
-          href="/terms"
-          className="text-primary underline underline-offset-4"
-        >
-          terms
-        </Link>
-        .
-      </p>
-      <SignIn returnTo={welcomePath(returnTo)} />
+    <main id="main" className="mx-auto w-full max-w-2xl p-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <H1>Sign in</H1>
+          </CardTitle>
+          <CardDescription>
+            Use your Google account. The first sign-in creates your account;
+            there is no separate registration. Signing in sets one cookie that
+            keeps you signed in on matabar.online for 14 days.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <LoginReason returnTo={hasReturn ? returnTo : null} />
+          <SignIn returnTo={welcomePath(returnTo)} />
+        </CardContent>
+        <CardFooter className="gap-2">
+          <Button variant="link" asChild>
+            <Link href="/privacy">Privacy notice</Link>
+          </Button>
+          <Button variant="link" asChild>
+            <Link href="/terms">Terms</Link>
+          </Button>
+        </CardFooter>
+      </Card>
     </main>
   );
 }
