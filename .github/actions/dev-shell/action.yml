@@ -4,7 +4,7 @@ description: >-
   of the following steps, from its committed x86_64-linux environment
   (.github/dev-shell/x86_64-linux.env) so nixpkgs is never evaluated, then
   removes the job's token from the Nix configuration. The one way a job loads
-  the dev shell; setup-nx calls it.
+  the dev shell; dev-shell-nx calls it.
   Check out the repository first, with at least .github (root files such as
   flake.nix and flake.lock come with any cone-mode sparse checkout).
 runs:
