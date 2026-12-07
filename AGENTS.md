@@ -365,7 +365,10 @@ because a change elsewhere can break them too:
   authentication last; never `nx affected`, `show` or `graph`, and never Nx
   Cloud.
 - **Tools**: one dev shell (`flake.nix`, pinned by `flake.lock`) defines every
-  tool, locally and in CI, and Nx runs on Bun (`bun --bun nx`), never Node.
+  tool, locally and in CI, and Nx runs on Bun (`bun --bun nx`), never Node. If a
+  job uses a tool, it loads the dev shell (`.github/actions/dev-shell`, or
+  `setup-nx`, which calls it); only bash, git and coreutils come from the runner
+  (`docs/development/nx-and-checks.md`, "Tools").
 - **CI skill**: the `ci-workflow` skill is an advisory checklist that points to
   the pages above and never restates them; if they disagree, the pages win.
   Change a rule in its page, not in the skill, and update the skill in the same

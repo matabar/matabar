@@ -53,7 +53,7 @@ jobs:
         run: .github/scripts/nx-affected-projects.sh
 
   # Guards the Nx configuration itself, so it does not call Nx and runs on
-  # every change.
+  # every change. jq comes from the dev shell, without Nx.
   nx-config:
     name: nx-config
     runs-on: ubuntu-latest
@@ -65,12 +65,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Load dev shell
+        uses: ./.github/actions/dev-shell
       - name: Require a plugin-free nx.json
         run: .github/scripts/check-nx-config.sh
 
   # The Conventional Branch naming rule (AGENTS.md, Workflow & Git, "Branching").
   # Runs on every pull request without Nx or the dev shell: the script needs
-  # only bash. The pull request author is passed so that only Dependabot may
+  # only bash and git. The pull request author is passed so that only Dependabot may
   # use dependabot/ branches.
   branch:
     name: branch
@@ -403,6 +405,10 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: .github
+      # The script runs grep, sed and awk: they come from the dev shell.
+      - name: Load dev shell
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: ./.github/actions/dev-shell
       - name: Check the title's length and wording
         if: github.event.pull_request.user.login != 'dependabot[bot]'
         run: .github/scripts/check-commit-message.sh --title "$TITLE"

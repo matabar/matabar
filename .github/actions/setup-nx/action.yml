@@ -1,7 +1,7 @@
 name: Setup Nx
 description: >-
-  Installs Nix, puts the flake dev shell (flake.nix, flake.lock) on the PATH
-  of the following steps, installs Nx from the lockfile and sets
+  Loads the flake dev shell (flake.nix, flake.lock) through the dev-shell
+  composite, installs Nx from the lockfile and sets
   NX_BASE and NX_HEAD for `nx affected` (unless set_shas is false). Run
   actions/checkout with fetch-depth: 0 first. Callers that set shas need
   `actions: read`.
@@ -16,19 +16,10 @@ inputs:
 runs:
   using: composite
   steps:
-    # Upstream Nix, installer checked against a sha256 pinned in the action.
-    # No cache: some jobs run with cloud credentials.
-    - name: Install Nix
-      uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-    # Realises the dev shell now (everything downloads here, before any
-    # authentication) and exports its PATH and variables to the later steps.
+    # Nix, the dev shell and the dropped Nix access token, as in every job
+    # that uses a tool.
     - name: Load dev shell
-      uses: nicknovitski/nix-develop@9be7cfb4b10451d3390a75dc18ad0465bed4932a # v1.2.1
-    # install-nix-action always writes the job's GITHUB_TOKEN into nix.conf;
-    # nothing fetches after the dev shell is realised, so remove it.
-    - name: Drop the Nix access token
-      shell: bash
-      run: .github/scripts/nix-drop-access-token.sh
+      uses: ./.github/actions/dev-shell
     - name: Install Nx
       shell: bash
       run: bun install --frozen-lockfile --ignore-scripts

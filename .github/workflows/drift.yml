@@ -39,12 +39,17 @@ jobs:
       contents: read
       issues: write
     steps:
-      # Only the lookup script is needed from the repository.
+      # Only .github and the root files (flake.nix, flake.lock) are needed.
       - name: Checkout scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: .github/scripts
+          sparse-checkout: .github
           persist-credentials: false
+
+      # gh and the text tools come from the dev shell, loaded before the token
+      # is used.
+      - name: Load dev shell
+        uses: ./.github/actions/dev-shell
 
       # After the checkout, which clears untracked files from the workspace.
       - name: Download plan
