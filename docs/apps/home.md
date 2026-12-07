@@ -24,7 +24,7 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   self-service deletion, no contact address by design), `/terms` (terms of use).
   The pages above sit in the `app/(site)` route group, whose layout adds the
   shared chrome from `app/_components/site-chrome.tsx`: a skip link, a
-  `<header>` with the `$ matabar.online` mark, **Docs**, a theme menu (the
+  `<header>` with the plain `matabar.online` link, **Docs**, a theme menu (the
   shadcn dark-mode toggle: an icon button that opens **Light**, **Dark** and
   **System**, set through `next-themes`) and **Sign in** (or, when signed in,
   the display name linked to `/account`, see [Display names](#display-names)),
@@ -39,9 +39,9 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   **Try again** button calling `reset()`, `noindex`), and `app/global-error.tsx`
   is the last resort when the root layout itself fails (light theme only, as it
   replaces the layout). All three are built from shadcn `Empty` and `Button`
-  (the 404 and site error pages share `app/_components/status-page.tsx`); there
-  is no prompt line. `/register` redirects to `/login` (a temporary redirect in
-  `next.config.ts`; there is one sign-in page,
+  (the 404 and site error pages share `app/_components/status-page.tsx`); the
+  pages carry no prompt line. `/register` redirects to `/login` (a temporary
+  redirect in `next.config.ts`; there is one sign-in page,
   [#185](https://github.com/matabar/matabar/issues/185)). The two text pages
   share `app/_components/document.tsx` (layout classes only) and the shadcn
   Typography class strings in `app/_components/typography.tsx` (title, date
@@ -55,10 +55,12 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   ([#187](https://github.com/matabar/matabar/issues/187)): `app/layout.tsx` sets
   `metadataBase` (`https://matabar.online`), the site name, the description and
   `twitter:card=summary_large_image`; `app/opengraph-image.tsx` (`next/og`, the
-  font bundled with it, no network or native module) draws the 1200x630 terminal
-  title card used by every page; `app/icon.svg` (the `>_` mark),
-  `app/apple-icon.png` (180x180) and `app/favicon.ico` (16, 32 and 48 px) are
-  plain files. `app/robots.ts` allows everything except `/account`, `/logout`
+  font bundled with it, no network or native module) draws the plain 1200x630
+  title card (the site name, black on white) used by every page; `app/icon.svg`
+  (a lowercase `m` on a near-black square), `app/apple-icon.png` (180x180) and
+  `app/favicon.ico` (16, 32 and 48 px) are plain files, regenerated with
+  `bun --bun run apps/home/scripts/generate-icons.tsx` (the same mark, rendered
+  by `next/og`). `app/robots.ts` allows everything except `/account`, `/logout`
   and `/api/`, and names the sitemap; it does not block `/docs`.
   `app/sitemap.ts` lists the paths in `sitePages` in `lib/site.ts`, then every
   `/docs` page, read from the Markdown files under `docs/` (`docsPages` in
@@ -783,7 +785,7 @@ and the aggregate `ci` check.
 | `test`           | `test`             | `bun test`: the pages render, every internal link points to an existing route, the privacy page names no contact address; robots and the sitemap list the right paths, and the icon and preview files exist; the security headers, the CSP report endpoint and `security.txt`; the docs title and link rewriting; the landing page signed in and out; the sign-in steps (popup, the "Continue in this tab" redirect fallback and its return, no navigation on a refused session); the data layer's in-memory twin (copies, `create` on an existing document, reads before writes, all-or-nothing and retried transactions) and the Firestore adapter (value conversion, error mapping); the ordered deletion steps (order, a failed step and its retry, a timed-out deletion that went through, nothing personal logged, the name and photo erased before the sign-in record, a photo next to an existing marker deleted on resume, the marker left to expire so a late welcome step cannot recreate the profile, a failed Identity Platform step finished by the next request two days later without recreating a profile, a deleted account's cookie refused on every POST); the photo pipeline (256 x 256 WebP, GPS EXIF gone, EXIF orientation, quarter turns, crops, the first frame of an animated WebP, a 30-megapixel input and other formats refused); uploads (JPEG, PNG and WebP stored with the source `upload` and counted, the type from the bytes, HEIC, a renamed non-image, a damaged JPEG, no file, a file over 10 MiB, a declared length over the limit refused before reading, a chunked body cut off at the limit, the daily limit checked before reading, a third upload in flight refused and the places given back, a body that trickles in cut off at the deadline, a browser that stops sending answered without a 502, a deletion started during the upload winning, a sign-in never replacing an upload, the upload form and its messages, the terms); cropping and turning (the framing fields all or none, forged and out-of-range values, a field sent twice or as a file, a non-quarter turn refused; each turn after an EXIF orientation 6, other measured dimensions giving the centre square, the 64 px floor, clamping; a framed upload stored end to end and refused ones storing nothing; the cropper's view arithmetic (turns, zoom limits, panning) and what it posts kept by the server; the upload form without framing fields and the cropper's controls; `img-src` without `blob:`); the Google photo (the provider entry's address over the top-level one, another host refused without a request, redirects, over 1 MB and the 2-second deadline, a slow fetch or lookup not holding sign-in, an upload or removal never replaced by a sign-in, the daily limit and removal at it, a photo fetched during a deletion not stored, the photo served only to its owner with `nosniff`, `default-src 'none'` and private caching, the header's photo and initials); the display name rules (NFC, Hebrew with niqqud, a family emoji, each removed character, the joiners kept), the welcome step (a double submit, refused names) and name changes; the header (the name, "Account", a deleted account's cookie, sign-out elsewhere signing it out); `/login` showing the sign-in to a revoked cookie the header still accepts; the name field's error (`role="alert"`, `aria-describedby`, `autofocus`); the session, logout and account deletion logic (origin checks, the cache cleared on logout, sign-in age, cookie attributes (host-only, the old cookie expired), `/api/me` gone, revocation and the revocation check, no open redirect, nothing secret logged) and the Identity Platform client |
 | `build`          | `build`            | `next build` (standalone output), then the JavaScript budget                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `image`          | `image`            | fails if the `oven/bun` tag in `Dockerfile` differs from the dev shell's Bun; then builds the container, starts it, requests `/` (and checks its security headers, that `/__/auth/` does not get them, `security.txt`, a `/docs` page and `/api/search`), runs `lib/photos` with the image's `sharp` (`scripts/photo-smoke.ts`), and fails if the image holds a `node` that is not the symlink to Bun (needs Docker)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `links-external` | `links` (advisory) | lychee over the prerendered HTML; never fails the job                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `links-external` | `links` (advisory) | lychee over `docs/**/*.md` and the sources under `app/` and `components/`, no build; never fails the job                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 These replace the old `html` and `links` targets: the HTML is now generated, so
 html-validate has nothing hand-written to check, and internal links are covered
@@ -803,24 +805,54 @@ mode on Bun 1.4 in this image. The only `node` in the image is the symlink to
 
 ## Deploy
 
-`.github/workflows/deploy-home.yml` deploys on every push to `main` that changes
-the app, `docs/` (served at `/docs`), the root `package.json`, `bun.lock` or
-`tsconfig.common.json` (not its README), and on manual dispatch from the Actions
-tab (use it for the first deploy and to redeploy; run it from `main`, a dispatch
-from another branch is skipped). It builds the image from the Dockerfile, pushes
+`.github/workflows/deploy-home.yml` builds the image from the Dockerfile, pushes
 it to Artifact Registry tagged with the commit SHA, and deploys it as a new
-Cloud Run revision of the service `home` in `europe-west4`. All of it uses
-published, SHA-pinned actions (`google-github-actions/auth`,
+Cloud Run revision of the service `home` in `europe-west4`. It runs in two ways:
+
+- **On a push to `main`, inside Deploy.** One workflow runs on a push to `main`:
+  Deploy (`.github/workflows/deploy.yml`, see
+  [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md)). Its `home`
+  job calls `deploy-home.yml` as a reusable workflow after the infrastructure
+  plan, report and apply, so a new revision never serves before the
+  infrastructure it needs exists. The job runs only when the plan succeeded, the
+  plan was not blocked by a destroy or replace (the `report` job), the apply
+  succeeded or had nothing to apply, and the site changed since the last
+  successful Deploy: the app (not its README), `docs/` (served at `/docs`), the
+  root `package.json`, `bun.lock`, `tsconfig.common.json`, `.dockerignore` or
+  the two deploy workflow files (`.github/scripts/home-changed.sh`, in Deploy's
+  `base` job, which holds no credentials). A manual Deploy run has no base and
+  deploys the app. A failed `home` job fails the Deploy run, so the next push
+  diffs from the last successful run and deploys the app again.
+- **By hand, at once.** A dispatch of **Deploy home** from the Actions tab runs
+  without a plan or apply: with `image_tag` it is the rollback (see
+  [Roll back](#roll-back)), without it it builds and deploys the head of `main`
+  (use it to redeploy; run it from `main`, a dispatch from another branch is
+  skipped).
+
+The job uses only published, SHA-pinned actions (`google-github-actions/auth`,
 `docker/login-action`, `docker/setup-buildx-action`, `docker/build-push-action`,
 `google-github-actions/deploy-cloudrun`) with no custom code and no Nx, so the
 job holds credentials but runs no repository code beyond the Docker build.
+
+The job's `deploy-home` concurrency group runs one deployment at a time, whether
+Deploy calls it or it is dispatched: a later one waits and never cancels a
+running one. GitHub keeps one pending job in the group and cancels the older
+pending one; a cancelled call leaves its Deploy run cancelled (not failed, but
+not successful either), so the next push deploys again. The group is the job's,
+not the workflow's, so a call does not nest inside Deploy's own
+`production-apply` group, which already runs one Deploy run (plan, apply and
+`home`) at a time.
 
 - **No long-lived keys.** The job authenticates with Workload Identity
   Federation as the service account `github-deploy-home` (repository variables
   `WIF_DEPLOY_PROVIDER` and `WIF_DEPLOY_SERVICE_ACCOUNT`). Google trusts only
   tokens from `refs/heads/main` whose workflow is exactly
   `.github/workflows/deploy-home.yml`; renaming the file means applying
-  `infra/modules/gcp/github-wif` again. The service account can push to one
+  `infra/modules/gcp/github-wif` again. When Deploy calls it, the token's
+  `job_workflow_ref` still names `deploy-home.yml` (GitHub names the called
+  workflow), so the same trust covers both routes. Only this file's job
+  authenticates as the deploy identity: a job written in `deploy.yml` would
+  carry `deploy.yml` and be refused. The service account can push to one
   repository and deploy one service, nothing else.
 - **No approval gate.** A deploy does not use the `production` environment: a
   merge to `main` is the approval. (Infrastructure applies need no approval
@@ -829,8 +861,20 @@ job holds credentials but runs no repository code beyond the Docker build.
   and ignores later image changes; this workflow sets the image (see
   [infrastructure docs](../infrastructure/cloud-run-service.md)). To go back to
   an earlier image, see "Roll back" below.
-- The workflow never uses `pull_request_target`, and it runs only in this
-  repository on `main`.
+- **Who may call it.** Only Deploy (`deploy.yml`, on a push to `main` or a
+  manual run) calls `deploy-home.yml`. A called job's token still names
+  `deploy-home.yml` on `main`, so a caller on `pull_request_target` or
+  `workflow_run` (both run with the `main` ref) would pass the trust: neither
+  this workflow nor any caller of it ever uses those triggers. It runs only in
+  this repository on `main`.
+
+**Ordering an app change that needs infrastructure.** Deploy applies before it
+deploys, but the old revision keeps serving during the apply, and a blocked or
+failed apply holds the app back. So app code that needs new infrastructure (a
+bucket, secret, IAM binding or API) is written to work with the old
+infrastructure too: add the resource first, use it after. Prefer a separate
+infrastructure pull request merged first, then the app pull request; removing
+infrastructure goes the other way (the app stops using it first).
 
 ## Roll back
 
@@ -876,14 +920,16 @@ deploys the head of `main`.
   drift); and the rollback does not change traffic, which stays "latest
   revision, 100 %" as OpenTofu created it. The daily drift plan therefore
   reports nothing.
-- **One run at a time.** The workflow's concurrency group keeps one running and
-  one pending run; a newer pending run replaces the older one. Dispatch a
+- **One run at a time.** The job's `deploy-home` concurrency group, shared with
+  Deploy's `home` job, keeps one running and one pending deployment; a newer
+  pending one replaces the older one. A rollback does not wait for a Deploy
+  run's plan or apply, only for a deployment that is already running. Dispatch a
   rollback when no deploy is running or queued, and check that its run is the
   one that finished.
-- **It holds until the next deploy.** The next push to `main` that changes the
-  app (see [Deploy](#deploy)) builds and deploys the head of `main` again.
-  Revert the bad change on `main` in a pull request before that, or the rollback
-  is undone by the next merge.
+- **It holds until the next deploy.** The next Deploy run whose `home` job runs
+  (a push to `main` that changes the app, see [Deploy](#deploy)) builds and
+  deploys the head of `main` again. Revert the bad change on `main` in a pull
+  request before that, or the rollback is undone by the next merge.
 - **Why not move traffic to an old revision.** `deploy-cloudrun` can pin traffic
   (`revision_traffic`), but a pinned service gives every later deploy's revision
   no traffic until someone moves it back, so a normal deploy would silently not

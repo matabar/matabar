@@ -53,10 +53,11 @@ conventions without Nx: `title` (the pull request title, see AGENTS.md,
 "Commits") and `branch` (the branch name, AGENTS.md, "Branching"). The
 `nx-config` job runs `check-nx-config.sh` (see
 [Nx in credentialed jobs](../infrastructure/plan-deploy-drift.md#nx-in-credentialed-jobs),
-rule 5). The `links` job is advisory only: it checks external links on the
-prerendered HTML after a build, and a failing link check never fails the job.
-Only `plan-comment` may write to the pull request, and fork pull requests get no
-cloud credentials (the `plan` job condition stays).
+rule 5). The `links` job is advisory only: it checks external links in the
+Markdown under `docs/` and the `home` sources, without a build, and a failing
+link check never fails the job. Only `plan-comment` may write to the pull
+request, and fork pull requests get no cloud credentials (the `plan` job
+condition stays).
 
 **Every task through Nx.** Checks, plan, apply, formatting, manual Terragrunt
 and the site build are Nx targets. Plan and apply run in jobs that hold cloud
@@ -109,10 +110,11 @@ These hold for every workflow, job, composite action and CI script under
   [Run the checks locally](#run-the-checks-locally)). If a job uses a tool, it
   loads the dev shell: the only tools a job may take from the runner without it
   are bash, git and coreutils (what a host has without the dev shell, as
-  locally). A job that only runs published actions (`base` in `deploy.yml`,
-  `plan-comment`, `ci`, `deploy-home`) or plain bash and git (`branch`) loads
-  nothing. The `.github/actions/dev-shell` composite is the one way to load it:
-  it installs Nix, loads the dev shell from its environment file
+  locally). A job that only runs published actions (`plan-comment`, `ci`,
+  `deploy-home`) or plain bash and git (`branch`, and `base` in `deploy.yml`,
+  which also runs `home-changed.sh`) loads nothing. The
+  `.github/actions/dev-shell` composite is the one way to load it: it installs
+  Nix, loads the dev shell from its environment file
   ([CI dev shell](#ci-dev-shell)) and drops the Nix access token. The job token
   reaches only the Nix installer, for Nix's own downloads, and is dropped before
   any repository step or credential uses a token. Jobs that need no Nx call it
@@ -145,6 +147,9 @@ with the reason for each; a new script or step outside Nx is added here.
   outputs, call `gh`, or render the drift issue body in the `issue` job of
   `drift.yml` and the blocked deploy issue in the `report` job of `deploy.yml`,
   neither of which installs Nx.
+- The glue script `home-changed.sh`: the `base` job of `deploy.yml` writes with
+  it whether the site changed since the last successful Deploy, with plain bash
+  and git and no Nx, before any job holds credentials.
 - The glue script `delete-leftover-branches.sh`: the `cleanup` job of
   `branch-cleanup.yml` deletes leftover branches with the job token and installs
   no Nx ([Branch cleanup](branch-cleanup.md)).
