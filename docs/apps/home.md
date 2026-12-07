@@ -593,9 +593,10 @@ it changes per request (also left off the build's static files under
   `https://apis.google.com`, calls to the Identity Toolkit and Secure Token
   APIs, and frames from `'self'` (the helper iframe at `/__/auth/iframe`).
   `frame-ancestors 'none'` (with `X-Frame-Options: DENY`) means no page may be
-  framed, `object-src 'none'`, `base-uri 'self'` and `form-action 'self'`.
-  Violations go to `/api/csp-report`, named by `report-uri` and by
-  `report-to csp` with `Reporting-Endpoints: csp="/api/csp-report"`.
+  framed; the policy also sets `object-src 'none'`, `base-uri 'self'` and
+  `form-action 'self'`. Violations go to `/api/csp-report`, named by
+  `report-uri` and by `report-to csp` with
+  `Reporting-Endpoints: csp="/api/csp-report"`.
 - `Referrer-Policy: strict-origin-when-cross-origin`,
   `X-Content-Type-Options: nosniff` and a `Permissions-Policy` that turns off
   camera, microphone, geolocation, payment, USB and Topics.
@@ -651,8 +652,10 @@ requests (`connect-src`) do.
 **Rolling back.** If the enforced policy breaks the site, revert the pull
 request that enforced it ([#406](https://github.com/matabar/matabar/pull/406)'s
 squash commit on `main`, with `git revert`) in a new pull request; Deploy ships
-it like any other change, and the site is back on the report-only policy, which
-blocks nothing. For a single missing source, add it instead (above).
+it like any other change, and the site is back on the report-only policy, with
+only `frame-ancestors 'none'`, `object-src 'none'` and `base-uri 'self'`
+enforced (and `X-Frame-Options: DENY`). For a single missing source, add it
+instead (above).
 
 **security.txt.** `/.well-known/security.txt` (`lib/security-txt.ts`, RFC 9116)
 names GitHub's private vulnerability reporting for this repository as the
