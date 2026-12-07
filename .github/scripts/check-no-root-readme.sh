@@ -18,7 +18,7 @@ main() {
       found+=("${entry}")
     fi
   done
-  if (( ${#found[@]} > 0 )); then
+  if ((${#found[@]} > 0)); then
     echo "The repository root must not hold ${found[*]} (the repository README is .github/README.md, issue #407)." >&2
     exit 1
   fi
