@@ -309,8 +309,8 @@ export function CropperBody({
  * square frame with a round preview, where it can be turned in quarter turns,
  * moved (drag, arrow keys) and zoomed (pinch, wheel, the shadcn `Slider`, + and
  * -). **Save photo** posts the original file with the turn, the square and the
- * measured width and height (lib/photos/framing.ts); Escape or **Cancel** closes it and the
- * focus goes back to **Upload photo**. A file the server would refuse (over
+ * measured width and height (lib/photos/framing.ts); Escape or **Cancel**
+ * closes it and the focus goes back to **Upload photo**. A file the server would refuse (over
  * 10 MiB, not a JPEG, PNG or WebP by its first bytes, over 25 megapixels, or
  * unreadable here) is posted without framing, so its message comes first.
  * Choosing another file while the photo is read or framed drops it: the
