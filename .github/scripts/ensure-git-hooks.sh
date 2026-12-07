@@ -29,13 +29,6 @@ warn() {
   echo "${tag} $*" >&2
 }
 
-# Whether the hooks folder holds a hook installed by Lefthook.
-# Arguments: the hooks folder
-# Returns: 0 when its commit-msg hook mentions lefthook
-has_lefthook_hooks() {
-  grep -qs lefthook "$1/commit-msg"
-}
-
 # Installs the hooks with the project's pinned Lefthook.
 # Arguments: the repository root
 install_hooks() {
@@ -64,7 +57,7 @@ main() {
     local resolved="${effective}"
     [[ "${resolved}" = /* ]] || resolved="${root}/${resolved}"
     [[ ! -d "${resolved}" ]] || {
-      has_lefthook_hooks "${resolved}" && return 0
+      ! grep -qs lefthook "${resolved}/commit-msg" || return 0
       warn "core.hooksPath is ${effective}, so the repository's git hooks do not run; unset it and run 'bun --bun lefthook install'"
       return 0
     }
@@ -80,7 +73,7 @@ main() {
 
   local hooks
   hooks="$(git -C "${root}" rev-parse --path-format=absolute --git-path hooks)"
-  has_lefthook_hooks "${hooks}" || install_hooks "${root}"
+  grep -qs lefthook "${hooks}/commit-msg" || install_hooks "${root}"
 }
 
 main "$@"
