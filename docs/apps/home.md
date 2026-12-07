@@ -575,60 +575,74 @@ which also drops the browser's cached copy of the photo.
 ## Security headers
 
 Every response except the Firebase helper under `/__/auth/` carries these
-headers ([#194](https://github.com/matabar/matabar/issues/194)), set in
-`next.config.ts` from `lib/security-headers.ts`:
+headers ([#194](https://github.com/matabar/matabar/issues/194)): the Content
+Security Policy from `proxy.ts`, because it changes per request, and the rest
+from `next.config.ts`, both built in `lib/security-headers.ts`:
 
 - `Strict-Transport-Security: max-age=604800`: one week, without
   `includeSubDomains` or `preload`; raised in steps once it has run without
   trouble ([#201](https://github.com/matabar/matabar/issues/201)).
-- `Content-Security-Policy-Report-Only`: the policy the site is meant to
-  enforce. Besides `'self'` it allows only what the Firebase sign-in on `/login`
-  needs: scripts from `https://apis.google.com`, calls to the Identity Toolkit
-  and Secure Token APIs, and frames from `'self'` (the helper iframe at
-  `/__/auth/iframe`). `script-src` keeps `'unsafe-inline'` because Next.js puts
-  inline bootstrap scripts in prerendered pages, which cannot carry a
-  per-request nonce (and the theme script below). Browsers block nothing in
-  report-only mode and post what the policy would block to `/api/csp-report`,
-  named by `report-uri` and by `report-to csp` with
-  `Reporting-Endpoints: csp="/api/csp-report"`; enforcing it is
-  [#200](https://github.com/matabar/matabar/issues/200).
-- `Content-Security-Policy` with only `frame-ancestors 'none'`,
-  `object-src 'none'` and `base-uri 'self'`, and `X-Frame-Options: DENY`:
-  enforced, because report-only mode ignores `frame-ancestors` (so the
-  report-only policy leaves it out, which also avoids a console error); no page
-  may be framed (clickjacking).
+- `Content-Security-Policy`, enforced
+  ([#200](https://github.com/matabar/matabar/issues/200)). Besides `'self'` it
+  allows only what the Firebase sign-in on `/login` needs: scripts from
+  `https://apis.google.com`, calls to the Identity Toolkit and Secure Token
+  APIs, and frames from `'self'` (the helper iframe at `/__/auth/iframe`).
+  `frame-ancestors 'none'` (with `X-Frame-Options: DENY`) means no page may be
+  framed, `object-src 'none'`, `base-uri 'self'` and `form-action 'self'`.
+  Violations go to `/api/csp-report`, named by `report-uri` and by
+  `report-to csp` with `Reporting-Endpoints: csp="/api/csp-report"`.
 - `Referrer-Policy: strict-origin-when-cross-origin`,
   `X-Content-Type-Options: nosniff` and a `Permissions-Policy` that turns off
   camera, microphone, geolocation, payment, USB and Topics.
 
+**Scripts and the nonce.** `script-src` has no `'unsafe-inline'` and no
+`'unsafe-eval'` (`next dev` adds `'unsafe-eval'` for React Refresh). `proxy.ts`
+makes a fresh nonce of 128 random bits for every request, puts `'nonce-<value>'`
+and `'strict-dynamic'` in the policy, and passes the policy and an `x-nonce`
+header on to the rendering (replacing any the visitor sent). Next.js reads the
+nonce from that policy and puts it on every script it writes; the root layout
+reads `x-nonce` and gives it to `next-themes`, whose inline script sets the
+`dark` class before the first paint. `'strict-dynamic'` lets a script that
+carries the nonce load others (Next.js's chunks, Google's library that the
+Firebase SDK adds), so current browsers ignore `'self'` and
+`https://apis.google.com`, which stay for older ones. Any other inline script,
+such as an injected one, is blocked and reported. Styles keep `'unsafe-inline'`:
+React and Radix set `style` attributes, which a nonce cannot cover, and an
+injected style cannot run code.
+
+A nonce only works in a page rendered for the request, so every page is: the
+root layout reads the request headers, which makes Next.js render each page per
+request (`ƒ` in the `next build` route list). They all were already except the
+`/docs` pages, which were prerendered before #200. The proxy skips only
+`/_next/static/` (files that run no policy of their own) and `/__/auth/`.
+
 `/__/auth/*` is Firebase's own page, proxied from `firebaseapp.com`: `/login`
 frames it and it loads Google scripts the site policy does not list, so it keeps
 Firebase's headers. HSTS still covers the whole host through every other
-response.
+response. The profile photo (`GET /api/account/photo`) gets its own policy,
+`default-src 'none'; frame-ancestors 'none'`, from the same proxy.
 
 **Reports.** `POST /api/csp-report` (`lib/csp-report.ts`) accepts both the
 `report-uri` and the Reporting API formats, reads at most 16 KB and ten reports
 per request, and logs one JSON line per violation with the directive, the
-blocked origin (or a keyword such as `inline`) and the page path, never a query
-string, a full URL or a script sample. It always answers 204. Find them in Cloud
-Logging with `jsonPayload.message="csp-violation"` or a text search for
-`csp-violation`.
+blocked origin (or a keyword such as `inline`), the page path and the
+disposition (`enforce` now), never a query string, a full URL or a script
+sample. It always answers 204. Find them in Cloud Logging with
+`jsonPayload.message="csp-violation"` or a text search for `csp-violation`.
 
-**Adding a section.** A future section such as a Fumadocs `/docs`
-([#189](https://github.com/matabar/matabar/issues/189)) fits the policy as it is
-(styles and search under `'self'`; see
-[Docs theme and navigation](docs-theme.md)). If it needs more, add a second
-`headers` entry for its paths after the general one, with
-`securityHeaders({extra: {...}})`: the extra sources are appended to the site
-policy, and the later entry's headers replace the general ones on those paths.
+**Adding sources.** A page or section that needs more (for example App Check's
+reCAPTCHA on `/login`, [#379](https://github.com/matabar/matabar/issues/379))
+adds them in `lib/security-headers.ts`: to `siteDirectives` for every page, or
+through `pagePolicy`'s `extra` in `policyFor` for some paths only; the extra
+sources are appended per directive. A script that a trusted script loads needs
+no `script-src` entry (`'strict-dynamic'`), but its frames (`frame-src`) and
+requests (`connect-src`) do.
 
-**The theme script.** The root layout's `next-themes` script is one more inline
-script that `'unsafe-inline'` covers today: it sets the `dark` class before the
-first paint. Enforcing the policy
-([#200](https://github.com/matabar/matabar/issues/200)) must include it in the
-choice between hashes and a nonce: `next-themes` takes a `nonce` prop, and a
-hash alone would make browsers ignore `'unsafe-inline'` and block Next.js's own
-inline scripts.
+**Rolling back.** If the enforced policy breaks the site, revert the pull
+request that enforced it (#200's squash commit on `main`, with `git revert`) in
+a new pull request; Deploy ships it like any other change, and the site is back
+on the report-only policy, which blocks nothing. For a single missing source,
+add it instead (above).
 
 **security.txt.** `/.well-known/security.txt` (`lib/security-txt.ts`, RFC 9116)
 names GitHub's private vulnerability reporting for this repository as the
@@ -727,13 +741,15 @@ the same on GitHub and on the site; how the docs share the site's theme is
   `docs/meta.json` sets the order of the top level; folders without one are
   sorted by title.
 - `app/docs/layout.tsx` uses Fumadocs' `DocsLayout` and
-  `app/docs/[[...slug]]/page.tsx` renders a page. Every page is prerendered at
-  build time (`dynamicParams = false`); any other `/docs` path is a 404.
-  Fumadocs' theme provider is off, since the root layout provides the theme; its
-  theme switch is on and changes that same shared theme, as the switch in the
-  site header does. Search is on: the default dialog asks
-  `app/api/search/route.ts`, which builds a full-text index from the page source
-  (`createFromSource`) and answers `GET /api/search?query=`.
+  `app/docs/[[...slug]]/page.tsx` renders a page. The pages are the files under
+  `docs/` at build time (`generateStaticParams`, `dynamicParams = false`); any
+  other `/docs` path is a 404. Like every page they render per request, for the
+  CSP nonce (see [Security headers](#security-headers)). Fumadocs' theme
+  provider is off, since the root layout provides the theme; its theme switch is
+  on and changes that same shared theme, as the switch in the site header does.
+  Search is on: the default dialog asks `app/api/search/route.ts`, which builds
+  a full-text index from the page source (`createFromSource`) and answers
+  `GET /api/search?query=`.
 - `app/globals.css` imports Fumadocs' `shadcn.css` and `preset.css`, so the docs
   take the site's shadcn tokens.
 - `fumadocs-mdx` writes its generated index to `.source/` (ignored by Git,
