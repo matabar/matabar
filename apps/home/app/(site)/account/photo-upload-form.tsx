@@ -13,6 +13,17 @@ import {
 import {flushSync} from 'react-dom';
 
 import {Button} from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {Field, FieldDescription, FieldLabel} from '@/components/ui/field';
+import {Input} from '@/components/ui/input';
+import {Slider} from '@/components/ui/slider';
 
 import {
   framingFields,
@@ -187,9 +198,9 @@ function photoPoint(
 /**
  * The account page's upload form. Without JavaScript it is a plain multipart
  * form and the server uses the centre square. With it, **Upload photo** first
- * opens a dialog that draws the photo on a canvas behind a square frame with
+ * opens a dialog (shadcn `Dialog`) that draws the photo on a canvas behind a square frame with
  * a round preview, where it can be turned in quarter turns, moved (drag,
- * arrow keys) and zoomed (pinch, wheel, the slider, + and -). **Save photo**
+ * arrow keys) and zoomed (pinch, wheel, the shadcn `Slider`, + and -). **Save photo**
  * posts the original file with the turn, the square and the measured width
  * and height (lib/photos/framing.ts); Escape or **Cancel** closes it and the
  * focus goes back to **Upload photo**. A file the server would refuse (over
@@ -203,8 +214,11 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** The cropper's canvas, set while the dialog is open (it is not rendered otherwise). */
+  const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
+  /** True while the cropper dialog is open; the ref is for event handlers. */
+  const [open, setOpen] = useState(false);
+  const openRef = useRef(false);
   const loadedRef = useRef<Loaded | null>(null);
   const viewRef = useRef<View | null>(null);
   const pointers = useRef(new Map<number, {x: number; y: number}>());
@@ -225,15 +239,13 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
   }, []);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
     const loaded = loadedRef.current;
     if (canvas && loaded && view) draw(canvas, loaded, view);
-  }, [view]);
+  }, [canvas, view]);
 
   // The wheel zooms about the pointer; React's wheel handler is passive and
   // cannot stop the page from scrolling, so this one is added by hand.
   useEffect(() => {
-    const canvas = canvasRef.current;
     if (!canvas) return;
     const onWheel = (event: WheelEvent) => {
       const current = viewRef.current;
@@ -251,7 +263,7 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
     };
     canvas.addEventListener('wheel', onWheel, {passive: false});
     return () => canvas.removeEventListener('wheel', onWheel);
-  }, [update]);
+  }, [canvas, update]);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     if (framing !== null) return;
@@ -259,7 +271,7 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
     // Too big for the server anyway: its message says so.
     if (!file || file.size > MAX_UPLOAD_BYTES) return;
     event.preventDefault();
-    if (loadingRef.current || dialogRef.current?.open) return;
+    if (loadingRef.current || openRef.current) return;
     loadingRef.current = true;
     fileRef.current = file;
     let result: Awaited<ReturnType<typeof load>>;
@@ -288,16 +300,19 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
     loadedRef.current = result.loaded;
     update(initialView(result.width, result.height));
     setAnnouncement('');
-    dialogRef.current?.showModal();
+    openRef.current = true;
+    setOpen(true);
   };
 
-  const onClose = () => {
+  /** Closes the dialog and lets go of the photo it held. */
+  const close = () => {
+    openRef.current = false;
+    setOpen(false);
     loadedRef.current?.bitmap.close();
     loadedRef.current = null;
     viewRef.current = null;
     pointers.current.clear();
     setView(null);
-    buttonRef.current?.focus();
   };
 
   const turn = (direction: 1 | -1) => {
@@ -314,11 +329,11 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
     const current = viewRef.current;
     if (!current) return;
     if (chosenFile() !== fileRef.current) {
-      dialogRef.current?.close();
+      close();
       return;
     }
     flushSync(() => setFraming(toFraming(current)));
-    dialogRef.current?.close();
+    close();
     formRef.current?.submit();
   };
 
@@ -391,6 +406,9 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
   };
 
   const largest = view ? maxZoom(view) : 1;
+  // The slider needs a range even when there is nothing to zoom (it is then
+  // disabled); its step is a hundredth of the range.
+  const span = Math.max(largest - 1, 0.01);
 
   return (
     <>
@@ -399,122 +417,105 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
         method="post"
         action="/api/account/photo"
         encType="multipart/form-data"
-        className="mb-4 space-y-2"
+        className="flex flex-col gap-4"
         onSubmit={onSubmit}
       >
-        <label htmlFor="photo-file" className="block font-bold">
-          Upload a photo
-        </label>
-        <p id="photo-file-hint" className="text-sm opacity-70">
-          {hint}
-        </p>
-        <input
-          ref={inputRef}
-          id="photo-file"
-          name={UPLOAD_FIELD}
-          type="file"
-          accept={UPLOAD_ACCEPT}
-          required
-          aria-describedby="photo-file-hint"
-          onChange={() => {
-            setFraming(null);
-            fileRef.current = null;
-            if (dialogRef.current?.open) dialogRef.current.close();
-          }}
-          className="block max-w-md text-sm file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-input file:bg-background file:px-3"
-        />
+        <Field>
+          <FieldLabel htmlFor="photo-file">Upload a photo</FieldLabel>
+          <FieldDescription id="photo-file-hint">{hint}</FieldDescription>
+          <Input
+            ref={inputRef}
+            id="photo-file"
+            name={UPLOAD_FIELD}
+            type="file"
+            accept={UPLOAD_ACCEPT}
+            required
+            aria-describedby="photo-file-hint"
+            onChange={() => {
+              setFraming(null);
+              fileRef.current = null;
+              if (openRef.current) close();
+            }}
+          />
+        </Field>
         {framing !== null
           ? Object.entries(framingFields(framing)).map(([name, value]) => (
               <input key={name} type="hidden" name={name} value={value} />
             ))
           : null}
-        <Button ref={buttonRef} type="submit" size="lg" className="min-h-11">
+        <Button ref={buttonRef} type="submit" className="self-start">
           Upload photo
         </Button>
       </form>
-      <dialog
-        ref={dialogRef}
-        aria-labelledby="photo-frame-heading"
-        aria-describedby="photo-frame-help"
-        onClose={onClose}
-        className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-lg border bg-background p-4 text-foreground backdrop:bg-black/60"
+      <Dialog
+        open={open}
+        onOpenChange={next => {
+          if (!next) close();
+        }}
       >
-        <h2 id="photo-frame-heading" className="mb-2 text-lg font-bold">
-          Frame your photo
-        </h2>
-        <p id="photo-frame-help" className="mb-3 text-sm">
-          The square is saved; the circle shows how it looks round. Drag, pinch
-          or scroll to move and zoom, or use the arrow keys and + and −.
-        </p>
-        <canvas
-          ref={canvasRef}
-          tabIndex={0}
-          role="application"
-          aria-label="Photo in the frame"
-          aria-describedby="photo-frame-help"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-          onKeyDown={onKeyDown}
-          className="mb-3 aspect-square w-full touch-none rounded-md bg-black focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        />
-        <label htmlFor="photo-zoom" className="mb-1 block text-sm font-bold">
-          Zoom
-        </label>
-        <input
-          id="photo-zoom"
-          type="range"
-          min={1}
-          max={largest}
-          step="any"
-          value={view ? zoomOf(view) : 1}
-          disabled={largest <= 1}
-          aria-valuetext={`${Math.round((view ? zoomOf(view) : 1) * 100)}%`}
-          onChange={event => {
-            const current = viewRef.current;
-            if (current) update(zoomView(current, Number(event.target.value)));
+        <DialogContent
+          showCloseButton={false}
+          onCloseAutoFocus={event => {
+            event.preventDefault();
+            buttonRef.current?.focus();
           }}
-          className="mb-3 block min-h-11 w-full"
-        />
-        <div className="mb-3 flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            className="min-h-11"
-            onClick={() => turn(-1)}
-          >
-            Rotate left
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            className="min-h-11"
-            onClick={() => turn(1)}
-          >
-            Rotate right
-          </Button>
-        </div>
-        <p aria-live="polite" className="sr-only">
-          {announcement}
-        </p>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            className="min-h-11"
-            onClick={() => dialogRef.current?.close()}
-          >
-            Cancel
-          </Button>
-          <Button type="button" size="lg" className="min-h-11" onClick={save}>
-            Save photo
-          </Button>
-        </div>
-      </dialog>
+        >
+          <DialogHeader>
+            <DialogTitle>Frame your photo</DialogTitle>
+            <DialogDescription>
+              The square is saved; the circle shows how it looks round. Drag,
+              pinch or scroll to move and zoom, or use the arrow keys and + and
+              −.
+            </DialogDescription>
+          </DialogHeader>
+          <canvas
+            ref={setCanvas}
+            tabIndex={0}
+            role="application"
+            aria-label="Photo in the frame"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+            onKeyDown={onKeyDown}
+            className="aspect-square w-full touch-none"
+          />
+          <Field aria-labelledby="photo-zoom-label">
+            <FieldLabel id="photo-zoom-label">Zoom</FieldLabel>
+            <Slider
+              min={1}
+              max={1 + span}
+              step={span / 100}
+              value={[view ? zoomOf(view) : 1]}
+              disabled={largest <= 1}
+              onValueChange={([value]) => {
+                const current = viewRef.current;
+                if (current && value !== undefined)
+                  update(zoomView(current, value));
+              }}
+            />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={() => turn(-1)}>
+              Rotate left
+            </Button>
+            <Button type="button" variant="outline" onClick={() => turn(1)}>
+              Rotate right
+            </Button>
+          </div>
+          <p aria-live="polite" className="sr-only">
+            {announcement}
+          </p>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={close}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={save}>
+              Save photo
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

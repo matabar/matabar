@@ -260,8 +260,8 @@ describe('the account page photo section', () => {
       expect(html).toMatch(
         /<form[^>]*action="\/api\/account\/photo" encType="multipart\/form-data" method="post">/,
       );
-      expect(html).toContain('<label for="photo-file"');
-      const input = html.match(/<input id="photo-file"[^>]*>/)?.[0] ?? '';
+      expect(html).toMatch(/<label [^>]*for="photo-file"/);
+      const input = html.match(/<input [^>]*id="photo-file"[^>]*>/)?.[0] ?? '';
       for (const attribute of [
         'type="file"',
         'name="photo"',
@@ -281,27 +281,10 @@ describe('the account page photo section', () => {
       expect(form).toBeDefined();
       for (const field of Object.values(FRAMING_FIELDS))
         expect(form).not.toContain(`name="${field}"`);
-      expect(html).toMatch(
-        /<dialog [^>]*aria-labelledby="photo-frame-heading"/,
-      );
-      expect(html).not.toMatch(/<dialog [^>]* open/);
+      // The cropper is a shadcn Dialog: closed, it renders nothing.
+      expect(html).not.toContain('role="dialog"');
+      expect(html).not.toContain('<canvas');
     }
-  });
-
-  test('the cropper offers each control by name', () => {
-    const html = render({});
-    for (const text of [
-      '>Frame your photo<',
-      '>Rotate left<',
-      '>Rotate right<',
-      '>Cancel<',
-      '>Save photo<',
-      '<label for="photo-zoom"',
-    ])
-      expect(html).toContain(text);
-    expect(html).toMatch(/<input id="photo-zoom" type="range"/);
-    expect(html).toMatch(/<canvas [^>]*tabindex="0"[^>]*aria-label="[^"]+"/);
-    expect(html).toMatch(/aria-live="polite"/);
   });
 
   test('names each refused upload, as an alert', () => {
