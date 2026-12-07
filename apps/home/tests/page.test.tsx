@@ -117,9 +117,7 @@ test('every internal link of the page, header and footer points to an existing r
 
 test('the 404 page names the problem and links home, to the docs and to sign-in', () => {
   const html = renderToStaticMarkup(
-    <StatusPage command="cd /this-page" title="No such page">
-      Gone.
-    </StatusPage>,
+    <StatusPage title="No such page">Gone.</StatusPage>,
   );
   expect(html).toContain('<main id="main"');
   expect(html).toContain('No such page');

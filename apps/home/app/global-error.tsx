@@ -2,6 +2,15 @@
 
 import './globals.css';
 
+import {Button} from '@/components/ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/components/ui/empty';
+
 /**
  * The last resort: shown when the root layout itself throws. It replaces the
  * root layout, so it renders its own <html> and <body> and cannot use the
@@ -15,25 +24,32 @@ export default function GlobalError({reset}: {reset: () => void}) {
         <meta name="robots" content="noindex, nofollow" />
       </head>
       <body>
-        <main id="main" className="mx-auto max-w-2xl px-4 py-10">
-          <p className="mb-2 font-mono text-sm opacity-70">$ exit 1</p>
-          <h1 className="mb-4 text-2xl font-bold">Something went wrong</h1>
-          <p className="mb-6 leading-relaxed">
-            The site could not be shown. Trying again often works; if it keeps
-            failing, come back later.
-          </p>
-          <button
-            type="button"
-            onClick={reset}
-            className="mr-6 min-h-11 cursor-pointer bg-primary px-4 text-primary-foreground"
-          >
-            Try again
-          </button>
-          {/* A plain link: the router itself may be what failed. */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the router may be the failure */}
-          <a href="/" className="text-primary underline underline-offset-4">
-            Home
-          </a>
+        <main id="main" className="flex min-h-svh flex-1">
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>
+                <h1 className="scroll-m-20 text-4xl font-extrabold tracking-tight text-balance">
+                  Something went wrong
+                </h1>
+              </EmptyTitle>
+              <EmptyDescription>
+                The site could not be shown. Trying again often works; if it
+                keeps failing, come back later.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" onClick={reset}>
+                  Try again
+                </Button>
+                {/* A plain link: the router itself may be what failed. */}
+                <Button asChild variant="outline">
+                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the router may be the failure */}
+                  <a href="/">Home</a>
+                </Button>
+              </div>
+            </EmptyContent>
+          </Empty>
         </main>
       </body>
     </html>
