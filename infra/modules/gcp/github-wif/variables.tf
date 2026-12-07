@@ -109,7 +109,7 @@ variable "runtime_service_account_id" {
 
 variable "plan_extra_permissions" {
   type        = list(string)
-  description = "Read-only permissions of the custom role for the plan service account that the predefined viewer roles lack: Cloud Run domain mappings, Artifact Registry repository IAM policies, the Identity Platform configuration including the Google provider's client secret (the predefined viewer roles lack getSecret and include user data), the Firebase Hosting site, the list of enabled APIs, and Firestore database, field and rules metadata (no document data)."
+  description = "Read-only permissions of the custom role for the plan service account that the predefined viewer roles lack: Cloud Run domain mappings, Artifact Registry repository IAM policies, the Identity Platform configuration including the Google provider's client secret (the predefined viewer roles lack getSecret and include user data), the Firebase Hosting site, the list of enabled APIs, Firestore database, field and rules metadata (no document data), and the App Check resources of the sign-in page (Firebase web app, App Check configs, reCAPTCHA Enterprise key)."
   default = [
     "run.domainmappings.get",
     "run.domainmappings.list",
@@ -130,6 +130,39 @@ variable "plan_extra_permissions" {
     "firebaserules.releases.list",
     "firebaserules.rulesets.get",
     "firebaserules.rulesets.list",
+    # identity-platform unit, App Check (#377): the Firebase web app, its App
+    # Check reCAPTCHA Enterprise registration, the App Check service config
+    # and the reCAPTCHA Enterprise key. No predefined viewer role held here
+    # covers them.
+    "firebase.clients.get",
+    "firebaseappcheck.recaptchaEnterpriseConfig.get",
+    "firebaseappcheck.services.get",
+    "recaptchaenterprise.keys.get",
+  ]
+}
+
+variable "app_check_permissions" {
+  type        = list(string)
+  description = "Permissions of the custom role that lets the apply service account manage App Check for the sign-in page (#377): create, read and update the Firebase web app, read and update its App Check reCAPTCHA Enterprise config and the App Check service configs, and manage reCAPTCHA Enterprise keys. It cannot delete or undelete web apps or touch App Check debug tokens; roles/firebase.admin, roles/firebaseappcheck.admin and roles/recaptchaenterprise.admin could."
+  default = [
+    # Firebase web app. firebase.projects.get is in every predefined Firebase
+    # role; creating an app is a long-running operation polled on the
+    # Firebase project.
+    "firebase.clients.create",
+    "firebase.clients.get",
+    "firebase.clients.update",
+    "firebase.projects.get",
+    # The app's reCAPTCHA Enterprise provider config and the per-service
+    # enforcement mode (destroying a service config also only updates it).
+    "firebaseappcheck.recaptchaEnterpriseConfig.get",
+    "firebaseappcheck.recaptchaEnterpriseConfig.update",
+    "firebaseappcheck.services.get",
+    "firebaseappcheck.services.update",
+    # The site key of the sign-in page.
+    "recaptchaenterprise.keys.create",
+    "recaptchaenterprise.keys.get",
+    "recaptchaenterprise.keys.update",
+    "recaptchaenterprise.keys.delete",
   ]
 }
 

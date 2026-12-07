@@ -54,6 +54,10 @@ locals {
     # profiles and photos, and the security rules that deny every client.
     "firestore.googleapis.com",
     "firebaserules.googleapis.com",
+    # App Check for sign-in (#377): Firebase App Check, and reCAPTCHA
+    # Enterprise, its attestation provider for the sign-in page.
+    "firebaseappcheck.googleapis.com",
+    "recaptchaenterprise.googleapis.com",
     # Turned on by Google and Firebase as dependencies of the APIs above
     # (#95 says to leave them on). Adopted by imports in the project unit
     # (#100), so code equals the live set.
