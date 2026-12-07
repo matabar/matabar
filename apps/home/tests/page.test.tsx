@@ -70,7 +70,7 @@ test('the theme switch is a labelled icon button for light, dark and system', ()
   expect(html).toContain('aria-expanded="false"');
 });
 
-test('every header and footer link is at least 44px high', () => {
+test('every header and footer link is a shadcn button, with no custom styling', () => {
   const html = renderToStaticMarkup(
     <>
       <SiteHeader account={null} />
@@ -78,9 +78,10 @@ test('every header and footer link is at least 44px high', () => {
     </>,
   );
   const controls = html.match(/<a\b[^>]*>/g) ?? [];
-  const interactive = controls.filter(c => !c.includes('href="#main"'));
-  expect(interactive.length).toBeGreaterThan(3);
-  for (const c of interactive) expect(c).toContain('min-h-11');
+  const links = controls.filter(c => !c.includes('href="#main"'));
+  expect(links.length).toBeGreaterThan(3);
+  for (const c of links) expect(c).toContain('data-slot="button"');
+  expect(html).not.toContain('min-h-11');
 });
 
 test('the footer links to the privacy and terms pages', () => {
