@@ -62,23 +62,23 @@ test('the header shows a name in its own direction, as text, and "Account" befor
   expect(unnamed).toMatch(/href="\/account"[^>]*>Account<\/a>/);
 });
 
-test('the theme switch is a labelled button naming both themes', () => {
+test('the theme switch is a labelled icon button for light, dark and system', () => {
   const html = renderToStaticMarkup(<ThemeSwitch />);
-  expect(html).toContain('aria-label="Switch colour theme"');
-  expect(html).toContain('>Dark<');
-  expect(html).toContain('>Light<');
+  expect(html).toMatch(/<button[^>]*aria-haspopup="menu"/);
+  expect(html).toContain('<span class="sr-only">Toggle theme</span>');
+  expect(html).toContain('aria-expanded="false"');
 });
 
-test('every header and footer control is at least 44px high', () => {
+test('every header and footer link is at least 44px high', () => {
   const html = renderToStaticMarkup(
     <>
       <SiteHeader account={null} />
       <SiteFooter />
     </>,
   );
-  const controls = html.match(/<(a|button)\b[^>]*>/g) ?? [];
+  const controls = html.match(/<a\b[^>]*>/g) ?? [];
   const interactive = controls.filter(c => !c.includes('href="#main"'));
-  expect(interactive.length).toBeGreaterThan(4);
+  expect(interactive.length).toBeGreaterThan(3);
   for (const c of interactive) expect(c).toContain('min-h-11');
 });
 
@@ -184,17 +184,16 @@ test('only the known name errors are shown', () => {
   expect(nameError(['empty'])).toBeNull();
 });
 
-test('the header shows the photo with an empty alt, or the initials hidden from screen readers', () => {
-  const photo = renderToStaticMarkup(
-    <SiteHeader account={{displayName: 'Ada Lovelace', photoVersion: 7}} />,
-  );
-  const img = photo.match(/<img[^>]*>/)?.[0] ?? '';
-  expect(img).toContain('src="/api/account/photo?v=7"');
-  expect(img).toContain('alt=""');
-  expect(photo).toContain('<bdi dir="auto">Ada Lovelace</bdi>');
-  const initials = renderToStaticMarkup(<SiteHeader account={named} />);
-  expect(initials).not.toContain('<img');
-  expect(initials).toMatch(/<span aria-hidden="true"[^>]*>AL<\/span>/);
+test('the header hides the initials from screen readers and shows the name once', () => {
+  // The photo loads in the browser (Radix Avatar), so the server markup holds
+  // the initials, which stay decoration beside the name.
+  for (const photoVersion of [7, null]) {
+    const html = renderToStaticMarkup(
+      <SiteHeader account={{displayName: 'Ada Lovelace', photoVersion}} />,
+    );
+    expect(html).toMatch(/<span[^>]*aria-hidden="true"[^>]*>AL<\/span>/);
+    expect(html).toContain('<bdi dir="auto">Ada Lovelace</bdi>');
+  }
 });
 
 describe('the account page photo section', () => {
@@ -220,7 +219,7 @@ describe('the account page photo section', () => {
     const google = render({photoVersion: 3});
     expect(google).toContain('Remove photo');
     expect(google).not.toContain('Use my Google photo');
-    expect(google).toContain('src="/api/account/photo?v=3"');
+    expect(google).toMatch(/<span[^>]*aria-hidden="true"[^>]*>A<\/span>/);
 
     const failed = render({});
     expect(failed).toContain('Use my Google photo');

@@ -109,7 +109,7 @@ export function PhotoSection({
         <Avatar
           displayName={profile.displayName}
           photoVersion={profile.photoVersion ?? null}
-          size={96}
+          size="lg"
         />
         <p>{describe(profile)} Only you see it.</p>
       </div>
