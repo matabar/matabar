@@ -52,7 +52,7 @@ export function TextLink({
   children: React.ReactNode;
 }) {
   return (
-    <Button variant="link" asChild className="h-auto p-0">
+    <Button variant="link" asChild className="p-0">
       <Link href={href}>{children}</Link>
     </Button>
   );
@@ -67,7 +67,7 @@ export function ExternalLink({
   children: React.ReactNode;
 }) {
   return (
-    <Button variant="link" asChild className="h-auto p-0">
+    <Button variant="link" asChild className="p-0">
       <a href={href}>{children}</a>
     </Button>
   );
