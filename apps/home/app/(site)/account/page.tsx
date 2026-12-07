@@ -96,12 +96,12 @@ export default async function AccountPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>Danger zone</CardTitle>
+          <CardTitle>Delete account</CardTitle>
           <CardDescription>
-            Delete account: erases your display name and photo first, then your
-            sign-in record, which signs you out everywhere. The site erases your
-            data at once, its own recovery copies expire within 7 days, and
-            Google Cloud then removes it from its systems under its{' '}
+            Erases your display name and photo first, then your sign-in record,
+            which signs you out everywhere. The site erases your data at once,
+            its own recovery copies expire within 7 days, and Google Cloud then
+            removes it from its systems under its{' '}
             <Button variant="link" asChild>
               <a href="https://docs.cloud.google.com/security/deletion">
                 deletion terms
