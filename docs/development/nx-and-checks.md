@@ -113,13 +113,14 @@ These hold for every workflow, job, composite action and CI script under
   `plan-comment`, `ci`, `deploy-home`) or plain bash and git (`branch`) loads
   nothing. The `.github/actions/dev-shell` composite is the one way to load it:
   it installs Nix, loads the dev shell with `nicknovitski/nix-develop` and drops
-  the Nix access token, before any token or credential is used. Jobs that need
-  no Nx call it directly (`nx-config`, `title`, the `issue` job of `drift.yml`,
-  the `report` job of `deploy.yml`, `cleanup` in `branch-cleanup.yml`); the
-  `.github/actions/setup-nx` composite calls it, then runs
-  `bun install --frozen-lockfile --ignore-scripts` and, unless `set_shas` is
-  `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`. There is no Nix
-  cache anywhere. Nx always runs as `bun --bun nx`, because the
+  the Nix access token. The job token reaches only the Nix installer, for Nix's
+  own downloads, and is dropped before any repository step or credential uses a
+  token. Jobs that need no Nx call it directly (`nx-config`, `title`, the
+  `issue` job of `drift.yml`, the `report` job of `deploy.yml`, `cleanup` in
+  `branch-cleanup.yml`); the `.github/actions/setup-nx` composite calls it, then
+  runs `bun install --frozen-lockfile --ignore-scripts` and, unless `set_shas`
+  is `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`. There is no
+  Nix cache anywhere. Nx always runs as `bun --bun nx`, because the
   `#!/usr/bin/env node` shebang would otherwise pick the `node` preinstalled on
   runners and developer machines; `--bun` works from any directory
   (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in `pr-checks.yml` is a
