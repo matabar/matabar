@@ -283,7 +283,9 @@ files are never read or committed, and what stays out of a public repository.
   an App token cannot fork into a personal account). It and `github-wif` are
   excluded from CI `plan` and `apply`. The owner applies the bootstrap tier
   locally (`bun --bun nx run infra:bootstrap-apply`, or `infra:tg` for one
-  unit); never from a cloud agent. Details: `docs/infrastructure/bootstrap.md`.
+  unit); never from a cloud agent. Details: `docs/infrastructure/bootstrap.md`,
+  and for the fork `docs/infrastructure/github-repositories.md` ("The provider
+  fork").
 - **Approval gate**: An agent never applies, destroys, imports or changes state,
   cloud settings or GitHub settings on its own. Locally those commands go
   through the owner's explicit approval: the `approval-gate.ts` Claude Code hook

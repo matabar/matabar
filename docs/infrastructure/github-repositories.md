@@ -172,8 +172,9 @@ create a repository under a personal account, and both Apps are installed on
 from `plan` and `apply` when `CI=true` (`validate` still covers it on every pull
 request). Its state is in the GCS state bucket like every non-bootstrap unit, so
 the owner's Application Default Credentials need access to it. The drift plan
-does not cover the fork (recorded in [Outside code](outside-code.md)). From
-`infra/`, with the owner's `gh` login and through the approval gate for `apply`:
+does not cover the fork (recorded in [Outside code](outside-code.md)). From the
+repository root (the `--working-dir` path is relative to `infra/`), with the
+owner's `gh` login and through the approval gate for `apply`:
 
 ```bash
 GITHUB_TOKEN="$(gh auth token)" bun --bun nx run infra:tg -- --working-dir live/prod/github/terraform-provider-github plan
