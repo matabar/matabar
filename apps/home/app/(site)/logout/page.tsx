@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import {H1} from '@/app/_components/typography';
 import {redirect} from 'next/navigation';
 
 import {documentMetadata} from '@/app/_components/document';
@@ -39,9 +40,7 @@ export default async function LogoutPage({
       <Card>
         <CardHeader>
           <CardTitle>
-            <h1 className="scroll-m-20 text-center text-4xl font-extrabold tracking-tight text-balance">
-              Sign out
-            </h1>
+            <H1>Sign out</H1>
           </CardTitle>
           <CardDescription>
             Signing out ends your session in this browser and in every other

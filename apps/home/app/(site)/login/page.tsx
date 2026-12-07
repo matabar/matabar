@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import {H1} from '@/app/_components/typography';
 import {redirect} from 'next/navigation';
 
 import {documentMetadata} from '@/app/_components/document';
@@ -42,9 +43,7 @@ export default async function LoginPage({
       <Card>
         <CardHeader>
           <CardTitle>
-            <h1 className="scroll-m-20 text-center text-4xl font-extrabold tracking-tight text-balance">
-              Sign in
-            </h1>
+            <H1>Sign in</H1>
           </CardTitle>
           <CardDescription>
             Use your Google account. The first sign-in creates your account;
