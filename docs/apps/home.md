@@ -18,12 +18,13 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   the system preference; the colour tokens live in `app/theme.css` (see
   [Components and theme](#components-and-theme)), and how the planned docs share
   them is this app's decision in [Docs theme and navigation](docs-theme.md).
-  Routes: `/` (landing page, rendered per request), `/login`, `/logout`,
-  `/account` and `/account/welcome`, the API routes under `app/api/` (see
-  [Sign-in](#sign-in)), `/privacy` (what sign-in stores, the one session cookie,
-  self-service deletion, no contact address by design), `/terms` (terms of use).
-  The pages above sit in the `app/(site)` route group, whose layout adds the
-  shared chrome from `app/_components/site-chrome.tsx`: a skip link, a
+  Routes (every page is rendered per request, see
+  [Security headers](#security-headers)): `/` (landing page), `/login`,
+  `/logout`, `/account` and `/account/welcome`, the API routes under `app/api/`
+  (see [Sign-in](#sign-in)), `/privacy` (what sign-in stores, the one session
+  cookie, self-service deletion, no contact address by design), `/terms` (terms
+  of use). The pages above sit in the `app/(site)` route group, whose layout
+  adds the shared chrome from `app/_components/site-chrome.tsx`: a skip link, a
   `<header>` with the plain `matabar.online` link, **Docs**, a theme menu (the
   shadcn dark-mode toggle: an icon button that opens **Light**, **Dark** and
   **System**, set through `next-themes`) and **Sign in** (or, when signed in,
@@ -96,11 +97,14 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
 - `next.config.ts`: `output: "standalone"`, a permanent redirect from
   `www.matabar.online` to the apex (host match, path and query kept;
   `image-smoke.sh` checks it), the `/__/auth/*` proxy to Firebase (see
-  [Sign-in](#sign-in)), the security headers (see
+  [Sign-in](#sign-in)), the static security headers (see
   [Security headers](#security-headers)), Next.js image optimisation off (the
   pages have no images to optimise; `lib/photos` uses `sharp` directly), wrapped
   by Fumadocs MDX's `createMDX`. `typescript.ignoreBuildErrors` is on because
   `typecheck` is the one type check (see [Checks](#checks)).
+- `proxy.ts`: the Next.js proxy (formerly middleware); it sets the Content
+  Security Policy with a fresh nonce on every request (see
+  [Security headers](#security-headers)).
 - `Dockerfile`: two Bun stages (`oven/bun:1.4.4-slim`, the same Bun as the dev
   shell, which `flake.lock` pins); the build context is the repository root. The
   image listens on `PORT` (8080) and runs as the non-root `bun` user.
@@ -575,9 +579,10 @@ which also drops the browser's cached copy of the photo.
 ## Security headers
 
 Every response except the Firebase helper under `/__/auth/` carries these
-headers ([#194](https://github.com/matabar/matabar/issues/194)): the Content
-Security Policy from `proxy.ts`, because it changes per request, and the rest
-from `next.config.ts`, both built in `lib/security-headers.ts`:
+headers ([#194](https://github.com/matabar/matabar/issues/194)), built in
+`lib/security-headers.ts`: the Content Security Policy from `proxy.ts`, because
+it changes per request (also left off the build's static files under
+`/_next/static/`), and the rest from `next.config.ts`:
 
 - `Strict-Transport-Security: max-age=604800`: one week, without
   `includeSubDomains` or `preload`; raised in steps once it has run without
@@ -595,20 +600,25 @@ from `next.config.ts`, both built in `lib/security-headers.ts`:
   `X-Content-Type-Options: nosniff` and a `Permissions-Policy` that turns off
   camera, microphone, geolocation, payment, USB and Topics.
 
-**Scripts and the nonce.** `script-src` has no `'unsafe-inline'` and no
-`'unsafe-eval'` (`next dev` adds `'unsafe-eval'` for React Refresh). `proxy.ts`
-makes a fresh nonce of 128 random bits for every request, puts `'nonce-<value>'`
-and `'strict-dynamic'` in the policy, and passes the policy and an `x-nonce`
-header on to the rendering (replacing any the visitor sent). Next.js reads the
-nonce from that policy and puts it on every script it writes; the root layout
-reads `x-nonce` and gives it to `next-themes`, whose inline script sets the
-`dark` class before the first paint. `'strict-dynamic'` lets a script that
-carries the nonce load others (Next.js's chunks, Google's library that the
-Firebase SDK adds), so current browsers ignore `'self'` and
-`https://apis.google.com`, which stay for older ones. Any other inline script,
-such as an injected one, is blocked and reported. Styles keep `'unsafe-inline'`:
-React and Radix set `style` attributes, which a nonce cannot cover, and an
-injected style cannot run code.
+**Scripts and the nonce.** Issue #200 left three choices for scripts: keep
+`'unsafe-inline'`, use hashes, or use a nonce. The owner chose the nonce
+([decision](https://github.com/matabar/matabar/issues/200#issuecomment-7495533472)):
+`'unsafe-inline'` would let any injected inline script run, and hashes cannot
+cover the inline scripts Next.js writes with each render's data. The cost is
+that every page renders per request (below), which only changed `/docs`.
+`script-src` has no `'unsafe-inline'` and no `'unsafe-eval'` (`next dev` adds
+`'unsafe-eval'` for React Refresh). `proxy.ts` makes a fresh nonce of 128 random
+bits for every request, puts `'nonce-<value>'` and `'strict-dynamic'` in the
+policy, and passes the policy and an `x-nonce` header on to the rendering
+(replacing any the visitor sent). Next.js reads the nonce from that policy and
+puts it on every script it writes; the root layout reads `x-nonce` and gives it
+to `next-themes`, whose inline script sets the `dark` class before the first
+paint. `'strict-dynamic'` lets a script that carries the nonce load others
+(Next.js's chunks, Google's library that the Firebase SDK adds), so current
+browsers ignore `'self'` and `https://apis.google.com`, which stay for older
+ones. Any other inline script, such as an injected one, is blocked and reported.
+Styles keep `'unsafe-inline'`: React and Radix set `style` attributes, which a
+nonce cannot cover, and an injected style cannot run code.
 
 A nonce only works in a page rendered for the request, so every page is: the
 root layout reads the request headers, which makes Next.js render each page per
@@ -639,10 +649,10 @@ no `script-src` entry (`'strict-dynamic'`), but its frames (`frame-src`) and
 requests (`connect-src`) do.
 
 **Rolling back.** If the enforced policy breaks the site, revert the pull
-request that enforced it (#200's squash commit on `main`, with `git revert`) in
-a new pull request; Deploy ships it like any other change, and the site is back
-on the report-only policy, which blocks nothing. For a single missing source,
-add it instead (above).
+request that enforced it ([#406](https://github.com/matabar/matabar/pull/406)'s
+squash commit on `main`, with `git revert`) in a new pull request; Deploy ships
+it like any other change, and the site is back on the report-only policy, which
+blocks nothing. For a single missing source, add it instead (above).
 
 **security.txt.** `/.well-known/security.txt` (`lib/security-txt.ts`, RFC 9116)
 names GitHub's private vulnerability reporting for this repository as the
