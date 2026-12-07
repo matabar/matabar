@@ -8,6 +8,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type PointerEvent,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
 import {flushSync} from 'react-dom';
@@ -196,12 +197,113 @@ function photoPoint(
 }
 
 /**
+ * The cropper dialog's content: the canvas, the zoom slider, the turn buttons
+ * and the footer. It sits inside a `Dialog` (the form's, or a test's).
+ */
+export function CropperBody({
+  setCanvas,
+  view,
+  largest,
+  announcement,
+  handlers,
+  onZoom,
+  onTurn,
+  onCancel,
+  onSave,
+}: {
+  setCanvas: (canvas: HTMLCanvasElement | null) => void;
+  view: View | null;
+  largest: number;
+  announcement: string;
+  handlers: Pick<
+    ComponentProps<'canvas'>,
+    | 'onPointerDown'
+    | 'onPointerMove'
+    | 'onPointerUp'
+    | 'onPointerCancel'
+    | 'onKeyDown'
+  >;
+  onZoom: (value: number) => void;
+  onTurn: (direction: 1 | -1) => void;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  // The slider needs a range even when there is nothing to zoom (it is then
+  // disabled); its step is a hundredth of the range.
+  const span = Math.max(largest - 1, 0.01);
+  const zoom = view ? zoomOf(view) : 1;
+  const [field, setField] = useState<HTMLElement | null>(null);
+  // The stock Slider cannot name its thumb or give it a text value, so they are
+  // set on the thumb (role="slider") itself.
+  useEffect(() => {
+    const thumb = field?.querySelector('[role="slider"]');
+    thumb?.setAttribute('aria-labelledby', 'photo-zoom-label');
+    thumb?.setAttribute('aria-valuetext', `${Math.round(zoom * 100)}%`);
+  }, [field, zoom]);
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Frame your photo</DialogTitle>
+        <DialogDescription>
+          The square is saved; the circle shows how it looks round. Drag, pinch
+          or scroll to move and zoom, or use the arrow keys and + and −.
+        </DialogDescription>
+      </DialogHeader>
+      <canvas
+        ref={node => {
+          // Pinching needs the browser's own touch handling off.
+          if (node) node.style.touchAction = 'none';
+          setCanvas(node);
+        }}
+        tabIndex={0}
+        role="application"
+        aria-label="Photo in the frame"
+        {...handlers}
+        className="aspect-square w-full"
+      />
+      <Field ref={setField}>
+        <FieldLabel id="photo-zoom-label">Zoom</FieldLabel>
+        <Slider
+          min={1}
+          max={1 + span}
+          step={span / 100}
+          value={[zoom]}
+          disabled={largest <= 1}
+          onValueChange={([value]) => {
+            if (value !== undefined) onZoom(value);
+          }}
+        />
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => onTurn(-1)}>
+          Rotate left
+        </Button>
+        <Button type="button" variant="outline" onClick={() => onTurn(1)}>
+          Rotate right
+        </Button>
+      </div>
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="button" onClick={onSave}>
+          Save photo
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+/**
  * The account page's upload form. Without JavaScript it is a plain multipart
  * form and the server uses the centre square. With it, **Upload photo** first
- * opens a dialog (shadcn `Dialog`) that draws the photo on a canvas behind a square frame with
- * a round preview, where it can be turned in quarter turns, moved (drag,
- * arrow keys) and zoomed (pinch, wheel, the shadcn `Slider`, + and -). **Save photo**
- * posts the original file with the turn, the square and the measured width
+ * opens a dialog (shadcn `Dialog`) that draws the photo on a canvas behind a
+ * square frame with a round preview, where it can be turned in quarter turns,
+ * moved (drag, arrow keys) and zoomed (pinch, wheel, the shadcn `Slider`, + and
+ * -). **Save photo** posts the original file with the turn, the square and the measured width
  * and height (lib/photos/framing.ts); Escape or **Cancel** closes it and the
  * focus goes back to **Upload photo**. A file the server would refuse (over
  * 10 MiB, not a JPEG, PNG or WebP by its first bytes, over 25 megapixels, or
@@ -406,9 +508,6 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
   };
 
   const largest = view ? maxZoom(view) : 1;
-  // The slider needs a range even when there is nothing to zoom (it is then
-  // disabled); its step is a hundredth of the range.
-  const span = Math.max(largest - 1, 0.01);
 
   return (
     <>
@@ -460,60 +559,26 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
             buttonRef.current?.focus();
           }}
         >
-          <DialogHeader>
-            <DialogTitle>Frame your photo</DialogTitle>
-            <DialogDescription>
-              The square is saved; the circle shows how it looks round. Drag,
-              pinch or scroll to move and zoom, or use the arrow keys and + and
-              −.
-            </DialogDescription>
-          </DialogHeader>
-          <canvas
-            ref={setCanvas}
-            tabIndex={0}
-            role="application"
-            aria-label="Photo in the frame"
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
-            onKeyDown={onKeyDown}
-            className="aspect-square w-full touch-none"
+          <CropperBody
+            setCanvas={setCanvas}
+            view={view}
+            largest={largest}
+            announcement={announcement}
+            handlers={{
+              onPointerDown,
+              onPointerMove,
+              onPointerUp,
+              onPointerCancel: onPointerUp,
+              onKeyDown,
+            }}
+            onZoom={value => {
+              const current = viewRef.current;
+              if (current) update(zoomView(current, value));
+            }}
+            onTurn={turn}
+            onCancel={close}
+            onSave={save}
           />
-          <Field aria-labelledby="photo-zoom-label">
-            <FieldLabel id="photo-zoom-label">Zoom</FieldLabel>
-            <Slider
-              min={1}
-              max={1 + span}
-              step={span / 100}
-              value={[view ? zoomOf(view) : 1]}
-              disabled={largest <= 1}
-              onValueChange={([value]) => {
-                const current = viewRef.current;
-                if (current && value !== undefined)
-                  update(zoomView(current, value));
-              }}
-            />
-          </Field>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => turn(-1)}>
-              Rotate left
-            </Button>
-            <Button type="button" variant="outline" onClick={() => turn(1)}>
-              Rotate right
-            </Button>
-          </div>
-          <p aria-live="polite" className="sr-only">
-            {announcement}
-          </p>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={close}>
-              Cancel
-            </Button>
-            <Button type="button" onClick={save}>
-              Save photo
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

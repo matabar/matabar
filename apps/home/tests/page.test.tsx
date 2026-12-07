@@ -17,6 +17,8 @@ import {SiteFooter, SiteHeader} from '../app/_components/site-chrome';
 import {StatusPage} from '../app/_components/status-page';
 import {ThemeSwitch} from '../app/_components/theme-switch';
 import type {Profile} from '../lib/db/types';
+import {Dialog} from '../components/ui/dialog';
+import {CropperBody} from '../app/(site)/account/photo-upload-form';
 import {MAX_INPUT_PIXELS} from '../lib/photos';
 import {FRAMING_FIELDS} from '../lib/photos/framing';
 
@@ -285,6 +287,39 @@ describe('the account page photo section', () => {
       expect(html).not.toContain('role="dialog"');
       expect(html).not.toContain('<canvas');
     }
+  });
+
+  test('the cropper offers each control by name', () => {
+    // The Dialog's portal renders nothing on the server, so its content is
+    // rendered inside an open Dialog root.
+    const html = renderToStaticMarkup(
+      <Dialog open>
+        <CropperBody
+          setCanvas={() => {}}
+          view={null}
+          largest={1}
+          announcement=""
+          handlers={{}}
+          onZoom={() => {}}
+          onTurn={() => {}}
+          onCancel={() => {}}
+          onSave={() => {}}
+        />
+      </Dialog>,
+    );
+    for (const text of [
+      '>Frame your photo<',
+      '>Rotate left<',
+      '>Rotate right<',
+      '>Cancel<',
+      '>Save photo<',
+      '>Zoom<',
+    ])
+      expect(html).toContain(text);
+    expect(html).toContain('id="photo-zoom-label"');
+    expect(html).toContain('role="slider"');
+    expect(html).toMatch(/<canvas [^>]*tabindex="0"[^>]*aria-label="[^"]+"/);
+    expect(html).toMatch(/aria-live="polite"/);
   });
 
   test('names each refused upload, as an alert', () => {
