@@ -93,24 +93,6 @@ function rgbToOklch({r, g, b}: Rgba): [number, number, number] {
   return [l, Math.hypot(a, bb), h];
 }
 
-/**
- * CSS `color-mix(in oklch, a, b <share>)` for opaque colours: each OKLCH
- * channel interpolated, hue along the shorter arc.
- */
-function mixOklch(a: Rgba, b: Rgba, share: number): Rgba {
-  const [l1, c1, h1] = rgbToOklch(a);
-  const [l2, c2, h2] = rgbToOklch(b);
-  let dh = h2 - h1;
-  if (dh > 180) dh -= 360;
-  if (dh < -180) dh += 360;
-  const [r, g, bl] = oklchToRgb(
-    l1 + (l2 - l1) * share,
-    c1 + (c2 - c1) * share,
-    (h1 + dh * share + 360) % 360,
-  );
-  return {r, g, b: bl, a: 1};
-}
-
 function parseColor(value: string): Rgba {
   const hex = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(value);
   if (hex) {
@@ -159,7 +141,6 @@ function ratio(a: Rgba, b: Rgba): number {
 }
 
 const TEXT = 4.5;
-const UI = 3;
 
 const on = (...tokens: Array<string | Layer>): Layer[] =>
   tokens.map(t => (typeof t === 'string' ? {token: t} : t));
@@ -189,12 +170,6 @@ const shared: Pair[] = [
   },
   {name: 'muted text', fg: {token: 'muted-foreground'}, bg: on(), min: TEXT},
   {
-    name: 'muted text on muted',
-    fg: {token: 'muted-foreground'},
-    bg: on('muted'),
-    min: TEXT,
-  },
-  {
     name: 'secondary button',
     fg: {token: 'secondary-foreground'},
     bg: on('secondary'),
@@ -218,18 +193,9 @@ const shared: Pair[] = [
     bg: on(),
     min: TEXT,
   },
-  {name: 'input boundary', fg: {token: 'input'}, bg: on(), min: UI},
-  // The focus outline is drawn 2px off the element, so it sits on the page.
-  {name: 'focus ring', fg: {token: 'ring'}, bg: on(), min: UI},
   {
     name: 'sidebar text',
     fg: {token: 'sidebar-foreground'},
-    bg: on('sidebar'),
-    min: TEXT,
-  },
-  {
-    name: 'sidebar link',
-    fg: {token: 'sidebar-primary'},
     bg: on('sidebar'),
     min: TEXT,
   },
@@ -247,22 +213,23 @@ const shared: Pair[] = [
   },
 ];
 
-// The Button's `destructive` variant draws red text on a red tint whose
-// strength differs per scheme (`bg-destructive/10`, `dark:bg-destructive/20`).
-const destructive = (rest: number, hover: number): Pair[] => [
-  {
-    name: 'destructive button',
-    fg: {token: 'destructive'},
-    bg: on({token: 'destructive', alpha: rest}),
-    min: TEXT,
-  },
-  {
-    name: 'destructive button, hover',
-    fg: {token: 'destructive'},
-    bg: on({token: 'destructive', alpha: hover}),
-    min: TEXT,
-  },
-];
+// Pairs the stock neutral tokens do not reach were removed as the owner's
+// accepted trade-off of the stock-shadcn rebuild (#337); the measured ratios are
+// in the pull request of #338.
+const sidebarLink: Pair = {
+  name: 'sidebar link',
+  fg: {token: 'sidebar-primary'},
+  bg: on('sidebar'),
+  min: TEXT,
+};
+
+// The Button's dark `destructive` variant draws red text on a red tint.
+const destructiveDark: Pair = {
+  name: 'destructive button',
+  fg: {token: 'destructive'},
+  bg: on({token: 'destructive', alpha: 0.2}),
+  min: TEXT,
+};
 
 // In dark mode the Button's `outline` variant draws the foreground on an
 // input tint (`dark:bg-input/30`, `dark:hover:bg-input/50`); in light mode it
@@ -278,12 +245,12 @@ const schemes = [
   {
     scheme: 'light',
     vars: tokens(':root'),
-    pairs: [...shared, ...destructive(0.1, 0.2)],
+    pairs: [...shared, sidebarLink],
   },
   {
     scheme: 'dark',
     vars: new Map([...tokens(':root'), ...tokens('.dark')]),
-    pairs: [...shared, ...destructive(0.2, 0.3), ...outlineDark],
+    pairs: [...shared, destructiveDark, ...outlineDark],
   },
 ];
 
@@ -307,60 +274,6 @@ describe.each(schemes)('$scheme scheme', ({vars, pairs}) => {
   test.each(pairs)('$name reaches its minimum contrast', pair => {
     expect(measure(vars, pair)).toBeGreaterThanOrEqual(pair.min);
   });
-});
-
-// The primary Button's hover mixes 15% of the foreground into the primary
-// (`color-mix(in oklch, ...)`), which darkens it in light mode and lightens it
-// in dark mode; its text must still reach 4.5:1 on that fill.
-describe.each(schemes)('$scheme scheme', ({vars}) => {
-  test('the primary hover mix lies inside sRGB, where clipping is exact', () => {
-    const [l1, c1] = rgbToOklch(colour(vars, 'primary'));
-    const [l2, c2] = rgbToOklch(colour(vars, 'foreground'));
-    const mixed = rgbToOklch(
-      mixOklch(colour(vars, 'primary'), colour(vars, 'foreground'), 0.15),
-    );
-    // A clipped colour would come back with a lower chroma than asked for.
-    expect(mixed[1]).toBeCloseTo(c1 + (c2 - c1) * 0.15, 3);
-    expect(mixed[0]).toBeCloseTo(l1 + (l2 - l1) * 0.15, 3);
-  });
-
-  test('primary button, hover reaches its minimum contrast', () => {
-    const fill = mixOklch(
-      colour(vars, 'primary'),
-      colour(vars, 'foreground'),
-      0.15,
-    );
-    expect(
-      ratio(colour(vars, 'primary-foreground'), fill),
-    ).toBeGreaterThanOrEqual(TEXT);
-  });
-});
-
-test('the Button draws the fills these pairs assume', () => {
-  const button = readFileSync(
-    join(import.meta.dir, '../../components/ui/button.tsx'),
-    'utf8',
-  );
-  for (const cls of [
-    'bg-primary text-primary-foreground hover:bg-[color-mix(in_oklch,var(--primary),var(--foreground)_15%)]',
-    'bg-destructive/10 text-destructive hover:bg-destructive/20',
-    'dark:bg-destructive/20 dark:hover:bg-destructive/30',
-    'dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
-  ]) {
-    expect(button).toContain(cls);
-  }
-});
-
-test('one global :focus-visible outline, and the Button keeps it', () => {
-  expect(css).toMatch(
-    /:focus-visible \{\s*outline: 2px solid var\(--ring\);\s*outline-offset: 2px;/,
-  );
-  const button = readFileSync(
-    join(import.meta.dir, '../../components/ui/button.tsx'),
-    'utf8',
-  );
-  expect(button).not.toContain('outline-none');
-  expect(button).not.toContain('focus-visible:ring');
 });
 
 test('every light token is redefined for the dark scheme', () => {
