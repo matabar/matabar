@@ -77,8 +77,8 @@ the pull request with `marocchino/sticky-pull-request-comment`, updating one
 comment in place (`terragrunt-ci.sh` renders the size-limited `plan.md`). The
 `drift` issue uses `peter-evans/create-issue-from-file` and `close-issue`; its
 body is rendered by `render-drift-issue.sh` (below). Fork pull requests get no
-plan. The project, state bucket, and GitHub identity units exclude themselves
-from CI plan and apply.
+plan. Which units exclude themselves from CI plan and apply is in "Unit
+selection" above (the bullet on `exclude` blocks).
 
 Tool versions come from `flake.lock` at the repository root (opentofu,
 terragrunt, tflint, trivy and the others in the dev shell, from
