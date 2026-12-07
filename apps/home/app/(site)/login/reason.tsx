@@ -1,3 +1,4 @@
+import {Alert, AlertDescription} from '@/components/ui/alert';
 import {matabar} from '../../../lib/auth';
 
 /** Pages that send a signed-out visitor to the login page, and the line for each. */
@@ -28,8 +29,8 @@ export function loginReason(returnTo: string): string {
 export function LoginReason({returnTo}: {returnTo: string | null}) {
   if (returnTo === null) return null;
   return (
-    <p role="status" className="mb-4 font-medium">
-      {loginReason(returnTo)}
-    </p>
+    <Alert role="status" aria-live="polite">
+      <AlertDescription>{loginReason(returnTo)}</AlertDescription>
+    </Alert>
   );
 }
