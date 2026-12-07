@@ -53,10 +53,11 @@ conventions without Nx: `title` (the pull request title, see AGENTS.md,
 "Commits") and `branch` (the branch name, AGENTS.md, "Branching"). The
 `nx-config` job runs `check-nx-config.sh` (see
 [Nx in credentialed jobs](../infrastructure/plan-deploy-drift.md#nx-in-credentialed-jobs),
-rule 5). The `links` job is advisory only: it checks external links on the
-prerendered HTML after a build, and a failing link check never fails the job.
-Only `plan-comment` may write to the pull request, and fork pull requests get no
-cloud credentials (the `plan` job condition stays).
+rule 5). The `links` job is advisory only: it checks external links in the
+Markdown under `docs/` and the `home` sources, without a build, and a failing
+link check never fails the job. Only `plan-comment` may write to the pull
+request, and fork pull requests get no cloud credentials (the `plan` job
+condition stays).
 
 **Every task through Nx.** Checks, plan, apply, formatting, manual Terragrunt
 and the site build are Nx targets. Plan and apply run in jobs that hold cloud
