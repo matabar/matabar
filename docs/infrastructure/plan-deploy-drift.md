@@ -93,37 +93,45 @@ them; on a rebuild its first apply is local).
 A push to `main` runs Deploy. Its `base` job, which holds no cloud credentials
 and runs no Nx, finds the commit of the last successful Deploy run on a push to
 `main` among the latest 100 commits (`nrwl/nx-set-shas`, which needs
-`actions: read`). The `plan` job plans the units changed since that commit with
-the read-only identity, so the plan is in the run before anything applies. When
-it has changes and destroys nothing, the `apply` job runs in the `production`
-environment, locks remote state, and applies the same units with
-`WIF_APPLY_PROVIDER` and `WIF_APPLY_SERVICE_ACCOUNT`. A plan with no changes
-skips the apply. A manual run from the Actions tab (`workflow_dispatch`), or a
-push with no successful run among the latest 100 commits, has no base revision
-and plans every unit. The concurrency group `production-apply` runs one Deploy
-at a time and never cancels a run that is already planning or applying. GitHub
-keeps only the newest pending run in the group and cancels the one pending
-before it. That is why the base is the last successful run and not the previous
-commit: the next run also covers the units of a cancelled run, and of a run
-whose plan failed, whose apply was blocked or failed, or whose apply was
-rejected under the former approval (#239; before the fix, such units were never
-applied).
+`actions: read`), and writes with `deploy-changes.sh` whether the site and
+`infra/` changed since then. When nothing under `infra/` changed, the `plan`,
+`apply` and `report` jobs are skipped: every file a unit reads is under
+`infra/`, so the Git filter would select no unit. This only decides whether to
+plan, never which units, so it does not mix a path filter into unit selection; a
+failed or blocked run keeps the base back, so its `infra/` change still counts
+on the next run, and a "Deploy blocked" issue left open by a skipped plan is
+closed by the next run that plans. Otherwise the `plan` job plans the units
+changed since that commit with the read-only identity, so the plan is in the run
+before anything applies. When it has changes and destroys nothing, the `apply`
+job runs in the `production` environment, locks remote state, and applies the
+same units with `WIF_APPLY_PROVIDER` and `WIF_APPLY_SERVICE_ACCOUNT`. A plan
+with no changes skips the apply. A manual run from the Actions tab
+(`workflow_dispatch`), or a push with no successful run among the latest 100
+commits, has no base revision and plans every unit. The concurrency group
+`production-apply` runs one Deploy at a time and never cancels a run that is
+already planning or applying. GitHub keeps only the newest pending run in the
+group and cancels the one pending before it. That is why the base is the last
+successful run and not the previous commit: the next run also covers the units
+of a cancelled run, and of a run whose plan failed, whose apply was blocked or
+failed, or whose apply was rejected under the former approval (#239; before the
+fix, such units were never applied).
 
 Deploy is also the one workflow that deploys the site on a push to `main`
 (#373). Its `home` job calls the reusable `deploy-home.yml` after `plan`,
-`apply` and `report`, and runs only when the plan succeeded, `report` did not
-block the run, the apply succeeded or had nothing to apply, and the site changed
-since the last successful Deploy (the `base` job decides, with
-`home-changed.sh`; a manual run deploys it). A failed `home` job fails the run,
-so the next push covers it again. The job runs inside the run's
-`production-apply` group; the deploy itself, its identity, its own `deploy-home`
-group and the manual rollback are in [home docs](../apps/home.md#deploy). The
-order covers one run only: the old revision serves during the apply, and a
-blocked apply holds the app back. So an app change that needs new infrastructure
-works with the old infrastructure too (add the resource first, use it after),
-preferably as a separate infrastructure pull request merged first
-([home docs](../apps/home.md#deploy), "Ordering an app change that needs
-infrastructure").
+`apply` and `report`. It runs only when the site changed since the last
+successful Deploy (the `base` job decides, with `deploy-changes.sh`; a manual
+run deploys it) and either nothing under `infra/` changed, so the plan, apply
+and report are skipped and it starts right after `base`, or the plan succeeded,
+`report` did not block the run, and the apply succeeded or had nothing to apply.
+A failed `home` job fails the run, so the next push covers it again. The job
+runs inside the run's `production-apply` group; the deploy itself, its identity,
+its own `deploy-home` group and the manual rollback are in
+[home docs](../apps/home.md#deploy). The order covers one run only: the old
+revision serves during the apply, and a blocked apply holds the app back. So an
+app change that needs new infrastructure works with the old infrastructure too
+(add the resource first, use it after), preferably as a separate infrastructure
+pull request merged first ([home docs](../apps/home.md#deploy), "Ordering an app
+change that needs infrastructure").
 
 **No human approval; the plan is the guard.** The `production` environment has
 no required reviewer (#241): a change on `main` was already reviewed and passed
