@@ -839,15 +839,18 @@ Cloud Run revision of the service `home` in `europe-west4`. It runs in two ways:
   [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md)). Its `home`
   job calls `deploy-home.yml` as a reusable workflow after the infrastructure
   plan, report and apply, so a new revision never serves before the
-  infrastructure it needs exists. The job runs only when the plan succeeded, the
-  plan was not blocked by a destroy or replace (the `report` job), the apply
-  succeeded or had nothing to apply, and the site changed since the last
-  successful Deploy: the app (not its README), `docs/` (served at `/docs`), the
-  root `package.json`, `bun.lock`, `tsconfig.common.json`, `.dockerignore` or
-  the two deploy workflow files (`.github/scripts/home-changed.sh`, in Deploy's
-  `base` job, which holds no credentials). A manual Deploy run has no base and
-  deploys the app. A failed `home` job fails the Deploy run, so the next push
-  diffs from the last successful run and deploys the app again.
+  infrastructure it needs exists. The job runs only when the site changed since
+  the last successful Deploy: the app (not its README), `docs/` (served at
+  `/docs`), the root `package.json`, `bun.lock`, `tsconfig.common.json`,
+  `.dockerignore` or the two deploy workflow files
+  (`.github/scripts/deploy-changes.sh`, in Deploy's `base` job, which holds no
+  credentials). It also needs either no change under `infra/` since that run
+  (the plan, apply and report are then skipped and it starts right after
+  `base`), or a plan that succeeded and was not blocked by a destroy or replace
+  (the `report` job) and an apply that succeeded or had nothing to apply. A
+  manual Deploy run has no base and deploys the app. A failed `home` job fails
+  the Deploy run, so the next push diffs from the last successful run and
+  deploys the app again.
 - **By hand, at once.** A dispatch of **Deploy home** from the Actions tab runs
   without a plan or apply: with `image_tag` it is the rollback (see
   [Roll back](#roll-back)), without it it builds and deploys the head of `main`
