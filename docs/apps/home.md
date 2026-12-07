@@ -13,9 +13,9 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
 ## Layout
 
 - `app/`: the App Router routes and `globals.css` (which imports `theme.css`:
-  Tailwind and the shadcn theme). The root layout wraps the pages in `next-themes`'
-  `ThemeProvider`, which sets the `dark` class on `<html>` from the system
-  preference; the colour tokens live in `app/theme.css` (see
+  Tailwind and the shadcn theme). The root layout wraps the pages in
+  `next-themes`' `ThemeProvider`, which sets the `dark` class on `<html>` from
+  the system preference; the colour tokens live in `app/theme.css` (see
   [Components and theme](#components-and-theme)), and how the planned docs share
   them is this app's decision in [Docs theme and navigation](docs-theme.md).
   Routes: `/` (landing page, rendered per request), `/login`, `/logout`,
@@ -78,8 +78,8 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   line may say about an error), and for the security headers
   (`security-headers.ts`, `csp-report.ts`, `security-txt.ts`), and for the docs
   (`docs-source.ts`, `docs-markdown.ts`).
-- `components/ui/`: the shadcn/ui components (today `Button` and `Alert`), added with the
-  shadcn CLI from `components.json`; see
+- `components/ui/`: the shadcn/ui components (today `Button` and `Alert`), added
+  with the shadcn CLI from `components.json`; see
   [Components and theme](#components-and-theme).
 - `source.config.ts`: the Fumadocs MDX configuration for [Docs](#docs).
 - `tests/`: `bun test` tests.
@@ -627,14 +627,15 @@ the date forward.
 
 ## Components and theme
 
-The shadcn/ui components sit in `components/ui/` (today the `Button` and `Alert`, never
-hand-edited) and are imported as `@/components/ui/<name>`; `lib/utils.ts` holds
-the `cn` helper. A `components.json` lets the shadcn CLI add components: run
-`bun --bun run shadcn add <component>` from `apps/home`, which runs the `shadcn`
-package the lockfile pins (the theme imports `shadcn/tailwind.css`); review what
-it generates before committing it. The CLI's imports use the `@/` alias this app
-already has. Everything is one project, so the `fmt`, `lint`, `typecheck` and
-`test` targets of `home` check these files too.
+The shadcn/ui components sit in `components/ui/` (today the `Button` and
+`Alert`, never hand-edited) and are imported as `@/components/ui/<name>`;
+`lib/utils.ts` holds the `cn` helper. A `components.json` lets the shadcn CLI
+add components: run `bun --bun run shadcn add <component>` from `apps/home`,
+which runs the `shadcn` package the lockfile pins (the theme imports
+`shadcn/tailwind.css`); review what it generates before committing it. The CLI's
+imports use the `@/` alias this app already has. Everything is one project, so
+the `fmt`, `lint`, `typecheck` and `test` targets of `home` check these files
+too.
 
 ### Theme
 
