@@ -9,13 +9,13 @@ import {
 import {
   contentSecurityPolicy,
   CSP_REPORT_PATH,
-  HSTS_MAX_AGE_SECONDS,
   PHOTO_PATH,
   photoHeaders,
   reportOnlyPolicy,
   SECURITY_HEADERS_SOURCE,
   securityHeaders,
   siteDirectives,
+  STRICT_TRANSPORT_SECURITY,
 } from '../lib/security-headers';
 import {SECURITY_CONTACT, securityTxt} from '../lib/security-txt';
 
@@ -89,14 +89,14 @@ describe('security headers', () => {
     expect(sources(policy, 'default-src')).toEqual(["'self'"]);
   });
 
-  test('HSTS max-age is one week', () => {
-    expect(header('Strict-Transport-Security')).toBe('max-age=604800');
+  test('HSTS meets the preload list: one year, subdomains and preload', () => {
+    expect(header('Strict-Transport-Security')).toBe(
+      'max-age=31536000; includeSubDomains; preload',
+    );
   });
 
   test('HSTS, Referrer-Policy, Permissions-Policy and nosniff are set', () => {
-    expect(header('Strict-Transport-Security')).toBe(
-      `max-age=${HSTS_MAX_AGE_SECONDS}`,
-    );
+    expect(header('Strict-Transport-Security')).toBe(STRICT_TRANSPORT_SECURITY);
     expect(header('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(header('Permissions-Policy')).toContain('camera=()');
     expect(header('X-Content-Type-Options')).toBe('nosniff');

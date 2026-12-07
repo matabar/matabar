@@ -578,9 +578,10 @@ Every response except the Firebase helper under `/__/auth/` carries these
 headers ([#194](https://github.com/matabar/matabar/issues/194)), set in
 `next.config.ts` from `lib/security-headers.ts`:
 
-- `Strict-Transport-Security: max-age=604800`: one week, without
-  `includeSubDomains` or `preload`; raised in steps once it has run without
-  trouble ([#201](https://github.com/matabar/matabar/issues/201)).
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`: one
+  year, on every subdomain, and eligible for the browsers' HSTS preload list
+  ([#201](https://github.com/matabar/matabar/issues/201)); see "HSTS preload"
+  below.
 - `Content-Security-Policy-Report-Only`: the policy the site is meant to
   enforce. Besides `'self'` it allows only what the Firebase sign-in on `/login`
   needs: scripts from `https://apis.google.com`, calls to the Identity Toolkit
@@ -605,6 +606,33 @@ headers ([#194](https://github.com/matabar/matabar/issues/194)), set in
 frames it and it loads Google scripts the site policy does not list, so it keeps
 Firebase's headers. HSTS still covers the whole host through every other
 response.
+
+**HSTS preload.** The owner chose the preload list
+([#201](https://github.com/matabar/matabar/issues/201)): it is the only setting
+that protects a browser's very first visit, before it has seen the header. The
+cost is commitment: `matabar.online` and every name under it must serve HTTPS,
+and only HTTPS, for as long as the domain is on the list, because removal takes
+months to reach browsers. So:
+
+- Every subdomain added to the `dns/matabar-online` zone must serve HTTPS before
+  its record is published ([DNS](../infrastructure/dns.md)). A name that cannot
+  (a plain HTTP service, a mail host's web page) does not get a record under
+  `matabar.online`.
+- The header keeps `max-age` at one year or more, `includeSubDomains` and
+  `preload`. Dropping `preload` is only the first step of leaving the list,
+  through the removal form on [hstspreload.org](https://hstspreload.org/).
+- Plain HTTP on port 80 is answered by Google's front end for the Cloud Run
+  domain mappings, which redirects to `https://` on the same host before the
+  request reaches the app; hstspreload.org requires that redirect, and checks
+  the header on `https://matabar.online/`, which answers 200. The redirects the
+  app serves itself from `next.config.ts` (`www` to the apex, `/register`) do
+  not carry the header: Next.js answers a config redirect before it applies
+  `headers()`. The domain's preload entry and `includeSubDomains` from the apex
+  still cover both.
+- Being on the list takes one submission of `matabar.online` on
+  [hstspreload.org](https://hstspreload.org/), a web form with no API or
+  provider resource, made by the owner
+  ([Outside code](../infrastructure/outside-code.md)).
 
 **Reports.** `POST /api/csp-report` (`lib/csp-report.ts`) accepts both the
 `report-uri` and the Reporting API formats, reads at most 16 KB and ten reports
