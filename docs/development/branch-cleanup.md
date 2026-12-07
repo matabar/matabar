@@ -52,7 +52,10 @@ only. It has no pull request trigger, so a fork pull request cannot start it; a
 scheduled run uses the workflow file on `main`. The job also skips a dispatch
 from any other branch, which guards against a mistaken dispatch only: the check
 is read from that branch's own workflow file, and only people with write access
-can push or dispatch anyway. The checkout keeps no credentials; the token
+can push or dispatch anyway. The checkout keeps no credentials. Before any
+repository step, the token also reaches the Nix installer while the job loads
+the dev shell, and is dropped from Nix's configuration right after
+([Workflow rules](nx-and-checks.md#workflow-rules), "Tools"); after that it
 reaches Git only for the deletion push, through `gh auth git-credential`. Branch
 names are passed as data (encoded in API paths) and never run.
 

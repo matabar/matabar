@@ -106,11 +106,21 @@ These hold for every workflow, job, composite action and CI script under
   (published actions only, no Nx, never `pull_request_target`, a file name the
   deploy identity trusts) are in [home docs](../apps/home.md#deploy).
 - **Tools.** One dev shell defines every tool, in CI too (see
-  [Run the checks locally](#run-the-checks-locally)). The
-  `.github/actions/setup-nx` composite installs Nix, loads the dev shell, runs
-  `bun install --frozen-lockfile --ignore-scripts` and, unless `set_shas` is
-  `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`, with no Nix
-  cache anywhere. Nx always runs as `bun --bun nx`, because the
+  [Run the checks locally](#run-the-checks-locally)). If a job uses a tool, it
+  loads the dev shell: the only tools a job may take from the runner without it
+  are bash, git and coreutils (what a host has without the dev shell, as
+  locally). A job that only runs published actions (`base` in `deploy.yml`,
+  `plan-comment`, `ci`, `deploy-home`) or plain bash and git (`branch`) loads
+  nothing. The `.github/actions/dev-shell` composite is the one way to load it:
+  it installs Nix, loads the dev shell with `nicknovitski/nix-develop` and drops
+  the Nix access token. The job token reaches only the Nix installer, for Nix's
+  own downloads, and is dropped before any repository step or credential uses a
+  token. Jobs that need no Nx call it directly (`nx-config`, `title`, the
+  `issue` job of `drift.yml`, the `report` job of `deploy.yml`, `cleanup` in
+  `branch-cleanup.yml`); the `.github/actions/setup-nx` composite calls it, then
+  runs `bun install --frozen-lockfile --ignore-scripts` and, unless `set_shas`
+  is `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`. There is no
+  Nix cache anywhere. Nx always runs as `bun --bun nx`, because the
   `#!/usr/bin/env node` shebang would otherwise pick the `node` preinstalled on
   runners and developer machines; `--bun` works from any directory
   (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in `pr-checks.yml` is a
@@ -126,8 +136,8 @@ with the reason for each; a new script or step outside Nx is added here.
 - Published actions, including `plan-comment`, the drift issue steps, `title`
   and `ci`.
 - Install and bootstrap of the toolchain (`cachix/install-nix-action`,
-  `nicknovitski/nix-develop`, `bun install`, the `setup-nx` composite), since Nx
-  is installed by it.
+  `nicknovitski/nix-develop`, `bun install`, the `dev-shell` and `setup-nx`
+  composites), since Nx is installed by it.
 - The glue scripts `nx-affected-projects.sh`, `find-open-issue.sh`,
   `render-drift-issue.sh` and `deploy-blocked-issue.sh`: they write workflow
   outputs, call `gh`, or render the drift issue body in the `issue` job of
@@ -147,7 +157,8 @@ with the reason for each; a new script or step outside Nx is added here.
   `check-commit-message.sh`; in `pre-push` `check-branch-name.sh`.
 - The convention scripts `check-branch-name.sh` (also the `branch` job) and
   `check-commit-message.sh` (also the `title` job): plain bash, so they run
-  before any install.
+  without Nx (the `title` job loads the dev shell for the text tools that
+  `check-commit-message.sh` runs).
 - The hook launcher `dev-shell.sh`: it runs the pre-commit formatter and the
   Claude Code hooks with the dev shell's tools when they start outside it,
   through `nix develop`, so it must not run Nx itself.
