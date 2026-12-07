@@ -98,6 +98,15 @@ Rebuilding the project repeats them; the drift plan cannot see them.
   unit output) gives the DS values. Decided 2026-12-03: both stay manual. A
   local-only unit for the name servers would need a Namecheap API key and an IP
   allow-list, both made by hand, for values that almost never change.
+- **The provider fork's apply**:
+  `infra/live/prod/github/terraform-provider-github` is code, but it is applied
+  only by the owner with their own `gh` token and is left out of CI `plan` and
+  `apply`, so the drift plan does not cover it
+  ([#399](https://github.com/matabar/matabar/issues/399)). A GitHub App
+  installation token cannot create a repository under a personal account, and
+  both Apps stay installed on `matabar/matabar` only (decided 2026-12-07). Run
+  its `plan` locally to check it for drift (see
+  [GitHub repositories](github-repositories.md#the-provider-fork)).
 - **The creator's `roles/owner`** on the project, granted by Google at creation.
   The member is an email address, which this public repository does not hold. It
   is the break-glass access to everything else. Decided 2026-12-03: it stays the

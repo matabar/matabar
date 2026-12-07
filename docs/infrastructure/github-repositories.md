@@ -131,3 +131,65 @@ service account email). They are CI's own credentials: a wrong value makes every
 plan and apply fail to authenticate, and CI cannot then repair it. Fix such a
 value with a local apply of this unit (see
 [Bootstrap and cutover](bootstrap.md)).
+
+## The provider fork
+
+`infra/live/prod/github/terraform-provider-github` (module
+`infra/modules/github/fork`) makes `matabar/terraform-provider-github`, a fork
+of `integrations/terraform-provider-github`
+([#399](https://github.com/matabar/matabar/issues/399)). It exists to carry
+`github_repository_private_vulnerability_reporting`, which no
+`integrations/github` release has yet: the resource is added and released on the
+fork, this repository installs that release, and the `restapi` provider above
+goes away ([#222](https://github.com/matabar/matabar/issues/222)). Once a
+release of `integrations/github` ships the resource, this repository goes back
+to upstream and the fork goes away again
+([#403](https://github.com/matabar/matabar/issues/403)).
+
+Nothing is sent to `integrations/terraform-provider-github`: no pull request,
+issue, comment or reaction. GitHub's own fork (the provider's `fork`,
+`source_owner` and `source_repo` arguments) is the only contact.
+
+What the unit sets on the fork:
+
+- Public (a fork of a public repository is), no issues, projects or wiki: work
+  happens in pull requests on the fork.
+- Merge commits and rebase merges only, no squash, so a merged branch keeps its
+  authors' commits; branches are deleted on merge.
+- Dependabot vulnerability alerts on.
+- Actions on with all actions allowed, so the source repository's checks run on
+  the fork's pull requests; the workflow `GITHUB_TOKEN` is read-only by default
+  and cannot approve pull requests.
+- A `protect-main` ruleset on the default branch: a pull request is required
+  (merge or rebase), and the branch cannot be deleted or force-pushed. Bringing
+  `main` up to date with upstream also goes through a pull request.
+- `prevent_destroy` on the repository, since it holds work that exists nowhere
+  else until it is released.
+
+**Applied by the owner, never by CI.** A GitHub App installation token cannot
+create a repository under a personal account, and both Apps are installed on
+`matabar/matabar` only, so the unit uses the owner's token and excludes itself
+from `plan` and `apply` when `CI=true` (`validate` still covers it on every pull
+request). Its state is in the GCS state bucket like every non-bootstrap unit, so
+the owner's Application Default Credentials need access to it. The drift plan
+does not cover the fork (recorded in [Outside code](outside-code.md)). From
+`infra/`, with the owner's `gh` login and through the approval gate for `apply`:
+
+```bash
+GITHUB_TOKEN="$(gh auth token)" bun --bun nx run infra:tg -- --working-dir live/prod/github/terraform-provider-github plan
+GITHUB_TOKEN="$(gh auth token)" bun --bun nx run infra:tg -- --working-dir live/prod/github/terraform-provider-github apply
+```
+
+GitHub answers a fork with `202 Accepted` and copies the Git data afterwards.
+The provider records the fork in state at once and then sets the repository
+settings in the same call, without waiting; the other resources only need the
+repository to exist. If that first apply fails after the fork was made, the
+repository is in state as tainted, and `prevent_destroy` makes the next plan
+fail instead of replacing it. Then run `untaint github_repository.this` the same
+way (gated) and apply again, which only updates the settings.
+
+GitHub may also leave the fork's workflows disabled (state `disabled_fork`)
+until they are enabled, which provider 6.13.0 cannot do. After the first apply,
+check `gh api repos/matabar/terraform-provider-github/actions/workflows`; if a
+workflow the pull requests need is disabled, that is brought into code in a
+follow-up pull request, not enabled by hand.

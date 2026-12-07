@@ -278,11 +278,12 @@ files are never read or committed, and what stays out of a public repository.
 - **Apply Order**: The bootstrap units come first, in this order: project,
   tfstate, github-wif (local state, applied by the owner). Every other unit uses
   GCS state, takes its order from its `dependencies` block (add one where a unit
-  needs another), and is applied by the Deploy workflow after merge.
-  `github-wif` is excluded from CI `plan` and `apply`. The owner applies the
-  bootstrap tier locally (`bun --bun nx run infra:bootstrap-apply`, or
-  `infra:tg` for one unit); never from a cloud agent. Details:
-  `docs/infrastructure/bootstrap.md`.
+  needs another), and is applied by the Deploy workflow after merge, except
+  `github/terraform-provider-github` (GCS state, owner-applied with `infra:tg`:
+  an App token cannot fork into a personal account). It and `github-wif` are
+  excluded from CI `plan` and `apply`. The owner applies the bootstrap tier
+  locally (`bun --bun nx run infra:bootstrap-apply`, or `infra:tg` for one
+  unit); never from a cloud agent. Details: `docs/infrastructure/bootstrap.md`.
 - **Approval gate**: An agent never applies, destroys, imports or changes state,
   cloud settings or GitHub settings on its own. Locally those commands go
   through the owner's explicit approval: the `approval-gate.ts` Claude Code hook
