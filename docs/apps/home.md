@@ -86,8 +86,9 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   (`security-headers.ts`, `csp-report.ts`, `security-txt.ts`), and for the docs
   (`docs-source.ts`, `docs-markdown.ts`).
 - `components/ui/`: the shadcn/ui components (`Button`, `Alert`, `Card`,
-  `Field`, `Input`, `Label`, `Checkbox`, `Separator`), added with the shadcn CLI
-  from `components.json`; see [Components and theme](#components-and-theme).
+  `Field`, `Input`, `Label`, `Checkbox`, `Separator`, `Dialog`, `Slider`), added
+  with the shadcn CLI from `components.json`; see
+  [Components and theme](#components-and-theme).
 - `source.config.ts`: the Fumadocs MDX configuration for [Docs](#docs).
 - `tests/`: `bun test` tests.
 - `next.config.ts`: `output: "standalone"`, a permanent redirect from
@@ -496,20 +497,20 @@ With JavaScript, **Upload photo** first opens a cropper
 `/account` only and built without a library; its arithmetic is
 `lib/photos/framing.ts`, which the server shares.
 
-- **Dialog.** A native `<dialog>` (`showModal`) draws the photo on a `<canvas>`
-  from `createImageBitmap` (with `imageOrientation: 'from-image'`, so the
-  browser applies the EXIF orientation; a copy at most 2048 px on its longest
-  side is drawn), behind a square frame with a round preview. No `blob:` address
-  is made, so the policy's `img-src` stays `'self'` and `data:`, which a test
-  checks.
+- **Dialog.** The stock shadcn `Dialog` (`components/ui/dialog.tsx`, controlled
+  by the form) draws the photo on a `<canvas>` from `createImageBitmap` (with
+  `imageOrientation: 'from-image'`, so the browser applies the EXIF orientation;
+  a copy at most 2048 px on its longest side is drawn), behind a square frame
+  with a round preview. No `blob:` address is made, so the policy's `img-src`
+  stays `'self'` and `data:`, which a test checks.
 - **Controls.** **Rotate left** and **Rotate right** turn in quarter turns,
   keeping the same part of the photo in the frame, and a polite live region says
-  the new angle. Drag (one pointer), pinch (two), the wheel and the labelled
-  **Zoom** slider move and zoom; on the focused canvas the arrow keys move and +
-  and - zoom. Zoom runs from the whole short side (1, where the frame cannot
-  leave the photo) to a 64 px square (`MIN_CROP_SIZE`), and moving stops at the
-  photo's edges. Escape or **Cancel** closes the dialog and the focus returns to
-  **Upload photo**.
+  the new angle. Drag (one pointer), pinch (two), the wheel and the **Zoom**
+  `Slider` (shadcn, in a labelled `Field`) move and zoom; on the focused canvas
+  the arrow keys move and + and - zoom. Zoom runs from the whole short side (1,
+  where the frame cannot leave the photo) to a 64 px square (`MIN_CROP_SIZE`),
+  and moving stops at the photo's edges. Escape or **Cancel** closes the dialog
+  and the focus returns to **Upload photo**.
 - **Posting.** **Save photo** adds hidden fields to the same form and submits
   it, so the original file goes with them and the answer is the usual redirect:
   `rotate` (0, 90, 180 or 270), `cropX`, `cropY` and `cropSize` (the square in
