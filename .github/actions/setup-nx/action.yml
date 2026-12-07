@@ -45,9 +45,11 @@ runs:
       if: inputs.bun_cache == 'restore'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.bun/install/cache
-        key: bun-install-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-        restore-keys: bun-install-${{ runner.os }}-
+        path: |
+          node_modules
+          apps/home/node_modules
+        key: bun-node-modules-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        restore-keys: bun-node-modules-${{ runner.os }}-
     - name: Install Nx
       shell: bash
       run: bun install --frozen-lockfile --ignore-scripts
@@ -55,8 +57,10 @@ runs:
       if: inputs.bun_cache == 'save'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.bun/install/cache
-        key: bun-install-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        path: |
+          node_modules
+          apps/home/node_modules
+        key: bun-node-modules-${{ runner.os }}-${{ hashFiles('bun.lock') }}
     # Pull requests: the merge base with the base branch. Any other event
     # falls back to origin/main (Nx diffs against the merge base).
     - name: Set Nx base and head
