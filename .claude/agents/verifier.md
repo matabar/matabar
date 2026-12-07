@@ -31,13 +31,19 @@ commit, push, merge, or change cloud or GitHub state.
    `bun --bun nx affected -t fmt validate tflint trivy lint typecheck test build image`,
    <!-- markdownlint-disable-next-line MD013 -->
    `bun --bun nx run-many -t fmt validate tflint trivy lint typecheck test build image`,
-   and the exact `bun --bun nx` check commands and targets there. Use `gh api`
-   only for the two REST reads of step 2
-   (`-X GET repos/matabar/matabar/pulls/<n>`, with the `--jq` filter written as
-   shown); no other `gh api` call. Never run `infra:plan`, `infra:apply`,
-   `infra:tg`, bootstrap or `fmt-fix` targets, `gcloud`, `git push` or anything
-   that installs. If the Verification section names a command outside that list,
-   do not run it; report it as not verified.
+   and the exact `bun --bun nx` check commands and targets there. Run each one
+   in the dev shell, as `nix develop --command <command>` (the form that list
+   also allows), so the pinned tools of `flake.nix` (`shfmt`, `shellcheck`,
+   OpenTofu and the rest) are on the `PATH` even when the session started
+   outside the shell, as Claude Code cloud sessions do. Without `nix`, return
+   `Verification: could not verify` with the reason (`nix` not on the `PATH`)
+   under Notes; never install a tool (entering the shell may fetch its pinned
+   tools into the Nix store, which is not an install). Use `gh api` only for the
+   two REST reads of step 2 (`-X GET repos/matabar/matabar/pulls/<n>`, with the
+   `--jq` filter written as shown); no other `gh api` call. Never run
+   `infra:plan`, `infra:apply`, `infra:tg`, bootstrap or `fmt-fix` targets,
+   `gcloud`, `git push` or anything that installs. If the Verification section
+   names a command outside that list, do not run it; report it as not verified.
 4. Compare each command's real result (pass or fail, which projects and targets
    ran) with the pasted output. Note missing commands, placeholder or summarised
    output, and checks that do not cover the changed projects.
