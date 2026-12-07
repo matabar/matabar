@@ -226,7 +226,7 @@ or switch branches until both have returned.
   `nix develop --command <command>`, so the pinned tools of `flake.nix` are on
   the `PATH` in a Claude Code cloud session too, which starts outside the dev
   shell (#335); such a session needs `nix` on the `PATH`, and without it the
-  verifier reports could not verify instead of installing anything.
+  verifier reports `could not verify` instead of installing anything.
 - **No writes**: neither edits, commits, pushes, merges, comments on a pull
   request or changes cloud or GitHub state. The reviewer's one write is the
   out-of-scope issue (a REST `POST` to `repos/matabar/matabar/issues`, only for
