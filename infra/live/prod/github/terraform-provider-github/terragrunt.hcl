@@ -29,8 +29,9 @@ generate "github_provider" {
 # run --all in GitHub Actions skips plan and apply here, so neither a pull
 # request plan, Deploy nor the drift plan touches the fork. `init
 # -backend=false` and `validate` need no token, so infra:validate still
-# covers the unit on every pull request. A human can still run it with
-# infra:tg from this directory.
+# covers the unit on every pull request. The owner runs it with infra:tg from
+# the repository root, --working-dir relative to infra/ (commands in
+# docs/infrastructure/github-repositories.md, "The provider fork").
 exclude {
   if      = get_env("CI", "false") == "true"
   actions = ["plan", "apply"]

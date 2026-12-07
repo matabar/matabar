@@ -98,6 +98,9 @@ mistake made twice is added here in the same pull request that fixes it):
   by parsing its usual forms and missed bypasses in review: parse its options as
   its own getopt does and test each form
   (`docs/infrastructure/approval-gate.md`, "Lessons").
+- Docs and comments said to run `infra:tg` "from `infra/`" or "from this
+  directory" (#405): run it from the repository root like every Nx target; only
+  its `--working-dir` path is relative to `infra/`.
 - `gh pr view`, `gh pr checks` and `gh issue` fail with GraphQL 403 in Claude
   Code sessions, so a subagent or session that reads a pull request with them
   stops early: read the pull request and its head through REST,
