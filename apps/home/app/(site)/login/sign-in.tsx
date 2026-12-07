@@ -136,7 +136,7 @@ export function SignIn({returnTo}: {returnTo: string}) {
       </div>
       <div role="status" aria-live="polite">
         {state.kind === 'error' ? (
-          <Alert variant="destructive">
+          <Alert variant="destructive" role="none">
             <AlertDescription>{state.message}</AlertDescription>
           </Alert>
         ) : null}
