@@ -17,10 +17,10 @@ caching is local only (`.nx/`, gitignored).
 project only when a changed file is one of the target's inputs, and a target
 with no `inputs` sees only the project's own files, not the shared inputs above.
 The infra `validate`, `tflint` and `trivy` targets therefore declare
-`"inputs": ["default"]`, as `fmt` does, so a change to CI config, `flake.nix`
-or `flake.lock` selects them locally as it does in CI (#395). Check a new
-target with `bun --bun nx show projects --affected -t <target>` after touching
-a file under `.github/scripts/`.
+`"inputs": ["default"]`, as `fmt` does, so a change to CI config, `flake.nix` or
+`flake.lock` selects them locally as it does in CI (#395). Check a new target
+with `bun --bun nx show projects --affected -t <target>` after touching a file
+under `.github/scripts/`.
 
 **Affected detection.** A project is affected when a changed file is in its
 root, or is a shared input: `flake.nix`, `flake.lock`, `.github/workflows`,
