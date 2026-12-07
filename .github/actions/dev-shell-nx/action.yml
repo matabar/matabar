@@ -1,4 +1,4 @@
-name: Setup Nx
+name: Set up dev shell and Nx
 description: >-
   Loads the flake dev shell (flake.nix, flake.lock) through the dev-shell
   composite, installs Nx from the lockfile and sets

@@ -691,6 +691,22 @@ shadcn's `cn` package, so the app has no `lib/utils.ts`; `aliases.utils` in
 If a later component imports `@/lib/utils`, `typecheck` fails, and that pull
 request adds the file back.
 
+### No terminal personality
+
+The owner asked for no personality or style on the site, so no terminal or
+hacker styling comes back (#390). `tests/ui/terminal-copy.test.ts`, part of
+`home:test` and so of `ci`, reads the text of every `.ts` and `.tsx` file under
+`app/` (`app/docs/` and `app/opengraph-image.tsx` included), `components/`
+(except the CLI's `components/ui/`) and `lib/site.ts`: string literals, the
+literal parts of template strings and JSX text. It fails on a leading `$` or `>`
+prompt glyph before text, `>_`, a trailing `_` cursor after text, `~/`, "command
+not found", the words `sudo` and `exit`, `monospace` and a `font-mono` class
+outside the one shadcn Typography `InlineCode` string. It also fails when
+`app/icon.svg` holds a `<text>` element or `monospace`, so the icon is drawn
+with paths. The rule has tests of its own with accepted and refused samples, so
+it stays precise; a legitimate string that trips it is a sign to reword the
+copy, not to loosen the rule.
+
 ### Theme
 
 `app/theme.css` is what the shadcn CLI writes for this `components.json`

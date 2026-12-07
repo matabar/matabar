@@ -120,3 +120,49 @@ resource "google_firebase_hosting_site" "default" {
     prevent_destroy = true
   }
 }
+
+# App Check for the sign-in page (#378). The reCAPTCHA Enterprise score key
+# the page runs in the browser. Its domain list also covers subdomains; no
+# allow_all_domains and no testing options.
+resource "google_recaptcha_enterprise_key" "web" {
+  project      = var.project_id
+  display_name = var.recaptcha_key_display_name
+  labels       = var.labels
+
+  web_settings {
+    integration_type  = "SCORE"
+    allowed_domains   = var.recaptcha_allowed_domains
+    allow_amp_traffic = false
+  }
+}
+
+# The Firebase web app App Check registers (apps/home). api_key_id ties it to
+# home-web: without it Firebase associates or provisions a key of its own, and
+# the one it provisioned before was unrestricted (docs/infrastructure/sign-in.md).
+# ABANDON on destroy: the apply identity may not delete web apps (appCheckAdmin).
+resource "google_firebase_web_app" "home" {
+  provider = google-beta
+
+  project         = var.project_id
+  display_name    = var.web_app_display_name
+  api_key_id      = google_apikeys_key.web.uid
+  deletion_policy = "ABANDON"
+}
+
+# Registers the web app with the reCAPTCHA Enterprise provider: App Check
+# exchanges the page's reCAPTCHA token for an App Check token that lives
+# token_ttl.
+resource "google_firebase_app_check_recaptcha_enterprise_config" "home" {
+  project   = var.project_id
+  app_id    = google_firebase_web_app.home.app_id
+  site_key  = google_recaptcha_enterprise_key.web.name
+  token_ttl = var.app_check_token_ttl
+}
+
+# App Check for Authentication (Identity Platform). UNENFORCED collects
+# metrics and rejects nothing; destroying the resource turns it off.
+resource "google_firebase_app_check_service_config" "auth" {
+  project          = var.project_id
+  service_id       = "identitytoolkit.googleapis.com"
+  enforcement_mode = var.app_check_auth_enforcement_mode
+}

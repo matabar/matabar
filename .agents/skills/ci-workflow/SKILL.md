@@ -73,7 +73,7 @@ Check each item against the rule it names; do not restate the rule in comments.
   (`nx-and-checks.md`, "No inline logic").
 - Nx runs as `bun --bun nx ...`, never `npx` or `bunx`; tools come from
   `flake.lock` through the dev shell that the `dev-shell` composite loads
-  (directly, or through `setup-nx`), not a hand-written list
+  (directly, or through `dev-shell-nx`), not a hand-written list
   (`nx-and-checks.md`, "Tools").
 - A new project job in `pr-checks.yml` is gated on the `changes` output. Every
   new job goes in the `needs` of the final `ci` job, and in its `allowed-skips`

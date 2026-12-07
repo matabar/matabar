@@ -17,3 +17,13 @@ output "google_provider_enabled" {
   description = "Whether the Google sign-in provider is configured."
   value       = var.google_client_id != null
 }
+
+output "web_app_id" {
+  description = "Firebase app id of the apps/home web app (public; the App Check client passes it as appId)."
+  value       = google_firebase_web_app.home.app_id
+}
+
+output "recaptcha_site_key" {
+  description = "reCAPTCHA Enterprise site key of the sign-in page (public; it is sent to every browser)."
+  value       = google_recaptcha_enterprise_key.web.name
+}
