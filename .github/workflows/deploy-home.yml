@@ -48,8 +48,8 @@ jobs:
     # dispatched: a later one waits instead of cancelling a running one. A job
     # group, not the workflow's, so a call does not nest inside Deploy's own
     # production-apply group. GitHub keeps one pending job and cancels the
-    # older pending one; a cancelled call fails its Deploy run, so the next
-    # push deploys again.
+    # older pending one; a cancelled call leaves its Deploy run cancelled, not
+    # successful, so the next push deploys again.
     concurrency:
       group: deploy-home
       cancel-in-progress: false

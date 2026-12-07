@@ -835,10 +835,11 @@ job holds credentials but runs no repository code beyond the Docker build.
 The job's `deploy-home` concurrency group runs one deployment at a time, whether
 Deploy calls it or it is dispatched: a later one waits and never cancels a
 running one. GitHub keeps one pending job in the group and cancels the older
-pending one; a cancelled call fails its Deploy run, so the next push deploys
-again. The group is the job's, not the workflow's, so a call does not nest
-inside Deploy's own `production-apply` group, which already runs one Deploy run
-(plan, apply and `home`) at a time.
+pending one; a cancelled call leaves its Deploy run cancelled (not failed, but
+not successful either), so the next push deploys again. The group is the job's,
+not the workflow's, so a call does not nest inside Deploy's own
+`production-apply` group, which already runs one Deploy run (plan, apply and
+`home`) at a time.
 
 - **No long-lived keys.** The job authenticates with Workload Identity
   Federation as the service account `github-deploy-home` (repository variables
