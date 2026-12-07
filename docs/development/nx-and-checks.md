@@ -299,8 +299,11 @@ text, not binaries, and GitHub scopes caches by branch. A run on `main` restores
 only entries saved on `main`; a pull request run restores its own entries or
 `main`'s, and saves none, so its own branch could at most affect itself (a pull
 request whose code changes this composite already runs that code). A fork's run
-can never write to `main`'s scope. So the jobs that hold credentials (plan,
-apply, deploy) load only an environment that merged code generated, and the
-loader treats it as data. An entry that is not read for 7 days is evicted, but
-the hourly `cleanup` job of `branch-cleanup.yml` reads it, and it saves a new
-one after a miss, so an eviction costs at most about an hour of misses.
+can never write to `main`'s scope. So the credentialed jobs on `main` (Deploy's
+plan and apply, the site deploy, drift) load only an environment that merged
+code generated. A pull request's own `plan` job loads `main`'s entry, or on a
+miss what that job generated from the pull request's flake, which is code it
+already runs. The loader treats the file as data. An entry that is not read for
+7 days is evicted, but the hourly `cleanup` job of `branch-cleanup.yml` reads
+it, and it saves a new one after a miss, so an eviction costs at most about an
+hour of misses.
