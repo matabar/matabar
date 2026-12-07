@@ -36,6 +36,13 @@ rejected push fails the run before it deletes anything it could not check; the
 next hour tries again. A branch you want to keep longer than a day without a
 pull request needs an open (draft) pull request.
 
+## Local branches
+
+The workflow deletes remote branches only. A clone's `fetch.prune` drops the
+remote-tracking ref, and the local branch left behind is deleted by
+`.github/scripts/prune-gone-branches.sh`, run by the dev shell and the Lefthook
+`post-merge` and `post-checkout` hooks ([Git hooks](git-hook.md)).
+
 ## Log and restore
 
 Each run logs every branch it kept or deleted, with the reason, and lists the

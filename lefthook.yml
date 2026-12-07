@@ -23,3 +23,15 @@ pre-push:
   commands:
     branch-name:
       run: .github/scripts/check-branch-name.sh
+# Local branches whose upstream GitHub deleted (a merged or abandoned pull
+# request) are removed after a pull or a branch switch, since fetch.prune
+# leaves them behind (docs/development/git-hook.md). It never fails the git
+# command.
+post-merge:
+  commands:
+    prune-gone-branches:
+      run: .github/scripts/prune-gone-branches.sh
+post-checkout:
+  commands:
+    prune-gone-branches:
+      run: .github/scripts/prune-gone-branches.sh
