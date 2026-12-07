@@ -13,10 +13,9 @@ export default function SiteError({reset}: {reset: () => void}) {
     <>
       <meta name="robots" content="noindex, nofollow" />
       <StatusPage
-        command="exit 1"
         title="Something went wrong"
         actions={
-          <Button type="button" onClick={reset} className="my-1">
+          <Button type="button" onClick={reset}>
             Try again
           </Button>
         }
