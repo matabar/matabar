@@ -43,7 +43,7 @@ if Firebase creates the account again):
    [Bootstrap and cutover](bootstrap.md)):
 
    ```bash
-   terragrunt --working-dir infra/live/prod/gcp/europe-west4/bootstrap/github-wif apply -target=google_project_iam_member_remove.firebase_admin_sdk_service_agent
+   bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west4/bootstrap/github-wif apply -target=google_project_iam_member_remove.firebase_admin_sdk_service_agent
    ```
 
    Expected plan: **1 to add**
@@ -54,7 +54,7 @@ if Firebase creates the account again):
 2. Then apply the whole unit:
 
    ```bash
-   terragrunt --working-dir infra/live/prod/gcp/europe-west4/bootstrap/github-wif apply
+   bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west4/bootstrap/github-wif apply
    ```
 
    Expected plan: 0 to add, 0 to change, **1 to destroy**
