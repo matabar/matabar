@@ -369,6 +369,11 @@ because a change elsewhere can break them too:
   job uses a tool, it loads the dev shell (`.github/actions/dev-shell`, or
   `setup-nx`, which calls it); only bash, git and coreutils come from the runner
   (`docs/development/nx-and-checks.md`, "Tools").
+- **Deploy order**: on a push to `main`, Deploy applies the infrastructure and
+  then calls `deploy-home.yml` for the site; only that file's job authenticates
+  as the deploy identity. An app change that needs new infrastructure works with
+  the old infrastructure too, preferably after a separate infrastructure pull
+  request (`docs/apps/home.md`, "Deploy").
 - **CI skill**: the `ci-workflow` skill is an advisory checklist that points to
   the pages above and never restates them; if they disagree, the pages win.
   Change a rule in its page, not in the skill, and update the skill in the same

@@ -11,8 +11,9 @@ account):
 - `github-tf-apply` can write state and lock it. Only a token minted for
   `refs/heads/main` in the `production` GitHub environment can impersonate it.
 - `github-deploy-home` pushes the app image and deploys Cloud Run revisions.
-  Only a token from the deploy workflow on `refs/heads/main` can impersonate it
-  (see [Cloud Run foundation](cloud-run-foundation.md)).
+  Only a token from the job in `.github/workflows/deploy-home.yml` on
+  `refs/heads/main` can impersonate it, whether Deploy calls that file or it is
+  dispatched (see [Cloud Run foundation](cloud-run-foundation.md)).
 
 `github-tf-plan` and `github-tf-apply` get their state grants on every bucket in
 `state_buckets`: only the state bucket since the old `europe-west3` one was

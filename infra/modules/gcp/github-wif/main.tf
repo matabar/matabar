@@ -270,6 +270,11 @@ resource "google_iam_workload_identity_pool_provider" "deploy" {
   # bound to it, so plan and apply tokens cannot impersonate it. It does not map
   # attribute.repository either: the plan service account is bound to that
   # attribute for the whole pool, and a deploy token must not match it.
+  # deploy_workflow is a reusable workflow that the Deploy workflow calls after
+  # its apply (#373), and that is also dispatched by hand for a rollback. For a
+  # job in a called workflow, GitHub's token names the called file in
+  # job_workflow_ref (with the caller's ref, main), so both routes match this
+  # condition and the binding below without naming the caller.
   attribute_mapping = {
     "google.subject"             = "assertion.sub"
     "attribute.ref"              = "assertion.ref"
