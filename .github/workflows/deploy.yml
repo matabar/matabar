@@ -195,11 +195,11 @@ jobs:
   # Deploys the app after the infrastructure, in the same run and under the
   # same production-apply group, so a new revision never serves before the
   # infrastructure it needs (#373). It runs only when the site changed since
-  # the last successful Deploy, the plan succeeded, the report did not block
-  # the run, and the apply succeeded or had nothing to apply. A failed deploy
-  # fails the run, so the next push deploys again. When nothing under infra/
-  # changed, plan, apply and report are skipped and the job starts right after
-  # base. The job is the reusable deploy-home.yml: its OIDC token's
+  # the last successful Deploy and either nothing under infra/ changed (plan,
+  # apply and report are then skipped and it starts right after base) or the
+  # plan succeeded, the report did not block the run, and the apply succeeded
+  # or had nothing to apply. A failed deploy fails the run, so the next push
+  # deploys again. The job is the reusable deploy-home.yml: its OIDC token's
   # job_workflow_ref names that file on main, which is what the deploy identity
   # trusts (infra/modules/gcp/github-wif). Never authenticate as the deploy
   # identity in a job written here: its job_workflow_ref would name deploy.yml.

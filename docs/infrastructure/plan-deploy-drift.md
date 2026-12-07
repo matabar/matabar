@@ -117,14 +117,14 @@ fix, such units were never applied).
 
 Deploy is also the one workflow that deploys the site on a push to `main`
 (#373). Its `home` job calls the reusable `deploy-home.yml` after `plan`,
-`apply` and `report`, and runs only when the plan succeeded, `report` did not
-block the run, the apply succeeded or had nothing to apply, and the site changed
-since the last successful Deploy (the `base` job decides, with
-`deploy-changes.sh`; a manual run deploys it). When the plan is skipped because
-nothing under `infra/` changed, the `home` job starts right after `base`. A
-failed `home` job fails the run, so the next push covers it again. The job runs
-inside the run's `production-apply` group; the deploy itself, its identity, its
-own `deploy-home` group and the manual rollback are in
+`apply` and `report`. It runs only when the site changed since the last
+successful Deploy (the `base` job decides, with `deploy-changes.sh`; a manual
+run deploys it) and either nothing under `infra/` changed, so the plan, apply
+and report are skipped and it starts right after `base`, or the plan succeeded,
+`report` did not block the run, and the apply succeeded or had nothing to apply.
+A failed `home` job fails the run, so the next push covers it again. The job
+runs inside the run's `production-apply` group; the deploy itself, its identity,
+its own `deploy-home` group and the manual rollback are in
 [home docs](../apps/home.md#deploy). The order covers one run only: the old
 revision serves during the apply, and a blocked apply holds the app back. So an
 app change that needs new infrastructure works with the old infrastructure too
