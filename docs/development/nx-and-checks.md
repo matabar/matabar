@@ -112,7 +112,7 @@ These hold for every workflow, job, composite action and CI script under
   are bash, git and coreutils (what a host has without the dev shell, as
   locally). A job that only runs published actions (`plan-comment`, `ci`,
   `deploy-home`) or plain bash and git (`branch`, and `base` in `deploy.yml`,
-  which also runs `home-changed.sh`) loads nothing. The
+  which also runs `deploy-changes.sh`) loads nothing. The
   `.github/actions/dev-shell` composite is the one way to load it: it installs
   Nix, loads the dev shell from its committed environment
   ([CI dev shell](#ci-dev-shell)) and drops the Nix access token. The job token
@@ -120,7 +120,7 @@ These hold for every workflow, job, composite action and CI script under
   any repository step or credential uses a token. Jobs that need no Nx call it
   directly (`nx-config`, `title`, the `issue` job of `drift.yml`, the `report`
   job of `deploy.yml`, `cleanup` in `branch-cleanup.yml`); the
-  `.github/actions/setup-nx` composite calls it, then runs
+  `.github/actions/dev-shell-nx` composite calls it, then runs
   `bun install --frozen-lockfile --ignore-scripts` and, unless `set_shas` is
   `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`. There is no Nix
   cache anywhere. Nx always runs as `bun --bun nx`, because the
@@ -139,7 +139,7 @@ with the reason for each; a new script or step outside Nx is added here.
 - Published actions, including `plan-comment`, the drift issue steps, `title`
   and `ci`.
 - Install and bootstrap of the toolchain (`cachix/install-nix-action`,
-  `load-dev-shell-env.sh`, `bun install`, the `dev-shell` and `setup-nx`
+  `load-dev-shell-env.sh`, `bun install`, the `dev-shell` and `dev-shell-nx`
   composites), since Nx is installed by it.
 - The glue script `dev-shell-env-changed.sh`: the `changes` job writes with it
   whether an input of `repo:dev-shell-env` changed, a per-file answer that Nx's
@@ -149,9 +149,9 @@ with the reason for each; a new script or step outside Nx is added here.
   outputs, call `gh`, or render the drift issue body in the `issue` job of
   `drift.yml` and the blocked deploy issue in the `report` job of `deploy.yml`,
   neither of which installs Nx.
-- The glue script `home-changed.sh`: the `base` job of `deploy.yml` writes with
-  it whether the site changed since the last successful Deploy, with plain bash
-  and git and no Nx, before any job holds credentials.
+- The glue script `deploy-changes.sh`: the `base` job of `deploy.yml` writes
+  with it whether the site and `infra/` changed since the last successful
+  Deploy, with plain bash and git and no Nx, before any job holds credentials.
 - The glue script `delete-leftover-branches.sh`: the `cleanup` job of
   `branch-cleanup.yml` deletes leftover branches with the job token and installs
   no Nx ([Branch cleanup](branch-cleanup.md)).

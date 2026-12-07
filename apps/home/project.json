@@ -44,6 +44,7 @@
     "typecheck": {
       "executor": "nx:run-commands",
       "cache": true,
+      "parallelism": false,
       "inputs": [
         "default",
         "^default",
@@ -73,7 +74,7 @@
     "build": {
       "executor": "nx:run-commands",
       "cache": true,
-      "dependsOn": ["typecheck"],
+      "parallelism": false,
       "inputs": [
         "default",
         "^default",

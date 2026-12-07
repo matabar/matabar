@@ -99,7 +99,8 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   [Sign-in](#sign-in)), the security headers (see
   [Security headers](#security-headers)), Next.js image optimisation off (the
   pages have no images to optimise; `lib/photos` uses `sharp` directly), wrapped
-  by Fumadocs MDX's `createMDX`.
+  by Fumadocs MDX's `createMDX`. `typescript.ignoreBuildErrors` is on because
+  `typecheck` is the one type check (see [Checks](#checks)).
 - `Dockerfile`: two Bun stages (`oven/bun:1.4.4-slim`, the same Bun as the dev
   shell, which `flake.lock` pins); the build context is the repository root. The
   image listens on `PORT` (8080) and runs as the non-root `bun` user.
@@ -690,6 +691,22 @@ shadcn's `cn` package, so the app has no `lib/utils.ts`; `aliases.utils` in
 If a later component imports `@/lib/utils`, `typecheck` fails, and that pull
 request adds the file back.
 
+### No terminal personality
+
+The owner asked for no personality or style on the site, so no terminal or
+hacker styling comes back (#390). `tests/ui/terminal-copy.test.ts`, part of
+`home:test` and so of `ci`, reads the text of every `.ts` and `.tsx` file under
+`app/` (`app/docs/` and `app/opengraph-image.tsx` included), `components/`
+(except the CLI's `components/ui/`) and `lib/site.ts`: string literals, the
+literal parts of template strings and JSX text. It fails on a leading `$` or `>`
+prompt glyph before text, `>_`, a trailing `_` cursor after text, `~/`, "command
+not found", the words `sudo` and `exit`, `monospace` and a `font-mono` class
+outside the one shadcn Typography `InlineCode` string. It also fails when
+`app/icon.svg` holds a `<text>` element or `monospace`, so the icon is drawn
+with paths. The rule has tests of its own with accepted and refused samples, so
+it stays precise; a legitimate string that trips it is a sign to reword the
+copy, not to loosen the rule.
+
 ### Theme
 
 `app/theme.css` is what the shadcn CLI writes for this `components.json`
@@ -787,6 +804,14 @@ and the aggregate `ci` check.
 | `image`          | `image`            | fails if the `oven/bun` tag in `Dockerfile` differs from the dev shell's Bun; then builds the container, starts it, requests `/` (and checks its security headers, that `/__/auth/` does not get them, `security.txt`, a `/docs` page and `/api/search`), runs `lib/photos` with the image's `sharp` (`scripts/photo-smoke.ts`), and fails if the image holds a `node` that is not the symlink to Bun (needs Docker)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `links-external` | `links` (advisory) | lychee over `docs/**/*.md` and the sources under `app/` and `components/`, no build; never fails the job                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
+`next build` does not type-check (`typescript.ignoreBuildErrors` in
+`next.config.ts`) and `build` does not depend on `typecheck`: the `typecheck`
+job, which `ci` requires, is the one place `tsc` runs, so the `build` job, the
+`image` build and the home deploy skip it. A bare `nx run home:build` therefore
+does not type-check; run `typecheck` (or `bun run check`) for that. Both targets
+set `parallelism: false` because `next typegen` and `next build` both write
+`.next/types`, so one Nx run never executes them at the same time.
+
 These replace the old `html` and `links` targets: the HTML is now generated, so
 html-validate has nothing hand-written to check, and internal links are covered
 by `test`. Lychee and bun come from the dev shell (`flake.lock`; `nix develop`).
@@ -814,15 +839,18 @@ Cloud Run revision of the service `home` in `europe-west4`. It runs in two ways:
   [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md)). Its `home`
   job calls `deploy-home.yml` as a reusable workflow after the infrastructure
   plan, report and apply, so a new revision never serves before the
-  infrastructure it needs exists. The job runs only when the plan succeeded, the
-  plan was not blocked by a destroy or replace (the `report` job), the apply
-  succeeded or had nothing to apply, and the site changed since the last
-  successful Deploy: the app (not its README), `docs/` (served at `/docs`), the
-  root `package.json`, `bun.lock`, `tsconfig.common.json`, `.dockerignore` or
-  the two deploy workflow files (`.github/scripts/home-changed.sh`, in Deploy's
-  `base` job, which holds no credentials). A manual Deploy run has no base and
-  deploys the app. A failed `home` job fails the Deploy run, so the next push
-  diffs from the last successful run and deploys the app again.
+  infrastructure it needs exists. The job runs only when the site changed since
+  the last successful Deploy: the app (not its README), `docs/` (served at
+  `/docs`), the root `package.json`, `bun.lock`, `tsconfig.common.json`,
+  `.dockerignore` or the two deploy workflow files
+  (`.github/scripts/deploy-changes.sh`, in Deploy's `base` job, which holds no
+  credentials). It also needs either no change under `infra/` since that run
+  (the plan, apply and report are then skipped and it starts right after
+  `base`), or a plan that succeeded and was not blocked by a destroy or replace
+  (the `report` job) and an apply that succeeded or had nothing to apply. A
+  manual Deploy run has no base and deploys the app. A failed `home` job fails
+  the Deploy run, so the next push diffs from the last successful run and
+  deploys the app again.
 - **By hand, at once.** A dispatch of **Deploy home** from the Actions tab runs
   without a plan or apply: with `image_tag` it is the rollback (see
   [Roll back](#roll-back)), without it it builds and deploys the head of `main`

@@ -33,7 +33,8 @@ jobs:
   # Finds the commit of the last successful Deploy run on a push to main
   # among the latest 100 commits, without cloud credentials or Nx. Empty when
   # there is none, or for a manual run: the plan and apply then cover every
-  # unit, and the home job deploys the app.
+  # unit, and the home job deploys the app. It also says whether the site and
+  # the infrastructure changed since that commit.
   base:
     name: base
     runs-on: ubuntu-latest
@@ -43,7 +44,8 @@ jobs:
       actions: read
     outputs:
       revision: ${{ github.event_name == 'push' && steps.shas.outputs.noPreviousBuild != 'true' && steps.shas.outputs.base || '' }}
-      home: ${{ steps.home.outputs.home }}
+      home: ${{ steps.changes.outputs.home }}
+      infra: ${{ steps.changes.outputs.infra }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,20 +59,25 @@ jobs:
         with:
           set-environment-variables-for-job: "false"
 
-      # Whether the site changed since that run (every path when there is no
-      # base), so the home job below deploys only then. Plain bash and git.
-      - name: Check for home changes
-        id: home
+      # Whether the site and infra/ changed since that run (both when there is
+      # no base), so the home job below deploys only for a site change and the
+      # plan, apply and report jobs run only for an infra/ change. Plain bash
+      # and git.
+      - name: Check for site and infra changes
+        id: changes
         env:
           BASE: ${{ github.event_name == 'push' && steps.shas.outputs.noPreviousBuild != 'true' && steps.shas.outputs.base || '' }}
-        run: .github/scripts/home-changed.sh
+        run: .github/scripts/deploy-changes.sh
 
   # Plan first with the read-only identity, so the apply below only runs for a
   # plan that is already visible in this run (job log and artifact) and
-  # destroys nothing.
+  # destroys nothing. Skipped when nothing under infra/ changed since the base:
+  # Terragrunt's filter would select no unit. A failed or blocked run keeps the
+  # base back, so its infra/ change still counts here on the next run.
   plan:
     name: plan
     needs: base
+    if: needs.base.outputs.infra == 'true'
     permissions:
       contents: read
       id-token: write
@@ -188,22 +195,25 @@ jobs:
   # Deploys the app after the infrastructure, in the same run and under the
   # same production-apply group, so a new revision never serves before the
   # infrastructure it needs (#373). It runs only when the site changed since
-  # the last successful Deploy, the plan succeeded, the report did not block
-  # the run, and the apply succeeded or had nothing to apply. A failed deploy
-  # fails the run, so the next push deploys again. The job is the reusable
-  # deploy-home.yml: its OIDC token's job_workflow_ref names that file on
-  # main, which is what the deploy identity trusts (infra/modules/gcp/
-  # github-wif). Never authenticate as the deploy identity in a job written
-  # here: its job_workflow_ref would name deploy.yml.
+  # the last successful Deploy and either nothing under infra/ changed (plan,
+  # apply and report are then skipped and it starts right after base) or the
+  # plan succeeded, the report did not block the run, and the apply succeeded
+  # or had nothing to apply. A failed deploy fails the run, so the next push
+  # deploys again. The job is the reusable deploy-home.yml: its OIDC token's
+  # job_workflow_ref names that file on main, which is what the deploy identity
+  # trusts (infra/modules/gcp/github-wif). Never authenticate as the deploy
+  # identity in a job written here: its job_workflow_ref would name deploy.yml.
   home:
     name: home
     needs: [base, plan, apply, report]
     if: >-
       always()
+      && needs.base.result == 'success'
       && needs.base.outputs.home == 'true'
-      && needs.plan.result == 'success'
-      && needs.report.result == 'success'
-      && (needs.apply.result == 'success' || needs.apply.result == 'skipped')
+      && (needs.base.outputs.infra == 'false'
+        || (needs.plan.result == 'success'
+          && needs.report.result == 'success'
+          && (needs.apply.result == 'success' || needs.apply.result == 'skipped')))
     permissions:
       contents: read
       id-token: write
