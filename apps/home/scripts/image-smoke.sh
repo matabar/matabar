@@ -98,7 +98,9 @@ main() {
   # gives up after 15 s with no headers, which cannot hide a wrong match.
   auth="$(curl -sS --max-time 15 -o /dev/null -D - \
     "http://127.0.0.1:${port}/__/auth/iframe" || true)"
-  if grep -qi '^reporting-endpoints: csp="/api/csp-report"' <<< "${auth}"; then
+  # Nor the proxy's policy: a nonce in its CSP could come only from proxy.ts.
+  if grep -qi '^reporting-endpoints: csp="/api/csp-report"' <<< "${auth}" \
+    || grep -qi "^content-security-policy:.*'nonce-" <<< "${auth}"; then
     echo "the Firebase helper got the site's security headers" >&2
     exit 1
   fi

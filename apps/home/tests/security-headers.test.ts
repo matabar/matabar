@@ -1,4 +1,5 @@
 import {describe, expect, test} from 'bun:test';
+import {NextRequest} from 'next/server';
 
 import {
   MAX_REPORT_BYTES,
@@ -6,8 +7,6 @@ import {
   parseCspReports,
   receiveCspReport,
 } from '../lib/csp-report';
-import {NextRequest} from 'next/server';
-
 import {config as proxyConfig, proxy} from '../proxy';
 import {
   contentSecurityPolicy,

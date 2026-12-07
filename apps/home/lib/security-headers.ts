@@ -68,8 +68,9 @@ export const PHOTO_PATH = '/api/account/photo';
 
 /**
  * Serialises directives, with the sources of each `extras` entry appended per
- * directive (a future section such as /docs adds what it needs without copying
- * the rest).
+ * directive, so a page that needs more adds only its own sources (through
+ * {@link pagePolicy}'s `extra` in {@link policyFor}; docs/apps/home.md, "Adding
+ * sources").
  */
 export function contentSecurityPolicy(
   directives: CspDirectives,
