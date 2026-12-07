@@ -289,13 +289,13 @@ test('the colour maths matches known WCAG ratios', () => {
     21,
     5,
   );
-  const green = parseColor('#40d97a');
-  const back = parseColor(`oklch(${rgbToOklch(green).join(' ')})`);
-  expect(back.r).toBeCloseTo(green.r, 4);
-  expect(back.g).toBeCloseTo(green.g, 4);
-  expect(back.b).toBeCloseTo(green.b, 4);
-  // The failure reported in #183: near-white text on the dark-mode green.
+  const gray = parseColor('#6b7280');
+  const back = parseColor(`oklch(${rgbToOklch(gray).join(' ')})`);
+  expect(back.r).toBeCloseTo(gray.r, 4);
+  expect(back.g).toBeCloseTo(gray.g, 4);
+  expect(back.b).toBeCloseTo(gray.b, 4);
+  // Near-white text on a mid gray, a pair close to the WCAG AA threshold.
   expect(
-    ratio(parseColor('oklch(0.985 0 0)'), parseColor('#40d97a')),
-  ).toBeCloseTo(1.76, 1);
+    ratio(parseColor('oklch(0.985 0 0)'), parseColor('#6b7280')),
+  ).toBeCloseTo(4.63, 2);
 });

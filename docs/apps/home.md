@@ -55,10 +55,12 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   ([#187](https://github.com/matabar/matabar/issues/187)): `app/layout.tsx` sets
   `metadataBase` (`https://matabar.online`), the site name, the description and
   `twitter:card=summary_large_image`; `app/opengraph-image.tsx` (`next/og`, the
-  font bundled with it, no network or native module) draws the 1200x630 terminal
-  title card used by every page; `app/icon.svg` (the `>_` mark),
-  `app/apple-icon.png` (180x180) and `app/favicon.ico` (16, 32 and 48 px) are
-  plain files. `app/robots.ts` allows everything except `/account`, `/logout`
+  font bundled with it, no network or native module) draws the plain 1200x630
+  title card (the site name, black on white) used by every page; `app/icon.svg`
+  (a lowercase `m` on a near-black square), `app/apple-icon.png` (180x180) and
+  `app/favicon.ico` (16, 32 and 48 px) are plain files, regenerated with
+  `bun --bun run apps/home/scripts/generate-icons.tsx` (the same mark, rendered
+  by `next/og`). `app/robots.ts` allows everything except `/account`, `/logout`
   and `/api/`, and names the sitemap; it does not block `/docs`.
   `app/sitemap.ts` lists the paths in `sitePages` in `lib/site.ts`, then every
   `/docs` page, read from the Markdown files under `docs/` (`docsPages` in
