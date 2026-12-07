@@ -240,6 +240,15 @@ export function CropperBody({
     thumb?.setAttribute('aria-labelledby', 'photo-zoom-label');
     thumb?.setAttribute('aria-valuetext', `${Math.round(zoom * 100)}%`);
   }, [field, zoom]);
+  // A stable ref callback, so React does not detach and re-attach it on every
+  // render. Pinching needs the browser's own touch handling off.
+  const canvasRef = useCallback(
+    (node: HTMLCanvasElement | null) => {
+      if (node) node.style.touchAction = 'none';
+      setCanvas(node);
+    },
+    [setCanvas],
+  );
   return (
     <>
       <DialogHeader>
@@ -250,11 +259,7 @@ export function CropperBody({
         </DialogDescription>
       </DialogHeader>
       <canvas
-        ref={node => {
-          // Pinching needs the browser's own touch handling off.
-          if (node) node.style.touchAction = 'none';
-          setCanvas(node);
-        }}
+        ref={canvasRef}
         tabIndex={0}
         role="application"
         aria-label="Photo in the frame"
@@ -303,8 +308,8 @@ export function CropperBody({
  * opens a dialog (shadcn `Dialog`) that draws the photo on a canvas behind a
  * square frame with a round preview, where it can be turned in quarter turns,
  * moved (drag, arrow keys) and zoomed (pinch, wheel, the shadcn `Slider`, + and
- * -). **Save photo** posts the original file with the turn, the square and the measured width
- * and height (lib/photos/framing.ts); Escape or **Cancel** closes it and the
+ * -). **Save photo** posts the original file with the turn, the square and the
+ * measured width and height (lib/photos/framing.ts); Escape or **Cancel** closes it and the
  * focus goes back to **Upload photo**. A file the server would refuse (over
  * 10 MiB, not a JPEG, PNG or WebP by its first bytes, over 25 megapixels, or
  * unreadable here) is posted without framing, so its message comes first.
@@ -316,7 +321,7 @@ export function PhotoUploadForm({hint}: {hint: ReactNode}) {
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  /** The cropper's canvas, set while the dialog is open (it is not rendered otherwise). */
+  /** The cropper's canvas, set only while the dialog is open. */
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   /** True while the cropper dialog is open; the ref is for event handlers. */
   const [open, setOpen] = useState(false);
