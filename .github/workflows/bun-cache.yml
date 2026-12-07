@@ -1,0 +1,45 @@
+name: Bun cache
+
+# Saves Bun's install cache for the pull request checks, which restore it
+# read-only (`setup-nx`, `bun_cache: restore`). Only main writes the entry, from
+# this job, which holds no cloud credentials and runs no Nx, so no pull request
+# can write an entry another run reads. A change to bun.lock saves a new key;
+# the weekly run saves the entry again if GitHub evicted it after seven days
+# without a restore.
+on:
+  push:
+    branches: [main]
+    paths:
+      - bun.lock
+  schedule:
+    - cron: "40 5 * * 1"
+  workflow_dispatch:
+  # TEMPORARY, measurement only (#357): saves into this pull request's own
+  # cache scope so its later runs can restore. Removed before review.
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bun-cache-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  save:
+    name: save
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install and save the Bun cache
+        uses: ./.github/actions/setup-nx
+        with:
+          set_shas: "false"
+          bun_cache: save

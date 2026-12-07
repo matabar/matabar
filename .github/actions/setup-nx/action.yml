@@ -13,6 +13,15 @@ inputs:
       GitHub API and exports variables that Nx would read.
     required: false
     default: "true"
+  bun_cache:
+    description: >-
+      Bun's install cache in the GitHub Actions cache. "none" (the default)
+      neither restores nor saves: every job that holds cloud credentials keeps
+      it. "restore" restores the entry read-only, for the pull request jobs.
+      "save" installs and saves the entry, only in the credential-free
+      bun-cache.yml on main.
+    required: false
+    default: "none"
 runs:
   using: composite
   steps:
@@ -29,9 +38,25 @@ runs:
     - name: Drop the Nix access token
       shell: bash
       run: .github/scripts/nix-drop-access-token.sh
+    # Read-only: only bun-cache.yml on main writes entries. The key changes
+    # with bun.lock; on a miss the newest older entry is restored and Bun
+    # downloads the difference, and with none the install runs cold.
+    - name: Restore the Bun install cache
+      if: inputs.bun_cache == 'restore'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.bun/install/cache
+        key: bun-install-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        restore-keys: bun-install-${{ runner.os }}-
     - name: Install Nx
       shell: bash
       run: bun install --frozen-lockfile --ignore-scripts
+    - name: Save the Bun install cache
+      if: inputs.bun_cache == 'save'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.bun/install/cache
+        key: bun-install-${{ runner.os }}-${{ hashFiles('bun.lock') }}
     # Pull requests: the merge base with the base branch. Any other event
     # falls back to origin/main (Nx diffs against the merge base).
     - name: Set Nx base and head
