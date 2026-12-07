@@ -90,7 +90,9 @@ Rebuilding the project repeats them; the drift plan cannot see them.
   page, store it with the same `gh secret set`, re-run the Deploy workflow, then
   delete the old key on the App's page.
 
-- **GitHub App** `matabar-dev-shell`, made the same way for
+- **GitHub App** `matabar-dev-shell` (decided 2026-12-07 on
+  [#372](https://github.com/matabar/matabar/issues/372), over adding Contents
+  write to the plan App or using no App), made the same way for
   `dev-shell-env-commit.yml`, which commits a regenerated CI dev shell file to a
   pull request branch ([#372](https://github.com/matabar/matabar/issues/372);
   [CI dev shell](../development/nx-and-checks.md#ci-dev-shell)). Permissions:

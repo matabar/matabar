@@ -34,6 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       actions: read
     outputs:
       found: ${{ steps.check.outputs.found }}
@@ -66,6 +67,7 @@ jobs:
     # Holds DEV_SHELL_APP_PRIVATE_KEY; only main may deploy to it.
     environment: dev-shell-env
     permissions:
+      contents: read
       actions: read
     steps:
       - name: Checkout

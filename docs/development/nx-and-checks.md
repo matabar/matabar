@@ -105,26 +105,30 @@ These hold for every workflow, job, composite action and CI script under
 - **Credentialed jobs.** A job that runs Nx with cloud credentials or a GitHub
   App token (today `terragrunt-run.yml`) follows
   [Nx in credentialed jobs](../infrastructure/plan-deploy-drift.md#nx-in-credentialed-jobs).
-  The site's deploy job is the other credentialed job and runs no Nx; its rules
+  The site's deploy job is another credentialed job and runs no Nx; its rules
   (published actions only, no Nx, never `pull_request_target`, a file name the
-  deploy identity trusts) are in [home docs](../apps/home.md#deploy).
+  deploy identity trusts) are in [home docs](../apps/home.md#deploy). The
+  `commit` job of `dev-shell-env-commit.yml` holds a GitHub App token and also
+  runs no Nx: it mints the token last, after the dev shell, and runs one script
+  that checks out and runs no pull request code ([CI dev shell](#ci-dev-shell)).
 - **Tools.** One dev shell defines every tool, in CI too (see
   [Run the checks locally](#run-the-checks-locally)). If a job uses a tool, it
   loads the dev shell: the only tools a job may take from the runner without it
   are bash, git and coreutils (what a host has without the dev shell, as
   locally). A job that only runs published actions (`base` in `deploy.yml`,
-  `plan-comment`, `ci`, `deploy-home`) or plain bash and git (`branch`) loads
-  nothing. The `.github/actions/dev-shell` composite is the one way to load it:
-  it installs Nix, loads the dev shell from its committed environment
+  `plan-comment`, `ci`, `deploy-home`) or plain bash and git (`branch`, and
+  `inspect` in `dev-shell-env-commit.yml`) loads nothing. The
+  `.github/actions/dev-shell` composite is the one way to load it: it installs
+  Nix, loads the dev shell from its committed environment
   ([CI dev shell](#ci-dev-shell)) and drops the Nix access token. The job token
   reaches only the Nix installer, for Nix's own downloads, and is dropped before
   any repository step or credential uses a token. Jobs that need no Nx call it
   directly (`nx-config`, `title`, the `issue` job of `drift.yml`, the `report`
-  job of `deploy.yml`, `cleanup` in `branch-cleanup.yml`); the
-  `.github/actions/setup-nx` composite calls it, then runs
-  `bun install --frozen-lockfile --ignore-scripts` and, unless `set_shas` is
-  `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`. There is no Nix
-  cache anywhere. Nx always runs as `bun --bun nx`, because the
+  job of `deploy.yml`, `cleanup` in `branch-cleanup.yml`, `commit` in
+  `dev-shell-env-commit.yml`); the `.github/actions/setup-nx` composite calls
+  it, then runs `bun install --frozen-lockfile --ignore-scripts` and, unless
+  `set_shas` is `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`.
+  There is no Nix cache anywhere. Nx always runs as `bun --bun nx`, because the
   `#!/usr/bin/env node` shebang would otherwise pick the `node` preinstalled on
   runners and developer machines; `--bun` works from any directory
   (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in `pr-checks.yml` is a
@@ -301,9 +305,9 @@ code never runs next to a write credential:
    names `repo:dev-shell-env-fix`.
 2. `dev-shell-env-commit.yml` runs on `workflow_run` when PR checks completes,
    always from `main`'s copy of the workflow. Its `inspect` job (no secret,
-   `actions: read`) downloads the artifact and checks it with
-   `dev-shell-env-artifact.sh` (one file, size cap, only the line shapes that
-   `dev-shell-env.sh` writes), because a pull request's run could upload
+   `contents: read` and `actions: read`) downloads the artifact and checks it
+   with `dev-shell-env-artifact.sh` (one file, size cap, only the line shapes
+   that `dev-shell-env.sh` writes), because a pull request's run could upload
    anything. Only when there is a file, the `commit` job, in the `dev-shell-env`
    environment (main only, holding the App key), checks it again, loads the dev
    shell, mints a token of the `matabar-dev-shell` GitHub App limited to

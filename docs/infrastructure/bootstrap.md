@@ -101,12 +101,13 @@ The CI units' remote state needs no seeding: their first plan creates it (see
 
 The repository variables CI authenticates with (`WIF_PLAN_*`, `WIF_APPLY_*`,
 `WIF_DEPLOY_*`) and the GitHub Apps' client IDs (`GH_PLAN_APP_CLIENT_ID`,
-`GH_APPLY_APP_CLIENT_ID`) are managed by the GitHub unit (see "GitHub
-repositories"). The `WIF_*` values are built from `env.hcl` (`project_number`
-and the service account addresses) and the fixed pool and provider ids, never
-from `github-wif` outputs; the client IDs are written in the unit. CI cannot
-authenticate before they exist, so on a rebuild the first apply of the GitHub
-unit is a local one; the Deploy keeps them in line after that. In order:
+`GH_APPLY_APP_CLIENT_ID`, `DEV_SHELL_APP_CLIENT_ID`) are managed by the GitHub
+unit (see "GitHub repositories"). The `WIF_*` values are built from `env.hcl`
+(`project_number` and the service account addresses) and the fixed pool and
+provider ids, never from `github-wif` outputs; the client IDs are written in the
+unit. CI cannot authenticate before they exist, so on a rebuild the first apply
+of the GitHub unit is a local one; the Deploy keeps them in line after that. In
+order:
 
 1. Put the new project's number in `project_number` in `env.hcl` (a new project
    gets a new number).
@@ -124,10 +125,13 @@ unit is a local one; the Deploy keeps them in line after that. In order:
    GITHUB_UNIT_SKIP_IMPORTS=true bun --bun nx run infra:tg -- --working-dir live/prod/github/repos apply
    ```
 
-   Without `GITHUB_UNIT_SKIP_IMPORTS` the imports adopt variables that still
-   exist and set their values; if only some exist, delete the rest with
-   `gh variable delete` first. This apply also creates the `production`,
-   `github-plan` and `dev-shell-env` environments.
+   Without `GITHUB_UNIT_SKIP_IMPORTS` the imports adopt the variables named in
+   `imported_variables` (the unit) that still exist and set their values; if
+   only some of those exist, delete the rest with `gh variable delete` first. A
+   variable outside that list (today `DEV_SHELL_APP_CLIENT_ID`) is never
+   imported, so the apply creates it and fails if it still exists: delete it
+   with `gh variable delete` first in either case. This apply also creates the
+   `production`, `github-plan` and `dev-shell-env` environments.
 
 4. Store the two Apps' keys in the `github-plan` and `production` environments
    (see GitHub Apps in [Outside code](outside-code.md)), then merge the branch
@@ -138,8 +142,8 @@ unit is a local one; the Deploy keeps them in line after that. In order:
 
 The GitHub unit imports `matabar/matabar` and its vulnerability alerts, protects
 `main`, and creates the `production` environment (no required reviewer, see
-[Plan, deploy and drift](plan-deploy-drift.md)) and the `github-plan`
-environment.
+[Plan, deploy and drift](plan-deploy-drift.md)), the `github-plan` environment
+and the `dev-shell-env` environment.
 
 Then publish the zone:
 
