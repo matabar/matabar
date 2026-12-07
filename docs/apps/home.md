@@ -803,13 +803,45 @@ mode on Bun 1.4 in this image. The only `node` in the image is the symlink to
 
 ## Deploy
 
-`.github/workflows/deploy-home.yml` deploys on every push to `main` that changes
-the app, `docs/` (served at `/docs`), the root `package.json`, `bun.lock` or
-`tsconfig.common.json` (not its README), and on manual dispatch from the Actions
-tab (use it for the first deploy and to redeploy; run it from `main`, a dispatch
-from another branch is skipped). It builds the image from the Dockerfile, pushes
+`.github/workflows/deploy-home.yml` builds the image from the Dockerfile, pushes
 it to Artifact Registry tagged with the commit SHA, and deploys it as a new
-Cloud Run revision of the service `home` in `europe-west4`. All of it uses
+Cloud Run revision of the service `home` in `europe-west4`. It runs in two ways:
+
+- **On a push to `main`, inside Deploy.** One workflow runs on a push to `main`:
+  Deploy (`.github/workflows/deploy.yml`, see
+  [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md)). Its `home`
+  job calls `deploy-home.yml` as a reusable workflow after the infrastructure
+  plan, report and apply, so a new revision never serves before the
+  infrastructure it needs exists. The job runs only when the plan succeeded, the
+  plan was not blocked by a destroy or replace (the `report` job), the apply
+  succeeded or had nothing to apply, and the site changed since the last
+  successful Deploy: the app (not its README), `docs/` (served at `/docs`), the
+  root `package.json`, `bun.lock`, `tsconfig.common.json`, `.dockerignore` or
+  the two deploy workflow files (`.github/scripts/home-changed.sh`, in Deploy's
+  `base` job, which holds no credentials). A manual Deploy run has no base and
+  deploys the app. A failed `home` job fails the Deploy run, so the next push
+  diffs from the last successful run and deploys the app again.
+- **By hand, at once.** A dispatch of **Deploy home** from the Actions tab runs
+  without a plan or apply: with `image_tag` it is the rollback (see
+  [Roll back](#roll-back)), without it it builds and deploys the head of `main`
+  (use it to redeploy; run it from `main`, a dispatch from another branch is
+  skipped).
+
+The job's `deploy-home` concurrency group runs one deployment at a time, whether
+Deploy calls it or it is dispatched: a later one waits and never cancels a
+running one. GitHub keeps one pending job in the group and cancels the older
+pending one; a cancelled call fails its Deploy run, so the next push deploys
+again. The group is the job's, not the workflow's, so a call does not nest
+inside Deploy's own `production-apply` group, which already runs one Deploy run
+(plan, apply and `home`) at a time.
+
+**Ordering an app change that needs infrastructure.** Deploy applies before it
+deploys, but the old revision keeps serving during the apply, and a blocked or
+failed apply holds the app back. So app code that needs new infrastructure (a
+bucket, secret, IAM binding or API) is written to work with the old
+infrastructure too: add the resource first, use it after. Prefer a separate
+infrastructure pull request merged first, then the app pull request; removing
+infrastructure goes the other way (the app stops using it first). All of it uses
 published, SHA-pinned actions (`google-github-actions/auth`,
 `docker/login-action`, `docker/setup-buildx-action`, `docker/build-push-action`,
 `google-github-actions/deploy-cloudrun`) with no custom code and no Nx, so the
@@ -820,7 +852,11 @@ job holds credentials but runs no repository code beyond the Docker build.
   `WIF_DEPLOY_PROVIDER` and `WIF_DEPLOY_SERVICE_ACCOUNT`). Google trusts only
   tokens from `refs/heads/main` whose workflow is exactly
   `.github/workflows/deploy-home.yml`; renaming the file means applying
-  `infra/modules/gcp/github-wif` again. The service account can push to one
+  `infra/modules/gcp/github-wif` again. When Deploy calls it, the token's
+  `job_workflow_ref` still names `deploy-home.yml` (GitHub names the called
+  workflow), so the same trust covers both routes. Only this file's job
+  authenticates as the deploy identity: a job written in `deploy.yml` would
+  carry `deploy.yml` and be refused. The service account can push to one
   repository and deploy one service, nothing else.
 - **No approval gate.** A deploy does not use the `production` environment: a
   merge to `main` is the approval. (Infrastructure applies need no approval
@@ -876,14 +912,16 @@ deploys the head of `main`.
   drift); and the rollback does not change traffic, which stays "latest
   revision, 100 %" as OpenTofu created it. The daily drift plan therefore
   reports nothing.
-- **One run at a time.** The workflow's concurrency group keeps one running and
-  one pending run; a newer pending run replaces the older one. Dispatch a
+- **One run at a time.** The job's `deploy-home` concurrency group, shared with
+  Deploy's `home` job, keeps one running and one pending deployment; a newer
+  pending one replaces the older one. A rollback does not wait for a Deploy
+  run's plan or apply, only for a deployment that is already running. Dispatch a
   rollback when no deploy is running or queued, and check that its run is the
   one that finished.
-- **It holds until the next deploy.** The next push to `main` that changes the
-  app (see [Deploy](#deploy)) builds and deploys the head of `main` again.
-  Revert the bad change on `main` in a pull request before that, or the rollback
-  is undone by the next merge.
+- **It holds until the next deploy.** The next Deploy run whose `home` job runs
+  (a push to `main` that changes the app, see [Deploy](#deploy)) builds and
+  deploys the head of `main` again. Revert the bad change on `main` in a pull
+  request before that, or the rollback is undone by the next merge.
 - **Why not move traffic to an old revision.** `deploy-cloudrun` can pin traffic
   (`revision_traffic`), but a pinned service gives every later deploy's revision
   no traffic until someone moves it back, so a normal deploy would silently not

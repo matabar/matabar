@@ -29,10 +29,11 @@ This file stays a map.
 CI lives in `.github/workflows/`: `pr-checks` runs every check on the affected
 projects (see [Nx and pull request checks](docs/development/nx-and-checks.md));
 `deploy`, `drift` and `terragrunt-run` plan and apply infra (see
-[Plan, deploy and drift](docs/infrastructure/plan-deploy-drift.md));
-`deploy-home` deploys `apps/home` to Cloud Run (see
-[home](docs/apps/home.md#deploy)); `branch-cleanup` deletes leftover branches
-(see [Branch cleanup](docs/development/branch-cleanup.md)).
+[Plan, deploy and drift](docs/infrastructure/plan-deploy-drift.md)), and
+`deploy` then calls `deploy-home`, which deploys `apps/home` to Cloud Run and is
+also dispatched by hand to roll back (see [home](docs/apps/home.md#deploy));
+`branch-cleanup` deletes leftover branches (see
+[Branch cleanup](docs/development/branch-cleanup.md)).
 
 Future deployables go under `apps/<name>` and shared code under
 `packages/<name>`. A new project adds a directory; nothing existing moves (see

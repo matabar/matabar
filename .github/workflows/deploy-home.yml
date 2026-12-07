@@ -1,26 +1,19 @@
 name: Deploy home
 
 # Builds the apps/home container, pushes it to Artifact Registry and deploys a
-# new Cloud Run revision. A manual dispatch with image_tag set is the rollback:
-# it skips the checkout and the build and deploys an image that is already in
-# Artifact Registry (see docs/apps/home.md, "Roll back"). The file name is
-# part of the Workload Identity trust of the deploy service account
-# (infra/modules/gcp/github-wif): renaming it breaks authentication until that
-# unit is applied again. Never trigger it with pull_request_target: that runs
-# on the default branch with its credentials.
+# new Cloud Run revision. On a push to main the Deploy workflow (deploy.yml)
+# calls it after the infrastructure apply (workflow_call, #373); it no longer
+# runs on push itself. A manual dispatch runs at once, without a plan or
+# apply: with image_tag set it is the rollback, which skips the checkout and
+# the build and deploys an image that is already in Artifact Registry (see
+# docs/apps/home.md, "Roll back"); without it, it builds and deploys the head
+# of main. The file name is part of the Workload Identity trust of the deploy
+# service account (infra/modules/gcp/github-wif): when called, GitHub's token
+# still names this file in job_workflow_ref, but renaming it breaks
+# authentication until that unit is applied again. Never trigger it with
+# pull_request_target: that runs on the default branch with its credentials.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - apps/home/**
-      - "!apps/home/README.md"
-      - docs/**
-      - package.json
-      - bun.lock
-      - tsconfig.common.json
-      - .dockerignore
-      - .github/workflows/deploy-home.yml
+  workflow_call:
   workflow_dispatch:
     inputs:
       image_tag:
@@ -32,19 +25,13 @@ on:
 permissions:
   contents: read
 
-# One deployment at a time; a newer push waits instead of cancelling a
-# deployment that is already running.
-concurrency:
-  group: deploy-home
-  cancel-in-progress: false
-
 env:
   GCP_PROJECT: matabar-online-prod
   GCP_REGION: europe-west4
   CLOUD_RUN_SERVICE: home
   IMAGE: europe-west4-docker.pkg.dev/matabar-online-prod/home/home
-  # The tag to deploy: the rollback input when given, else this commit (push
-  # events have no inputs, so it is always this commit there).
+  # The tag to deploy: the rollback input when given, else this commit (a call
+  # from Deploy passes no inputs, so it is always that run's commit there).
   IMAGE_TAG: ${{ inputs.image_tag || github.sha }}
 
 jobs:
@@ -55,6 +42,15 @@ jobs:
     # Only the deploy identity's workflow ref on main is trusted by Google; this
     # also keeps forks and branches from running the job.
     if: github.repository == 'matabar/matabar' && github.ref == 'refs/heads/main'
+    # One deployment at a time, whether Deploy calls this job or it is
+    # dispatched: a later one waits instead of cancelling a running one. A job
+    # group, not the workflow's, so a call does not nest inside Deploy's own
+    # production-apply group. GitHub keeps one pending job and cancels the
+    # older pending one; a cancelled call fails its Deploy run, so the next
+    # push deploys again.
+    concurrency:
+      group: deploy-home
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write

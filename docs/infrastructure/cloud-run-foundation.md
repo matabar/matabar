@@ -45,16 +45,17 @@ What the bootstrap change contains:
   - **A deploy identity**: service account `github-deploy-home` and a provider
     `github-deploy` in the existing pool. The provider accepts only tokens from
     `refs/heads/main` of this repository whose `job_workflow_ref` is
-    `.github/workflows/deploy-home.yml`; the service account is bound to that
-    workflow ref only (the plan and apply providers do not map
-    `job_workflow_ref`, so their tokens cannot use it, and the deploy provider
-    maps neither `repository` nor `environment`, so its tokens match neither the
-    plan nor the apply binding). The deploy workflow must never use the
-    `pull_request_target` trigger, which runs on the default branch and would
-    satisfy the condition. It has no project roles: the repository and service
-    grants are made by the units that create those resources. It never runs
-    OpenTofu and does not use the `production` environment, so a merge to `main`
-    that changes the app deploys it.
+    `.github/workflows/deploy-home.yml` (also when the Deploy workflow calls it
+    as a reusable workflow: the token names the called file); the service
+    account is bound to that workflow ref only (the plan and apply providers do
+    not map `job_workflow_ref`, so their tokens cannot use it, and the deploy
+    provider maps neither `repository` nor `environment`, so its tokens match
+    neither the plan nor the apply binding). The deploy workflow must never use
+    the `pull_request_target` trigger, which runs on the default branch and
+    would satisfy the condition. It has no project roles: the repository and
+    service grants are made by the units that create those resources. It never
+    runs OpenTofu and does not use the `production` environment, so a merge to
+    `main` that changes the app deploys it.
 
 Owner steps, in order (done for the live project; repeat them on a rebuild):
 

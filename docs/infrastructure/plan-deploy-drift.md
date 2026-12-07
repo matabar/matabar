@@ -108,6 +108,22 @@ whose plan failed, whose apply was blocked or failed, or whose apply was
 rejected under the former approval (#239; before the fix, such units were never
 applied).
 
+Deploy is also the one workflow that deploys the site on a push to `main`
+(#373). Its `home` job calls the reusable `deploy-home.yml` after `plan`,
+`apply` and `report`, and runs only when the plan succeeded, `report` did not
+block the run, the apply succeeded or had nothing to apply, and the site changed
+since the last successful Deploy (the `base` job decides, with
+`home-changed.sh`; a manual run deploys it). A failed `home` job fails the run,
+so the next push covers it again. The job runs inside the run's
+`production-apply` group; the deploy itself, its identity, its own `deploy-home`
+group and the manual rollback are in [home docs](../apps/home.md#deploy). The
+order covers one run only: the old revision serves during the apply, and a
+blocked apply holds the app back. So an app change that needs new infrastructure
+works with the old infrastructure too (add the resource first, use it after),
+preferably as a separate infrastructure pull request merged first
+([home docs](../apps/home.md#deploy), "Ordering an app change that needs
+infrastructure").
+
 **No human approval; the plan is the guard.** The `production` environment has
 no required reviewer (#241): a change on `main` was already reviewed and passed
 `ci`, so a click on every apply only added a wait. The environment stays, only
