@@ -87,8 +87,8 @@ main() {
   # The profile photo keeps its own policy, without scripts at all.
   photo_headers="$(curl -sS -o /dev/null -D - \
     "http://127.0.0.1:${port}/api/account/photo")"
-  if ! grep -qi "^content-security-policy: default-src 'none'; frame-ancestors 'none'" \
-    <<< "${photo_headers}"; then
+  if ! grep -qi "^content-security-policy: default-src 'none'; \
+frame-ancestors 'none'" <<< "${photo_headers}"; then
     echo "the profile photo does not get its own policy" >&2
     exit 1
   fi

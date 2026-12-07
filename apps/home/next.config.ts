@@ -35,12 +35,11 @@ const firebaseRewrites = [
   },
 ];
 
-// The static security headers of securityHeaders() (HSTS,
-// Reporting-Endpoints, X-Frame-Options, X-Content-Type-Options,
-// Referrer-Policy and Permissions-Policy) on every response except the
-// Firebase helper. The Content Security Policy carries a
-// per-request nonce, so proxy.ts sets it; see lib/security-headers.ts and
-// docs/apps/home.md, "Security headers".
+// The static security headers of securityHeaders() (HSTS, Reporting-Endpoints,
+// X-Frame-Options, X-Content-Type-Options, Referrer-Policy and
+// Permissions-Policy) on every response except the Firebase helper. The Content
+// Security Policy carries a per-request nonce, so proxy.ts sets it; see
+// lib/security-headers.ts and docs/apps/home.md, "Security headers".
 const securityHeaderRules = [
   {source: SECURITY_HEADERS_SOURCE, headers: securityHeaders()},
 ];
