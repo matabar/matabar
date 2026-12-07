@@ -72,8 +72,8 @@ jobs:
 
   # The Conventional Branch naming rule (AGENTS.md, Workflow & Git, "Branching").
   # Runs on every pull request without Nx or the dev shell: the script needs
-  # only bash and git. The pull request author is passed so that only Dependabot may
-  # use dependabot/ branches.
+  # only bash and git. The pull request author is passed so that only
+  # Dependabot may use dependabot/ branches.
   branch:
     name: branch
     runs-on: ubuntu-latest
