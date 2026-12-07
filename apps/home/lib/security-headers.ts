@@ -65,6 +65,30 @@ export const photoDirectives: CspDirectives = {
   'frame-ancestors': ["'none'"],
 };
 
+/**
+ * What /login adds to {@link siteDirectives} for App Check with reCAPTCHA
+ * Enterprise (#379), and only there: the reCAPTCHA scripts, its frames and its
+ * own calls, each under the `/recaptcha/` paths Google's reCAPTCHA FAQ names,
+ * and the App Check token exchange.
+ */
+export const loginDirectives: CspDirectives = {
+  'script-src': [
+    'https://www.google.com/recaptcha/',
+    'https://www.gstatic.com/recaptcha/',
+  ],
+  'frame-src': [
+    'https://www.google.com/recaptcha/',
+    'https://recaptcha.google.com/recaptcha/',
+  ],
+  'connect-src': [
+    'https://www.google.com/recaptcha/',
+    'https://content-firebaseappcheck.googleapis.com',
+  ],
+};
+
+/** The sign-in page, which gets {@link loginDirectives}. */
+export const LOGIN_PATH = '/login';
+
 /** The path of the profile photo, which gets {@link photoDirectives}. */
 export const PHOTO_PATH = '/api/account/photo';
 

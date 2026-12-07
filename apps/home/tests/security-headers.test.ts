@@ -10,6 +10,8 @@ import {
   contentSecurityPolicy,
   CSP_REPORT_PATH,
   HSTS_MAX_AGE_SECONDS,
+  LOGIN_PATH,
+  loginDirectives,
   PHOTO_PATH,
   photoHeaders,
   reportOnlyPolicy,
@@ -55,6 +57,30 @@ describe('security headers', () => {
     expect(sources(policy, 'frame-src')).toEqual(["'self'"]);
     expect(sources(policy, 'script-src')).not.toContain("'unsafe-eval'");
     expect(policy).not.toMatch(/(^| )\*( |;|$)|https:( |;|$)/);
+  });
+
+  test('only /login adds App Check and reCAPTCHA, each under its narrowest path', () => {
+    expect(LOGIN_PATH).toBe('/login');
+    const site = reportOnlyPolicy();
+    expect(site).not.toContain('recaptcha');
+    expect(site).not.toContain('firebaseappcheck');
+    const login = reportOnlyPolicy({extra: loginDirectives});
+    expect(sources(login, 'script-src')).toEqual([
+      ...sources(site, 'script-src'),
+      'https://www.google.com/recaptcha/',
+      'https://www.gstatic.com/recaptcha/',
+    ]);
+    expect(sources(login, 'frame-src')).toEqual([
+      "'self'",
+      'https://www.google.com/recaptcha/',
+      'https://recaptcha.google.com/recaptcha/',
+    ]);
+    expect(sources(login, 'connect-src')).toEqual([
+      ...sources(site, 'connect-src'),
+      'https://www.google.com/recaptcha/',
+      'https://content-firebaseappcheck.googleapis.com',
+    ]);
+    expect(login).not.toMatch(/(^| )\*( |;|$)|https:( |;|$)/);
   });
 
   test('images come only from the site and data: addresses, never blob:', () => {
