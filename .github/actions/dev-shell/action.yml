@@ -26,9 +26,9 @@ runs:
       with:
         path: ${{ runner.temp }}/dev-shell/x86_64-linux.env
         key: dev-shell-x86_64-linux-${{ hashFiles('flake.nix', 'flake.lock', '.github/scripts/dev-shell-env.sh') }}
-    # A miss (a pull request that changes the flake, or main's first run after
-    # such a merge) evaluates the flake once, as CI did before the file, and
-    # writes the same environment file.
+    # A miss (a pull request that changes the flake, or dev-shell-cache.yml on
+    # main after such a merge) evaluates the flake once, as CI did before the
+    # file, and writes the same environment file.
     - name: Generate the dev shell environment
       if: steps.restore.outputs.cache-hit != 'true'
       shell: bash

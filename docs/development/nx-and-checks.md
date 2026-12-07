@@ -119,17 +119,18 @@ These hold for every workflow, job, composite action and CI script under
   reaches only the Nix installer, for Nix's own downloads, and is dropped before
   any repository step or credential uses a token. Jobs that need no Nx call it
   directly (`nx-config`, `title`, the `issue` job of `drift.yml`, the `report`
-  job of `deploy.yml`, `cleanup` in `branch-cleanup.yml`); the
-  `.github/actions/setup-nx` composite calls it, then runs
-  `bun install --frozen-lockfile --ignore-scripts` and, unless `set_shas` is
-  `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`. There is no Nix
-  store cache anywhere; the one cache is the dev shell's environment file
-  ([CI dev shell](#ci-dev-shell)). Nx always runs as `bun --bun nx`, because the
-  `#!/usr/bin/env node` shebang would otherwise pick the `node` preinstalled on
-  runners and developer machines; `--bun` works from any directory
-  (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in `pr-checks.yml` is a
-  safety net only. The `oven/bun` tag in `apps/home/Dockerfile` follows the dev
-  shell's Bun by hand ([home docs](../apps/home.md#checks)).
+  job of `deploy.yml`, `cleanup` in `branch-cleanup.yml`, `warm` in
+  `dev-shell-cache.yml`); the `.github/actions/setup-nx` composite calls it,
+  then runs `bun install --frozen-lockfile --ignore-scripts` and, unless
+  `set_shas` is `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`.
+  There is no Nix store cache anywhere; the one cache is the dev shell's
+  environment file ([CI dev shell](#ci-dev-shell)). Nx always runs as
+  `bun --bun nx`, because the `#!/usr/bin/env node` shebang would otherwise pick
+  the `node` preinstalled on runners and developer machines; `--bun` works from
+  any directory (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in
+  `pr-checks.yml` is a safety net only. The `oven/bun` tag in
+  `apps/home/Dockerfile` follows the dev shell's Bun by hand
+  ([home docs](../apps/home.md#checks)).
 
 ## Outside Nx
 
@@ -260,8 +261,8 @@ entry for it.
    `dev-shell-x86_64-linux-<hash>`, where the hash covers `flake.nix`,
    `flake.lock` and the generator `.github/scripts/dev-shell-env.sh`.
 2. **Generate on a miss.** A miss (a pull request that changes the flake,
-   Dependabot's `flake.lock` updates included, or the first run on `main` after
-   one merges) runs `nix develop` once, as CI did before
+   Dependabot's `flake.lock` updates included, or the warm-up run on `main`
+   after one merges) runs `nix develop` once, as CI did before
    [#371](https://github.com/matabar/matabar/pull/371), and inside it
    `dev-shell-env.sh` writes the file: the exported variables of
    `nix print-dev-env --json .#devShells.x86_64-linux.default` (it says which
@@ -273,9 +274,15 @@ entry for it.
    sets them: the dev shell's `PATH` and `XDG_DATA_DIRS` before the host's,
    every other variable that differs from the host's. The `shellHook` is not run
    on a hit; it repairs git hooks and prunes branches, and does nothing in CI.
-4. **Save, on `main` only.** After a miss on `refs/heads/main` (Deploy on merge,
-   the daily drift run), `actions/cache/save` stores the file under the same
-   key. Pull request runs never save.
+4. **Save, on `main` only.** After a miss on `refs/heads/main`,
+   `actions/cache/save` stores the file under the same key. Pull request runs
+   never save. `dev-shell-cache.yml` makes sure that happens right after a
+   merge: on a push to `main` that changes `flake.nix`, `flake.lock`, the
+   generator, the loader or the composite, its one job (no secret,
+   `contents: read`) only checks out and runs the composite, so the next pull
+   request hits. Deploy cannot be relied on for it, since it loads the dev shell
+   only when `infra/` or the site changed. The daily drift run also saves after
+   an eviction, and the workflow can be run by hand on `main`.
 
 Nothing is committed and nothing needs regenerating by hand, so a Dependabot
 `flake.lock` pull request passes with no human step, and nothing changes on a
@@ -293,4 +300,5 @@ request whose code changes this composite already runs that code). A fork's run
 can never write to `main`'s scope. So the jobs that hold credentials (plan,
 apply, deploy) load only an environment that merged code generated, and the
 loader treats it as data. An entry that is not read for 7 days is evicted; the
-daily drift run reads it, and an evicted entry only costs one miss.
+daily drift run reads it, and an evicted entry costs one miss per job until the
+next run on `main` (drift, Deploy, or `dev-shell-cache.yml` by hand).
