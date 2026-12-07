@@ -1,8 +1,11 @@
 import Link from 'next/link';
 
+import {Button} from '@/components/ui/button';
+
 /**
  * The shadcn Typography class strings (ui.shadcn.com/docs/components/typography),
- * verbatim: shadcn ships no heading or prose component.
+ * verbatim, for what shadcn has no component for (headings, paragraphs, lists,
+ * inline code); links use the stock `Button variant="link"`.
  */
 export function H1({children}: {children: React.ReactNode}) {
   return (
@@ -40,9 +43,7 @@ export function InlineCode({children}: {children: React.ReactNode}) {
   );
 }
 
-const linkClass = 'font-medium text-primary underline underline-offset-4';
-
-/** An internal link in the Typography link style. */
+/** An internal link: the stock shadcn link button. */
 export function TextLink({
   href,
   children,
@@ -51,13 +52,13 @@ export function TextLink({
   children: React.ReactNode;
 }) {
   return (
-    <Link href={href} className={linkClass}>
-      {children}
-    </Link>
+    <Button variant="link" asChild className="h-auto p-0">
+      <Link href={href}>{children}</Link>
+    </Button>
   );
 }
 
-/** An external link in the Typography link style. */
+/** An external link: the stock shadcn link button. */
 export function ExternalLink({
   href,
   children,
@@ -66,8 +67,8 @@ export function ExternalLink({
   children: React.ReactNode;
 }) {
   return (
-    <a href={href} className={linkClass}>
-      {children}
-    </a>
+    <Button variant="link" asChild className="h-auto p-0">
+      <a href={href}>{children}</a>
+    </Button>
   );
 }
