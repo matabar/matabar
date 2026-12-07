@@ -1,7 +1,7 @@
 import type {Metadata} from 'next';
-import Link from 'next/link';
 
 import {Document, documentMetadata} from '@/app/_components/document';
+import {H2, List, P, TextLink} from '@/app/_components/typography';
 
 export const metadata: Metadata = documentMetadata(
   '/terms',
@@ -12,19 +12,19 @@ export const metadata: Metadata = documentMetadata(
 export default function Terms() {
   return (
     <Document title="Terms of use" updated="6 December 2026">
-      <p>
+      <P>
         By using matabar.online or signing in to it, you accept these terms.
-      </p>
+      </P>
 
-      <h2>The service</h2>
-      <p>
+      <H2>The service</H2>
+      <P>
         matabar.online is a personal site. It is provided as it is, free of
         charge, without any guarantee that it is available, correct or fit for a
         purpose, and it may change or stop at any time.
-      </p>
+      </P>
 
-      <h2>Your account</h2>
-      <ul>
+      <H2>Your account</H2>
+      <List>
         <li>
           You sign in with your own Google account. Anyone with a Google account
           may register.
@@ -35,33 +35,33 @@ export default function Terms() {
           An account may be removed if it is used to abuse or attack the site or
           other people.
         </li>
-      </ul>
+      </List>
 
-      <h2>Photos you upload</h2>
-      <p>
+      <H2>Photos you upload</H2>
+      <P>
         A photo you upload as your profile photo must be yours to use: you took
         it or have the right to use it, and showing it is lawful. Only you see
         it on the site.
-      </p>
+      </P>
 
-      <h2>Acceptable use</h2>
-      <p>
+      <H2>Acceptable use</H2>
+      <P>
         Do not try to break, overload or get around the security of the site,
         and do not use it for anything unlawful.
-      </p>
+      </P>
 
-      <h2>Liability</h2>
-      <p>
+      <H2>Liability</H2>
+      <P>
         To the extent the law allows, the site&apos;s operator is not liable for
         any loss from using the site.
-      </p>
+      </P>
 
-      <h2>Privacy and changes</h2>
-      <p>
+      <H2>Privacy and changes</H2>
+      <P>
         What is stored about you is described on the{' '}
-        <Link href="/privacy">privacy page</Link>. These terms may change; the
-        date above shows the latest version.
-      </p>
+        <TextLink href="/privacy">privacy page</TextLink>. These terms may
+        change; the date above shows the latest version.
+      </P>
     </Document>
   );
 }

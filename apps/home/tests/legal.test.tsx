@@ -53,3 +53,11 @@ test('every internal link on the text pages points to an existing route', () => 
     }
   }
 });
+
+test('the text pages carry no hand-written prose styling', () => {
+  for (const html of Object.values(pages)) {
+    expect(html).not.toMatch(/\[&_|text-\[|font-mono opacity/);
+    expect(html).toContain('<h1 class="scroll-m-20');
+    expect(html).toContain('<h2 class="scroll-m-20');
+  }
+});
