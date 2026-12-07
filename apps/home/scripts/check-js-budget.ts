@@ -11,9 +11,10 @@ import {gzipSync} from 'node:zlib';
 
 // Gzipped bytes per page. The floor is React and the Next.js client (about
 // 132 kB, measured December 2026); the site's own client code (theme
-// provider and switch) adds about 5 kB, so a new client component or
-// dependency on these pages shows up here.
-const budget = 145_000;
+// provider, the Radix dropdown menu and avatar behind the theme switch) adds
+// about 51 kB (183 kB measured), so a new client component or dependency on
+// these pages shows up here.
+const budget = 190_000;
 const routes = {
   '/': '(site)',
   '/privacy': '(site)/privacy',

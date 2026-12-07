@@ -13,10 +13,9 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
 ## Layout
 
 - `app/`: the App Router routes and `globals.css` (which imports `theme.css`:
-  Tailwind, the shadcn theme and the page's own animation; both font stacks live
-  in the theme). The root layout wraps the pages in `next-themes`'
-  `ThemeProvider`, which sets the `dark` class on `<html>` from the system
-  preference; the colour tokens live in `app/theme.css` (see
+  Tailwind and the shadcn theme). The root layout wraps the pages in
+  `next-themes`' `ThemeProvider`, which sets the `dark` class on `<html>` from
+  the system preference; the colour tokens live in `app/theme.css` (see
   [Components and theme](#components-and-theme)), and how the planned docs share
   them is this app's decision in [Docs theme and navigation](docs-theme.md).
   Routes: `/` (landing page, rendered per request), `/login`, `/logout`,
@@ -25,11 +24,13 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   self-service deletion, no contact address by design), `/terms` (terms of use).
   The pages above sit in the `app/(site)` route group, whose layout adds the
   shared chrome from `app/_components/site-chrome.tsx`: a skip link, a
-  `<header>` with the `$ matabar.online` mark, **Docs**, a light/dark theme
-  switch and **Sign in** (or, when signed in, the display name linked to
-  `/account`, see [Display names](#display-names)), and a `<footer>` with the
-  privacy and terms links. Every page has one `<main id="main">`, and every
-  header and footer control is at least 44px high. The site says "Sign in" and
+  `<header>` with the `$ matabar.online` mark, **Docs**, a theme menu (the
+  shadcn dark-mode toggle: an icon button that opens **Light**, **Dark** and
+  **System**, set through `next-themes`) and **Sign in** (or, when signed in,
+  the display name linked to `/account`, see [Display names](#display-names)),
+  and a `<footer>` with the privacy and terms links. Every page has one
+  `<main id="main">`, and every header and footer link is at least 44px high
+  (the theme menu button is the stock icon button). The site says "Sign in" and
   "Sign out" throughout; `/docs` sits outside the group with Fumadocs' own
   header. Unknown addresses get the branded `app/not-found.tsx` (status 404,
   `noindex`, the shared chrome through `SiteShell`, links home, to the docs and
@@ -39,8 +40,10 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   layout). Both share `app/_components/status-page.tsx`. `/register` redirects
   to `/login` (a temporary redirect in `next.config.ts`; there is one sign-in
   page, [#185](https://github.com/matabar/matabar/issues/185)). The two text
-  pages share `app/_components/document.tsx`; they are the privacy and terms
-  links of the Google OAuth consent screen
+  pages share `app/_components/document.tsx` (layout classes only) and the
+  shadcn Typography class strings in `app/_components/typography.tsx` (title,
+  date line, headings, paragraphs, lists, inline code, links); they are the
+  privacy and terms links of the Google OAuth consent screen
   ([#67](https://github.com/matabar/matabar/issues/67)).
   `/.well-known/security.txt` and `/api/csp-report` are described under
   [Security headers](#security-headers). `/docs` renders this documentation (see
@@ -79,8 +82,9 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   line may say about an error), and for the security headers
   (`security-headers.ts`, `csp-report.ts`, `security-txt.ts`), and for the docs
   (`docs-source.ts`, `docs-markdown.ts`).
-- `components/ui/`: the shadcn/ui components (`Button`, `Field`, `Input`, `Label`, `Checkbox`, `Card`, `Alert`, `Separator`), added with the
-  shadcn CLI from `components.json`; see
+- `components/ui/`: the shadcn/ui components (`Button`, `Alert`, `Field`,
+  `Input`, `Label`, `Checkbox`, `Card`, `Separator`), added with the shadcn CLI
+  from `components.json`; see
   [Components and theme](#components-and-theme).
 - `source.config.ts`: the Fumadocs MDX configuration for [Docs](#docs).
 - `tests/`: `bun test` tests.
@@ -413,11 +417,13 @@ The profile's photo state is three fields
   one more than the last), so a changed photo has a new address. No profile, a
   deletion marker, a stale session or no photo answer 404. The `img-src` of the
   site policy does not change: the photo is `'self'`.
-- **Shown.** The header shows the photo beside the name (`alt=""`, since the
-  name follows as text), or the initials (the first cluster of the first two
-  words, `aria-hidden`) when there is none; `/account` shows it larger with the
-  [upload form](#uploads) and the two buttons, plain forms that work without
-  JavaScript.
+- **Shown.** The photo and the initials are the shadcn `Avatar` (`AvatarImage`,
+  `AvatarFallback`) at its stock sizes: the header shows the photo beside the
+  name (`alt=""`, since the name follows as text), or the initials (the first
+  cluster of the first two words, `aria-hidden`) when there is none or while the
+  photo loads, because Radix loads the image in the browser; `/account` shows it
+  larger (`size="lg"`) with the [upload form](#uploads) and the two buttons,
+  plain forms that work without JavaScript.
 
 ### Uploads
 
@@ -628,9 +634,10 @@ the date forward.
 
 ## Components and theme
 
-The shadcn/ui components sit in `components/ui/` (the `Button`, the account form components, never
-hand-edited) and are imported as `@/components/ui/<name>`; `lib/utils.ts` holds
-the `cn` helper. A `components.json` lets the shadcn CLI add components: run
+The shadcn/ui components sit in `components/ui/` (`Button`, `Alert` and the
+account form components, never hand-edited) and are imported as
+`@/components/ui/<name>`; `lib/utils.ts` holds the `cn` helper. A
+`components.json` lets the shadcn CLI add components: run
 `bun --bun run shadcn add <component>` from `apps/home`, which runs the `shadcn`
 package the lockfile pins (the theme imports `shadcn/tailwind.css`); review what
 it generates before committing it. The CLI's imports use the `@/` alias this app
@@ -706,15 +713,16 @@ Always run Next.js with `bun --bun` (or through Nx): without `--bun` the
 ## JavaScript budget
 
 The landing, privacy and terms pages are server components. The only client code
-on them is the theme provider and the theme switch of the shared header (the
-sign-in control is a plain link), so what they ship is nearly all React and the
-Next.js client: about 137 kB gzipped in 7 chunks (measured December 2026).
-`scripts/check-js-budget.ts` runs after `next build` in the `build` target and
-fails if any of the three pages exceeds 145 kB gzipped, so a new client
-component or dependency on them is noticed. It adds the route's `rootMainFiles`
-and `entryJSFiles` from the build output; the legacy polyfill chunk is not
-counted because browsers that run modules never fetch it. Change the budget in
-the script when a bigger page is intended.
+on them is the theme provider, the theme menu of the shared header (the shadcn
+`DropdownMenu`, which brings Radix's menu and its popper) and the shadcn
+`Avatar` (the sign-in control is a plain link). They ship React and the Next.js
+client, about 137 kB gzipped in 7 chunks before the menu, and 183 kB in 10
+chunks with it (measured December 2026). `scripts/check-js-budget.ts` runs after
+`next build` in the `build` target and fails if any of the three pages exceeds
+190 kB gzipped, so a new client component or dependency on them is noticed. It
+adds the route's `rootMainFiles` and `entryJSFiles` from the build output; the
+legacy polyfill chunk is not counted because browsers that run modules never
+fetch it. Change the budget in the script when a bigger page is intended.
 
 ## Checks
 
