@@ -67,6 +67,8 @@ render() {
 }
 
 # Arguments: the output file
+# Outputs: creates the file's directory and writes the file; a usage error on
+#   stderr (exit 2) when no file is given
 main() {
   local output="${1:-}"
   if [[ -z "${output}" ]]; then
