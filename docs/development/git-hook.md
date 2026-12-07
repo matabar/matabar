@@ -30,6 +30,19 @@ a commit on a detached HEAD is not blocked:
 bun --bun lefthook install
 ```
 
+Entering the dev shell does that for you and repairs a stale path
+(`.github/scripts/ensure-git-hooks.sh`, called by the `shellHook` in
+`flake.nix`). A repository-local `core.hooksPath` that points at a folder that
+no longer exists (for example `.githooks`, left over from the hand-written hooks
+Lefthook replaced) makes git run no hooks, and Lefthook refuses to install while
+it is set. The shell unsets it in `.git/config`, installs the hooks, and prints
+one line saying so. It also installs them when they are missing. A
+`core.hooksPath` that points at an existing folder, or that is set in a global
+config, is left alone with a warning. It does nothing in CI, inside a git hook
+or before `bun install` has run (it then says to run it), and never fails the
+shell. On a clone that is already broken, re-enter the shell once; by hand,
+`bun --bun lefthook install --reset-hooks-path` does the same.
+
 Claude Code sessions also run three hooks from `.claude/settings.json` (see
 [AI agent conventions](ai-agents.md)). Nothing else is enforced locally. The
 hooks are feedback; CI decides: the `title` job checks the pull request title

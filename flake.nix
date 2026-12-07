@@ -45,6 +45,15 @@
             GIT_CONFIG_COUNT = "1";
             GIT_CONFIG_KEY_0 = "fetch.prune";
             GIT_CONFIG_VALUE_0 = "true";
+            # Repairs a stale core.hooksPath and installs the Lefthook hooks
+            # when they are missing (.github/scripts/ensure-git-hooks.sh); it
+            # warns instead of failing, so entering the shell never breaks.
+            shellHook = ''
+              if root="$(git rev-parse --show-toplevel 2>/dev/null)" \
+                && [ -x "$root/.github/scripts/ensure-git-hooks.sh" ]; then
+                "$root/.github/scripts/ensure-git-hooks.sh" || true
+              fi
+            '';
           };
         });
     };
