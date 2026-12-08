@@ -76,10 +76,10 @@ stays in `AGENTS.md`.
    - The commit messages explain what changed and why in their body when the
      change is more than one line ("Commits"); the checks cover only the first
      line.
-   - Documentation updated in the same pull request: `AGENTS.md`, the root
-     `README.md` and the `docs/` page of each project touched (its README only
-     links there) ("Documentation"); a new root file is added to "Repository
-     Layout"; each fact has one home, linked rather than copied.
+   - Documentation updated in the same pull request: `AGENTS.md`, the repository
+     README (`.github/README.md`) and the `docs/` page of each project touched
+     (its README only links there) ("Documentation"); a new root file is added
+     to "Repository Layout"; each fact has one home, linked rather than copied.
 
 ## Severity
 
