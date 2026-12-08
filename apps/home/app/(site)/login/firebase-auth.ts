@@ -2,11 +2,11 @@
 // (#379). sign-in.tsx passes the browser's pieces (the reCAPTCHA Enterprise
 // provider, the popup resolver); the tests pass fakes and a stubbed fetch.
 //
-// App Check is in monitor-only mode: Identity Platform does not enforce it yet
-// (#380), so nothing here may stop sign-in. If App Check cannot start, Auth
-// starts without it; if a token cannot be fetched, the Auth SDK logs a warning
-// and sends its request with a placeholder token, which an unenforced service
-// accepts.
+// Identity Platform enforces App Check (#380), and it, not this file, decides:
+// nothing here stops sign-in itself. If App Check cannot start, Auth starts
+// without it; if a token cannot be fetched, the Auth SDK logs a warning and
+// sends its request with a placeholder token. Identity Platform rejects both,
+// and the page shows its sign-in error.
 
 import {getApps, initializeApp, type FirebaseOptions} from 'firebase/app';
 import {initializeAppCheck, type AppCheckOptions} from 'firebase/app-check';
@@ -44,8 +44,9 @@ export function firebaseAuthLoader(options: FirebaseAuthOptions): () => Auth {
         isTokenAutoRefreshEnabled: true,
       });
     } catch {
-      // Already started with other options (a hot reload under next dev), or
-      // unable to start: sign-in goes on without App Check while unenforced.
+      // Already started with other options (a hot reload under next dev;
+      // Auth still finds it), or unable to start, in which case Auth starts
+      // without App Check and Identity Platform rejects its requests.
     }
     auth = initializeAuth(app, options.auth);
     return auth;

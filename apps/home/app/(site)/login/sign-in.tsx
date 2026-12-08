@@ -29,9 +29,9 @@ import {
 
 /**
  * Created on first use, once per page load, after App Check with reCAPTCHA
- * Enterprise (monitor-only, #379; see `firebase-auth.ts`). The signed-in user
- * is kept in memory only; a redirect sign-in keeps its pending result in this
- * tab's sessionStorage (first-party, through the helper on matabar.online)
+ * Enterprise (#379, enforced by #380; see `firebase-auth.ts`). The signed-in
+ * user is kept in memory only; a redirect sign-in keeps its pending result in
+ * this tab's sessionStorage (first-party, through the helper on matabar.online)
  * until the page that comes back reads it.
  */
 const getFirebaseAuth = firebaseAuthLoader({

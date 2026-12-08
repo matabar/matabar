@@ -50,7 +50,7 @@ Phase 3 of [#64](https://github.com/matabar/matabar/issues/64)
   `https://matabar.online/*`. It is public by design and is committed in
   `apps/home`. Read it with
   `gcloud services api-keys get-key-string "$(terragrunt output -raw api_key_name)"`.
-- **App Check** for sign-in, in monitor-only mode ([App Check](#app-check)).
+- **App Check** for sign-in, enforced ([App Check](#app-check)).
 
 Prerequisites: the bootstrap change in
 [Sign-in foundation](sign-in-foundation.md), applied by the owner.
@@ -159,10 +159,12 @@ unit manages:
   lets a stolen token be replayed for longer. An hour covers a sign-in visit
   with one exchange.
 - **App Check for Authentication** (`google_firebase_app_check_service_config`
-  for `identitytoolkit.googleapis.com`) with `enforcement_mode = "UNENFORCED"`
-  (`app_check_auth_enforcement_mode`): App Check metrics are collected and no
-  request is rejected. Destroying the resource turns App Check off for the
-  service.
+  for `identitytoolkit.googleapis.com`), whose `enforcement_mode` is the
+  module's `app_check_auth_enforcement_mode`: `UNENFORCED` (the module default)
+  collects App Check metrics and rejects nothing, `ENFORCED` rejects client
+  requests without a valid App Check token. The unit sets `ENFORCED` (see
+  [Enforcement](#enforcement)). Destroying the resource turns App Check off for
+  the service.
 
 What each identity may do (custom roles from
 [Sign-in foundation](sign-in-foundation.md), "App Check prerequisites"): the
@@ -200,3 +202,51 @@ commands. `init.json` on `matabar-online-prod.firebaseapp.com` still answers 404
 started sending App Check tokens with
 [#379](https://github.com/matabar/matabar/issues/379) (see
 [home](../apps/home.md), "Sign-in").
+
+### Enforcement
+
+The last of the four pull requests
+([#380](https://github.com/matabar/matabar/issues/380)) sets
+`app_check_auth_enforcement_mode = "ENFORCED"` in the unit's inputs, right after
+the client ([#379](https://github.com/matabar/matabar/issues/379)) was deployed
+and with no monitoring period: the owner is the only user, so there is no
+traffic to wait for (owner's decision, 2026-12-07). From then on Identity
+Platform rejects the client SDK's requests without a valid App Check token,
+among them `CreateAuthUri` and `SignInWithIdp`, which a Google sign-in uses. The
+server's calls with the runtime service account (`/api/session`, sign-out and
+the account routes) are admin API calls and need no App Check token.
+
+The one unknown is the hosted auth handler (`/__/auth/handler`, proxied from
+`firebaseapp.com`): if its own requests carry no App Check token, enforcement
+rejects them and sign-in fails. A real Google sign-in answers it, which cannot
+be automated, so the owner runs the smoke test below once after the apply.
+
+**Smoke test.** After Deploy applies the change, wait 15 minutes (the time App
+Check enforcement can take to reach the service), then on
+`https://matabar.online`:
+
+1. Sign in with Google in the popup.
+2. Sign out.
+3. Sign in again with **Continue in this tab** (block popups for the site, or
+   close the popup so the page offers it), then sign out.
+
+Record the result on [#380](https://github.com/matabar/matabar/issues/380).
+Account deletion is not tested by deleting the account: its Identity Platform
+calls use the runtime service account, which App Check does not affect.
+
+**Rollback.** If any step fails:
+
+1. Revert the enforcement pull request
+   ([#426](https://github.com/matabar/matabar/pull/426)'s squash commit on
+   `main`, with `git revert`) on a branch named by the convention, for example
+   `bugfix/issue-380-revert-app-check-enforcement`, and open a pull request
+   titled like `fix(infra): stop enforcing app check for sign-in`. It sets the
+   input back to `UNENFORCED` and goes through the normal review and merge flow.
+   Do not use GitHub's "Revert" button: its `revert-<n>-...` branch name and
+   `Revert "..."` title fail the `branch` and `title` jobs, so `ci` stays red.
+2. Deploy applies it after the merge; nothing is changed by hand, in the console
+   or with `gcloud`.
+3. Allow up to 15 minutes for the change to take effect, then sign in again.
+
+Then stop and report on the issue, and find the supported fix (for example a
+handler that sends App Check tokens) before enforcing again.
