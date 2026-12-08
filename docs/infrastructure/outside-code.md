@@ -107,6 +107,15 @@ Rebuilding the project repeats them; the drift plan cannot see them.
   both Apps stay installed on `matabar/matabar` only (decided 2026-12-07). Run
   its `plan` locally to check it for drift (see
   [GitHub repositories](github-repositories.md#the-provider-fork)).
+- **The HSTS preload list entry** for `matabar.online`
+  ([#201](https://github.com/matabar/matabar/issues/201)). The owner decided on
+  2026-12-07 to send `preload` (see
+  [Security headers](../apps/home.md#security-headers), "HSTS preload"). Joining
+  the list is one submission on the web form at
+  [hstspreload.org](https://hstspreload.org/), which has no API and no provider
+  resource; the owner makes it once the header with `preload` is live, and the
+  same page shows the domain's status. Leaving the list is that site's removal
+  form after `preload` is dropped from the header, and takes months.
 - **The creator's `roles/owner`** on the project, granted by Google at creation.
   The member is an email address, which this public repository does not hold. It
   is the break-glass access to everything else. Decided 2026-12-03: it stays the

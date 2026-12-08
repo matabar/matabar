@@ -7,7 +7,8 @@ import {source} from '@/lib/docs-source';
 
 type Props = {params: Promise<{slug?: string[]}>};
 
-// Every page is prerendered at build time; any other /docs path is a 404.
+// The pages are the ones in docs/ at build time; any other /docs path is a
+// 404. They render per request, like every page, for the CSP nonce (#200).
 export const dynamicParams = false;
 
 export function generateStaticParams() {

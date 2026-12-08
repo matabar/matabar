@@ -52,8 +52,8 @@ Owner steps, in order:
 1. Apply the two units with user credentials and read the plans first:
 
    ```bash
-   terragrunt --working-dir infra/live/prod/gcp/europe-west4/projects/matabar-prod/project apply
-   terragrunt --working-dir infra/live/prod/gcp/europe-west4/bootstrap/github-wif apply
+   bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west4/projects/matabar-prod/project apply
+   bun --bun nx run infra:tg -- --working-dir live/prod/gcp/europe-west4/bootstrap/github-wif apply
    ```
 
    Expected plans:
