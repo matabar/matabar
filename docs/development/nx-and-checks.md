@@ -42,25 +42,31 @@ Branch pushes run no checks (they would repeat the pull request's run on the
 same commit), so open a pull request, a draft if it is not ready, to get them. A
 new commit cancels the run for the previous one; so do a title change and a new
 base branch, so the newest run decides `ci`; a body edit runs in its own
-concurrency group, so it never cancels a run that is checking a commit.
-`plan / terragrunt` starts once `changes` and `nx-config` pass, beside the other
-checks rather than after the infra checks, because it is read-only and on the
-critical path. Each check is its own job (`fmt`, `validate`, `tflint`, `trivy`,
-`lint`, `typecheck`, `test`, `build`, `image`, `links`) running
-`nx affected -t <target>`, so a failure shows under its own name and unaffected
-jobs are skipped. `image`, the longest, is the exception: it does not wait for
-`changes` and has no `if`, because `nx affected -t image` finds the affected
-projects itself and runs nothing when none is affected, so it starts at once and
-passes rather than skips. A final `ci` job always runs (`re-actors/alls-green`).
-It fails when any job that ran failed or was cancelled, or when a job that is
-not in its `allowed-skips` was skipped, and passes when the listed jobs were
-skipped. Every job goes in the `needs` of `ci`, and in `allowed-skips` only if
-it may skip; `changes`, `branch` and `nx-config` must run, so they are not
-there. `ci` is the only required status check of the `protect-main` ruleset
-(`required_checks`); never add an individual job name there. Two jobs check the
-conventions without Nx: `title` (the pull request title, see AGENTS.md,
-"Commits") and `branch` (the branch name, AGENTS.md, "Branching"). The
-`nx-config` job runs `check-nx-config.sh` (see
+concurrency group, so it never cancels a run that is checking a commit. A re-run
+of a workflow run (an attempt after the first) runs in a group of its own, so it
+never cancels and is never cancelled: a re-run keeps its run's old check suite,
+while `protect-main` reads `ci` from the newest suite on the head, so a re-run
+that cancelled a newer run would leave that run's failed `ci` in force however
+the re-run ended (#422). To clear a failed `ci` on a head, re-run the newest
+`PR checks` run for that head. `plan / terragrunt` starts once `changes` and
+`nx-config` pass, beside the other checks rather than after the infra checks,
+because it is read-only and on the critical path. Each check is its own job
+(`fmt`, `validate`, `tflint`, `trivy`, `lint`, `typecheck`, `test`, `build`,
+`image`, `links`) running `nx affected -t <target>`, so a failure shows under
+its own name and unaffected jobs are skipped. `image`, the longest, is the
+exception: it does not wait for `changes` and has no `if`, because
+`nx affected -t image` finds the affected projects itself and runs nothing when
+none is affected, so it starts at once and passes rather than skips. A final
+`ci` job always runs (`re-actors/alls-green`). It fails when any job that ran
+failed or was cancelled, or when a job that is not in its `allowed-skips` was
+skipped, and passes when the listed jobs were skipped. Every job goes in the
+`needs` of `ci`, and in `allowed-skips` only if it may skip; `changes`, `branch`
+and `nx-config` must run, so they are not there. `ci` is the only required
+status check of the `protect-main` ruleset (`required_checks`); never add an
+individual job name there. Two jobs check the conventions without Nx: `title`
+(the pull request title, see AGENTS.md, "Commits") and `branch` (the branch
+name, AGENTS.md, "Branching"). The `nx-config` job runs `check-nx-config.sh`
+(see
 [Nx in credentialed jobs](../infrastructure/plan-deploy-drift.md#nx-in-credentialed-jobs),
 rule 5). The `links` job is advisory only: it checks external links in the
 Markdown under `docs/` and the `home` sources, without a build, and a failing
