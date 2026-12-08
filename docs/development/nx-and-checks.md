@@ -294,7 +294,9 @@ entry for it.
    the immediate saver. The scheduled runs on `main` (the `cleanup` job of
    `branch-cleanup.yml` and the daily drift run, both of which load the dev
    shell) are a best-effort backstop only: GitHub may start those runs late or
-   skip some ([Branch cleanup](branch-cleanup.md) has their schedule). The
+   skip some (the cleanup schedule is in [Branch cleanup](branch-cleanup.md),
+   the daily plan in
+   [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md)). The
    workflow can also be run by hand on `main`.
 
 Nothing is committed and nothing needs regenerating by hand, so a Dependabot
@@ -320,5 +322,5 @@ entry, since each hit keeps it in use; scheduled reads of the `cleanup` job of
 `branch-cleanup.yml` are only a backstop, because scheduled runs are best
 effort. If an entry is evicted anyway, the next run on `main` that misses saves
 a new one: a merge that changes the dev shell inputs, a Deploy run on `main`
-(which also loads the dev shell), a scheduled run, or a manual run. Until then
-those jobs miss.
+that changes `infra/` or the site (it then loads the dev shell), a scheduled
+run, or a manual run. Until then those jobs miss.
