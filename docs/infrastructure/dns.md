@@ -7,6 +7,12 @@ and `www` at `ghs.googlehosted.com.` (`cloud-run/www-domain`). Since the cutover
 of [#66](https://github.com/matabar/matabar/issues/66) both names are served by
 Cloud Run.
 
+Every name in this zone must serve HTTPS only: the site sends HSTS with
+`includeSubDomains` and `preload`, so browsers refuse plain HTTP on
+`matabar.online` and on every subdomain, including ones added later
+([Security headers](../apps/home.md#security-headers), "HSTS preload"). A new
+web record points only at something that serves a valid certificate.
+
 The apex TXT record set (`apex_txt`, TTL 300) holds the
 `google-site-verification=` token that makes the apply service account a
 verified owner of `matabar.online` (see
