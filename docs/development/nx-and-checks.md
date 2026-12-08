@@ -321,6 +321,6 @@ already runs. The loader treats the file as data. An entry that is not read for
 entry, since each hit keeps it in use; scheduled reads of the `cleanup` job of
 `branch-cleanup.yml` are only a backstop, because scheduled runs are best
 effort. If an entry is evicted anyway, the next run on `main` that misses saves
-a new one: a merge that changes the dev shell inputs, a Deploy run on `main`
-that changes `infra/` (it then loads the dev shell), a scheduled run, or a
-manual run. Until then those jobs miss.
+a new one: a merge that changes the files `dev-shell-cache.yml` watches, a
+Deploy run on `main` that changes `infra/` (it then loads the dev shell), a
+scheduled run, or a manual run. Until then those jobs miss.
