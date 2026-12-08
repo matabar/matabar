@@ -41,8 +41,9 @@ const firebaseRewrites = [
 ];
 
 // HSTS, CSP (report-only, with framing enforced), Referrer-Policy and
-// Permissions-Policy on every response except the Firebase helper; see
-// lib/security-headers.ts and docs/apps/home.md, "Security headers".
+// Permissions-Policy on every page and route response except the Firebase
+// helper; the redirects above answer without them. See lib/security-headers.ts
+// and docs/apps/home.md, "Security headers".
 const securityHeaderRules = [
   {
     source: SECURITY_HEADERS_SOURCE,
