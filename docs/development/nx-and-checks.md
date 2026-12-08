@@ -290,10 +290,12 @@ entry for it.
    generator, the loader or the composite, its one job (no secret,
    `contents: read`) only checks out and runs the composite, so the next pull
    request hits. Deploy cannot be relied on for it, since it loads the dev shell
-   only when `infra/` or the site changed. Without it the entry would still be
-   saved within the hour: the `cleanup` job of `branch-cleanup.yml` runs hourly
-   on `main` and loads the dev shell (so does the daily drift run). The workflow
-   can also be run by hand on `main`.
+   only when `infra/` or the site changed. `dev-shell-cache.yml` is therefore
+   the immediate saver. The scheduled runs on `main` (the `cleanup` job of
+   `branch-cleanup.yml` and the daily drift run, both of which load the dev
+   shell) are a best-effort backstop only: the hourly cron is a request, and
+   GitHub may start those runs late or skip some. The workflow can also be run
+   by hand on `main`.
 
 Nothing is committed and nothing needs regenerating by hand, so a Dependabot
 `flake.lock` pull request passes with no human step, and nothing changes on a
@@ -313,6 +315,10 @@ plan and apply, the site deploy, drift) load only an environment that merged
 code generated. A pull request's own `plan` job loads `main`'s entry, or on a
 miss what that job generated from the pull request's flake, which is code it
 already runs. The loader treats the file as data. An entry that is not read for
-7 days is evicted, but the hourly `cleanup` job of `branch-cleanup.yml` reads
-it, and it saves a new one after a miss, so an eviction costs at most about an
-hour of misses.
+7 days is evicted. Eviction is prevented in practice because every pull request
+run that hits reads the entry and so keeps it in use, and the scheduled
+`cleanup` job of `branch-cleanup.yml` reads it too. Because scheduled runs are
+best effort, they cannot be relied on to refresh an evicted entry promptly: the
+entry comes back on the next run on `main` that misses and saves (the next
+`dev-shell-cache.yml` run after a merge, or a scheduled or manual run), and
+until then those jobs miss.
