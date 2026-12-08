@@ -1,7 +1,8 @@
-// The security headers of every response of the site (#194, #200).
-// Independent of Next.js, so the tests import it directly: next.config.ts sets
-// the static headers and proxy.ts the Content Security Policy, which carries a
-// fresh nonce on every request.
+// The security headers of every page and route response of the site (#194,
+// #200); the next.config.ts redirects answer without them. Independent of
+// Next.js, so the tests import it directly: next.config.ts sets the static
+// headers and proxy.ts the Content Security Policy, which carries a fresh nonce
+// on every request.
 //
 // The policy is enforced (#200): scripts run only from a tag that carries the
 // request's nonce, or that such a script added ('strict-dynamic'), never from
@@ -143,10 +144,15 @@ export function policyFor(
 export type Header = {key: string; value: string};
 
 /**
- * HSTS is at one week without includeSubDomains or preload; it is raised in
- * steps once the site has served it without trouble (#201).
+ * HSTS for one year, on every subdomain, and eligible for the browsers' preload
+ * list (#201): the minimum hstspreload.org accepts. Every name under
+ * matabar.online must serve HTTPS only for good; see docs/apps/home.md,
+ * "Security headers", before adding a subdomain or lowering this.
  */
-export const HSTS_MAX_AGE_SECONDS = 604_800;
+const HSTS_MAX_AGE_SECONDS = 31_536_000;
+
+/** The Strict-Transport-Security value. */
+export const STRICT_TRANSPORT_SECURITY = `max-age=${HSTS_MAX_AGE_SECONDS}; includeSubDomains; preload`;
 
 /**
  * The static security headers of every response, set by next.config.ts. The
@@ -157,7 +163,7 @@ export function securityHeaders(): Header[] {
   return [
     {
       key: 'Strict-Transport-Security',
-      value: `max-age=${HSTS_MAX_AGE_SECONDS}`,
+      value: STRICT_TRANSPORT_SECURITY,
     },
     {key: 'Reporting-Endpoints', value: `${REPORT_GROUP}="${CSP_REPORT_PATH}"`},
     {key: 'X-Frame-Options', value: 'DENY'},
@@ -176,6 +182,7 @@ export function securityHeaders(): Header[] {
  * helper under /__/auth/, which is Firebase's own page proxied from
  * firebaseapp.com. It is framed by /login (/__/auth/iframe) and loads Google
  * scripts the site policy does not list, so it keeps Firebase's headers.
- * HSTS still reaches the whole host from every other response.
+ * HSTS still reaches the whole host from every other page and route response
+ * (the next.config.ts redirects answer before headers() applies).
  */
 export const SECURITY_HEADERS_SOURCE = '/:path((?!__/auth/).*)';
