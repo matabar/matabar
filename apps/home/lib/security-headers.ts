@@ -1,5 +1,6 @@
-// The security headers of every response of the site (#194), set by
-// next.config.ts. Independent of Next.js, so the tests import it directly.
+// The security headers of every page and route response of the site (#194),
+// set by next.config.ts; its own redirects answer without them. Independent of
+// Next.js, so the tests import it directly.
 //
 // The Content Security Policy is report-only for now: browsers send what it
 // would block to /api/csp-report (lib/csp-report.ts) and block nothing. Only
@@ -107,10 +108,15 @@ export function reportOnlyPolicy(
 export type Header = {key: string; value: string};
 
 /**
- * HSTS is at one week without includeSubDomains or preload; it is raised in
- * steps once the site has served it without trouble (#201).
+ * HSTS for one year, on every subdomain, and eligible for the browsers' preload
+ * list (#201): the minimum hstspreload.org accepts. Every name under
+ * matabar.online must serve HTTPS only for good; see docs/apps/home.md,
+ * "Security headers", before adding a subdomain or lowering this.
  */
-export const HSTS_MAX_AGE_SECONDS = 604_800;
+const HSTS_MAX_AGE_SECONDS = 31_536_000;
+
+/** The Strict-Transport-Security value. */
+export const STRICT_TRANSPORT_SECURITY = `max-age=${HSTS_MAX_AGE_SECONDS}; includeSubDomains; preload`;
 
 /** Every security header of a page response. */
 export function securityHeaders(
@@ -119,7 +125,7 @@ export function securityHeaders(
   return [
     {
       key: 'Strict-Transport-Security',
-      value: `max-age=${HSTS_MAX_AGE_SECONDS}`,
+      value: STRICT_TRANSPORT_SECURITY,
     },
     {
       key: 'Content-Security-Policy',
@@ -146,7 +152,8 @@ export function securityHeaders(
  * helper under /__/auth/, which is Firebase's own page proxied from
  * firebaseapp.com. It is framed by /login (/__/auth/iframe) and loads Google
  * scripts the site policy does not list, so it keeps Firebase's headers.
- * HSTS still reaches the whole host from every other response.
+ * HSTS still reaches the whole host from every other page and route response
+ * (the next.config.ts redirects answer before headers() applies).
  */
 export const SECURITY_HEADERS_SOURCE = '/:path((?!__/auth/).*)';
 
