@@ -290,8 +290,8 @@ entry for it.
    generator, the loader or the composite, its one job (no secret,
    `contents: read`) only checks out and runs the composite, so the next pull
    request hits. Deploy cannot be relied on for it, since it loads the dev shell
-   only when `infra/` or the site changed. `dev-shell-cache.yml` is therefore
-   the immediate saver. The scheduled runs on `main` (the `cleanup` job of
+   only when `infra/` changed. `dev-shell-cache.yml` is therefore the immediate
+   saver. The scheduled runs on `main` (the `cleanup` job of
    `branch-cleanup.yml` and the daily drift run, both of which load the dev
    shell) are a best-effort backstop only: GitHub may start those runs late or
    skip some (the cleanup schedule is in [Branch cleanup](branch-cleanup.md),
@@ -322,5 +322,5 @@ entry, since each hit keeps it in use; scheduled reads of the `cleanup` job of
 `branch-cleanup.yml` are only a backstop, because scheduled runs are best
 effort. If an entry is evicted anyway, the next run on `main` that misses saves
 a new one: a merge that changes the dev shell inputs, a Deploy run on `main`
-that changes `infra/` or the site (it then loads the dev shell), a scheduled
-run, or a manual run. Until then those jobs miss.
+that changes `infra/` (it then loads the dev shell), a scheduled run, or a
+manual run. Until then those jobs miss.
