@@ -22,6 +22,11 @@ const REPORT_GROUP = 'csp';
  * the Firebase sign-in on /login needs: the SDK loads Google's iframe library
  * from apis.google.com, calls the Identity Toolkit and Secure Token APIs, and
  * frames its helper at /__/auth/iframe on our own domain (frame-src 'self').
+ * App Check with reCAPTCHA Enterprise (#379) adds the reCAPTCHA scripts, frames
+ * and calls, under the `/recaptcha/` paths Google's reCAPTCHA FAQ names, and
+ * the App Check token exchange. They are in every page's policy, not only
+ * /login's: links into /login are client-side navigations, after which the
+ * document keeps the policy of the page it was loaded as.
  * 'unsafe-inline' for scripts is needed by Next.js's inline bootstrap scripts
  * on prerendered pages, which cannot carry a per-request nonce. Framing rules
  * live only in `enforcedDirectives`: browsers ignore frame-ancestors in a
@@ -30,7 +35,13 @@ const REPORT_GROUP = 'csp';
  */
 export const siteDirectives: CspDirectives = {
   'default-src': ["'self'"],
-  'script-src': ["'self'", "'unsafe-inline'", 'https://apis.google.com'],
+  'script-src': [
+    "'self'",
+    "'unsafe-inline'",
+    'https://apis.google.com',
+    'https://www.google.com/recaptcha/',
+    'https://www.gstatic.com/recaptcha/',
+  ],
   'style-src': ["'self'", "'unsafe-inline'"],
   'img-src': ["'self'", 'data:'],
   'font-src': ["'self'"],
@@ -38,8 +49,14 @@ export const siteDirectives: CspDirectives = {
     "'self'",
     'https://identitytoolkit.googleapis.com',
     'https://securetoken.googleapis.com',
+    'https://www.google.com/recaptcha/',
+    'https://content-firebaseappcheck.googleapis.com',
   ],
-  'frame-src': ["'self'"],
+  'frame-src': [
+    "'self'",
+    'https://www.google.com/recaptcha/',
+    'https://recaptcha.google.com/recaptcha/',
+  ],
   'object-src': ["'none'"],
   'base-uri': ["'self'"],
   // Forms post only to this site; /api/logout returns to matabar.online alone.

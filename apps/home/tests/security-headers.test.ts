@@ -44,15 +44,27 @@ describe('security headers', () => {
     expect(header('Reporting-Endpoints')).toBe(`csp="${CSP_REPORT_PATH}"`);
   });
 
-  test('the policy allows the Firebase sign-in and nothing else outside the site', () => {
+  test('the policy allows the Firebase sign-in with App Check and nothing else outside the site', () => {
     const policy = reportOnlyPolicy();
-    expect(sources(policy, 'script-src')).toContain('https://apis.google.com');
+    expect(sources(policy, 'script-src')).toEqual([
+      "'self'",
+      "'unsafe-inline'",
+      'https://apis.google.com',
+      'https://www.google.com/recaptcha/',
+      'https://www.gstatic.com/recaptcha/',
+    ]);
     expect(sources(policy, 'connect-src')).toEqual([
       "'self'",
       'https://identitytoolkit.googleapis.com',
       'https://securetoken.googleapis.com',
+      'https://www.google.com/recaptcha/',
+      'https://content-firebaseappcheck.googleapis.com',
     ]);
-    expect(sources(policy, 'frame-src')).toEqual(["'self'"]);
+    expect(sources(policy, 'frame-src')).toEqual([
+      "'self'",
+      'https://www.google.com/recaptcha/',
+      'https://recaptcha.google.com/recaptcha/',
+    ]);
     expect(sources(policy, 'script-src')).not.toContain("'unsafe-eval'");
     expect(policy).not.toMatch(/(^| )\*( |;|$)|https:( |;|$)/);
   });
