@@ -44,9 +44,9 @@ export function firebaseAuthLoader(options: FirebaseAuthOptions): () => Auth {
         isTokenAutoRefreshEnabled: true,
       });
     } catch {
-      // Already started with other options (a hot reload under next dev), or
-      // unable to start: Auth starts without App Check, and Identity Platform
-      // rejects its requests.
+      // Already started with other options (a hot reload under next dev;
+      // Auth still finds it), or unable to start, in which case Auth starts
+      // without App Check and Identity Platform rejects its requests.
     }
     auth = initializeAuth(app, options.auth);
     return auth;
