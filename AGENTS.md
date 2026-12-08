@@ -98,6 +98,9 @@ mistake made twice is added here in the same pull request that fixes it):
   by parsing its usual forms and missed bypasses in review: parse its options as
   its own getopt does and test each form
   (`docs/infrastructure/approval-gate.md`, "Lessons").
+- Docs and comments said to run `infra:tg` "from `infra/`" or "from this
+  directory" (#405): run it from the repository root like every Nx target; only
+  its `--working-dir` path is relative to `infra/`.
 - `gh pr view`, `gh pr checks` and `gh issue` fail with GraphQL 403 in Claude
   Code sessions, so a subagent or session that reads a pull request with them
   stops early: read the pull request and its head through REST,
@@ -277,11 +280,14 @@ files are never read or committed, and what stays out of a public repository.
 - **Apply Order**: The bootstrap units come first, in this order: project,
   tfstate, github-wif (local state, applied by the owner). Every other unit uses
   GCS state, takes its order from its `dependencies` block (add one where a unit
-  needs another), and is applied by the Deploy workflow after merge.
-  `github-wif` is excluded from CI `plan` and `apply`. The owner applies the
-  bootstrap tier locally (`bun --bun nx run infra:bootstrap-apply`, or
-  `infra:tg` for one unit); never from a cloud agent. Details:
-  `docs/infrastructure/bootstrap.md`.
+  needs another), and is applied by the Deploy workflow after merge, except
+  `github/terraform-provider-github` (GCS state, owner-applied with `infra:tg`:
+  an App token cannot fork into a personal account). It and `github-wif` are
+  excluded from CI `plan` and `apply`. The owner applies the bootstrap tier
+  locally (`bun --bun nx run infra:bootstrap-apply`, or `infra:tg` for one
+  unit); never from a cloud agent. Details: `docs/infrastructure/bootstrap.md`,
+  and for the fork `docs/infrastructure/github-repositories.md` ("The provider
+  fork").
 - **Approval gate**: An agent never applies, destroys, imports or changes state,
   cloud settings or GitHub settings on its own. Locally those commands go
   through the owner's explicit approval: the `approval-gate.ts` Claude Code hook
