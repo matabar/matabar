@@ -116,7 +116,7 @@ test('App Check starts once, and Identity Platform requests carry its token', as
   for (const request of seen) expect(request.appCheck).toBe('app-check-token');
 });
 
-test('a failed App Check token leaves the decision to Identity Platform', async () => {
+test('a failed App Check token is left to Identity Platform', async () => {
   const getAuth = loader(
     () =>
       new CustomProvider({
