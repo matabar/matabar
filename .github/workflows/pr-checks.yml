@@ -24,8 +24,12 @@ env:
 # edit) runs in its own group: it checks the same commit, title and base, so
 # it never cancels the commit's run, and a later body edit cancels an earlier
 # one's run.
+# A re-run keeps its old check suite, but `protect-main` reads `ci` from the
+# newest suite on the head (#422). So a re-run gets a group of its own: if it
+# joined the shared group, it would cancel a newer run, whose `ci` then fails
+# and blocks the merge however the re-run ends.
 concurrency:
-  group: pr-checks-${{ github.ref }}-${{ github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base && 'body' || 'code' }}
+  group: ${{ github.run_attempt != '1' && format('pr-checks-rerun-{0}', github.run_id) || format('pr-checks-{0}-{1}', github.ref, github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base && 'body' || 'code') }}
   cancel-in-progress: true
 
 jobs:
