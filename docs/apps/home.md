@@ -603,7 +603,7 @@ it changes per request (also left off the build's static files under
 
 **Scripts and the nonce.** Issue #200 left three choices for scripts: keep
 `'unsafe-inline'`, use hashes, or use a nonce. The owner chose the nonce
-([decision](https://github.com/matabar/matabar/issues/200#issuecomment-7495533472)):
+([decision](https://github.com/matabar/matabar/issues/200#issuecomment-7507539026)):
 `'unsafe-inline'` would let any injected inline script run, and hashes cannot
 cover the inline scripts Next.js writes with each render's data. The cost is
 that every page renders per request (below), which only changed `/docs`.
