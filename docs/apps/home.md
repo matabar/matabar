@@ -627,7 +627,7 @@ it changes per request (also left off the build's static files under
 
 **Scripts and the nonce.** Issue #200 asked whether to use nonces or keep
 `'unsafe-inline'` (hashes being the other way it names). The owner chose nonces
-([recorded on #200](https://github.com/matabar/matabar/issues/200#issuecomment-7495533472))
+([the owner's words](https://github.com/matabar/matabar/issues/200#issuecomment-7508055185))
 and waived the week of report-only logs
 ([the owner's words](https://github.com/matabar/matabar/issues/200#issuecomment-7507539026)):
 `'unsafe-inline'` would let any injected inline script run, and hashes cannot
