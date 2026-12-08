@@ -6,7 +6,11 @@ only when `infra` is affected (Nx decides: see
 are `infra` targets in `infra/project.json`, run with
 `bun --bun nx run infra:<target>`). Otherwise they report as skipped, which
 counts as passing. Validate uses `-backend=false` and the committed provider
-lock. `plan` uses Workload Identity and does not lock state.
+lock, and needs no credentials. Its `validate` step runs with `--no-auto-init`:
+when a module changes, Terragrunt marks the unit's existing `.terragrunt-cache`
+as needing init, the `init -backend=false` step does not clear that mark, and an
+auto-init would then run a full `tofu init` against the GCS backend (#417).
+`plan` uses Workload Identity and does not lock state.
 
 **Unit selection** is Terragrunt's own Git filter, set by the workflow as
 `TG_FILTER=...[<base>...HEAD]`: the units that changed between the base revision

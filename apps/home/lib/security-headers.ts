@@ -1,5 +1,6 @@
-// The security headers of every response of the site (#194), set by
-// next.config.ts. Independent of Next.js, so the tests import it directly.
+// The security headers of every page and route response of the site (#194),
+// set by next.config.ts; its own redirects answer without them. Independent of
+// Next.js, so the tests import it directly.
 //
 // The Content Security Policy is report-only for now: browsers send what it
 // would block to /api/csp-report (lib/csp-report.ts) and block nothing. Only
@@ -21,6 +22,11 @@ const REPORT_GROUP = 'csp';
  * the Firebase sign-in on /login needs: the SDK loads Google's iframe library
  * from apis.google.com, calls the Identity Toolkit and Secure Token APIs, and
  * frames its helper at /__/auth/iframe on our own domain (frame-src 'self').
+ * App Check with reCAPTCHA Enterprise (#379) adds the reCAPTCHA scripts, frames
+ * and calls, under the `/recaptcha/` paths Google's reCAPTCHA FAQ names, and
+ * the App Check token exchange. They are in every page's policy, not only
+ * /login's: links into /login are client-side navigations, after which the
+ * document keeps the policy of the page it was loaded as.
  * 'unsafe-inline' for scripts is needed by Next.js's inline bootstrap scripts
  * on prerendered pages, which cannot carry a per-request nonce. Framing rules
  * live only in `enforcedDirectives`: browsers ignore frame-ancestors in a
@@ -29,7 +35,13 @@ const REPORT_GROUP = 'csp';
  */
 export const siteDirectives: CspDirectives = {
   'default-src': ["'self'"],
-  'script-src': ["'self'", "'unsafe-inline'", 'https://apis.google.com'],
+  'script-src': [
+    "'self'",
+    "'unsafe-inline'",
+    'https://apis.google.com',
+    'https://www.google.com/recaptcha/',
+    'https://www.gstatic.com/recaptcha/',
+  ],
   'style-src': ["'self'", "'unsafe-inline'"],
   'img-src': ["'self'", 'data:'],
   'font-src': ["'self'"],
@@ -37,8 +49,14 @@ export const siteDirectives: CspDirectives = {
     "'self'",
     'https://identitytoolkit.googleapis.com',
     'https://securetoken.googleapis.com',
+    'https://www.google.com/recaptcha/',
+    'https://content-firebaseappcheck.googleapis.com',
   ],
-  'frame-src': ["'self'"],
+  'frame-src': [
+    "'self'",
+    'https://www.google.com/recaptcha/',
+    'https://recaptcha.google.com/recaptcha/',
+  ],
   'object-src': ["'none'"],
   'base-uri': ["'self'"],
   // Forms post only to this site; /api/logout returns to matabar.online alone.
@@ -107,10 +125,15 @@ export function reportOnlyPolicy(
 export type Header = {key: string; value: string};
 
 /**
- * HSTS is at one week without includeSubDomains or preload; it is raised in
- * steps once the site has served it without trouble (#201).
+ * HSTS for one year, on every subdomain, and eligible for the browsers' preload
+ * list (#201): the minimum hstspreload.org accepts. Every name under
+ * matabar.online must serve HTTPS only for good; see docs/apps/home.md,
+ * "Security headers", before adding a subdomain or lowering this.
  */
-export const HSTS_MAX_AGE_SECONDS = 604_800;
+const HSTS_MAX_AGE_SECONDS = 31_536_000;
+
+/** The Strict-Transport-Security value. */
+export const STRICT_TRANSPORT_SECURITY = `max-age=${HSTS_MAX_AGE_SECONDS}; includeSubDomains; preload`;
 
 /** Every security header of a page response. */
 export function securityHeaders(
@@ -119,7 +142,7 @@ export function securityHeaders(
   return [
     {
       key: 'Strict-Transport-Security',
-      value: `max-age=${HSTS_MAX_AGE_SECONDS}`,
+      value: STRICT_TRANSPORT_SECURITY,
     },
     {
       key: 'Content-Security-Policy',
@@ -146,7 +169,8 @@ export function securityHeaders(
  * helper under /__/auth/, which is Firebase's own page proxied from
  * firebaseapp.com. It is framed by /login (/__/auth/iframe) and loads Google
  * scripts the site policy does not list, so it keeps Firebase's headers.
- * HSTS still reaches the whole host from every other response.
+ * HSTS still reaches the whole host from every other page and route response
+ * (the next.config.ts redirects answer before headers() applies).
  */
 export const SECURITY_HEADERS_SOURCE = '/:path((?!__/auth/).*)';
 

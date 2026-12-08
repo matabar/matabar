@@ -11,7 +11,16 @@ caching is local only (`.nx/`, gitignored).
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
 | `infra`                      | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only, refuses `CI=true`); `bootstrap-plan`, `bootstrap-apply` (the bootstrap units in apply order, local only, refuse `CI=true`)                     | `type:infra`, `scope:platform` |
 | `home`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network), `shadcn-refresh` (re-adds the shadcn components and records their hashes, needs the registry) | `type:app`, `scope:home`       |
-| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2); `fmt-fix` (all in place)                                                                           | `type:repo`, `scope:repo`      |
+| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2, and the guard that fails on a root `README.md`); `fmt-fix` (all in place)                           | `type:repo`, `scope:repo`      |
+
+**Every check target declares `inputs`.** `nx affected -t <target>` selects a
+project only when a changed file is one of the target's inputs, and a target
+with no `inputs` sees only the project's own files, not the shared inputs above.
+The infra `validate`, `tflint` and `trivy` targets therefore declare
+`"inputs": ["default"]`, as `fmt` does, so a change to CI config, `flake.nix` or
+`flake.lock` selects them locally as it does in CI (#395). Check a new target
+with `bun --bun nx show projects --affected -t <target>` after touching a file
+under `.github/scripts/`.
 
 **Affected detection.** A project is affected when a changed file is in its
 root, or is a shared input: `flake.nix`, `flake.lock`, `.github/workflows`,

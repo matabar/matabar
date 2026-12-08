@@ -190,3 +190,13 @@ gcloud services api-keys list --project=matabar-online-prod
 
 `init.json` must answer 404 or name `home-web`'s key string, and `home-web` must
 be the only key; anything else is handled as in the second-key check above.
+
+App Check web app check, result (2026-12-07): after Deploy applied the web app
+([PR 394](https://github.com/matabar/matabar/pull/394)), the owner ran both
+commands. `init.json` on `matabar-online-prod.firebaseapp.com` still answers 404
+(Firebase Hosting's "Site Not Found"), so it serves no key.
+`gcloud services api-keys list --project=matabar-online-prod` lists only
+`home-web` (created 2026-12-02). Nothing needed handling. The sign-in page
+started sending App Check tokens with
+[#379](https://github.com/matabar/matabar/issues/379) (see
+[home](../apps/home.md), "Sign-in").

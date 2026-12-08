@@ -9,13 +9,13 @@ import {
 import {
   contentSecurityPolicy,
   CSP_REPORT_PATH,
-  HSTS_MAX_AGE_SECONDS,
   PHOTO_PATH,
   photoHeaders,
   reportOnlyPolicy,
   SECURITY_HEADERS_SOURCE,
   securityHeaders,
   siteDirectives,
+  STRICT_TRANSPORT_SECURITY,
 } from '../lib/security-headers';
 import {SECURITY_CONTACT, securityTxt} from '../lib/security-txt';
 
@@ -44,15 +44,27 @@ describe('security headers', () => {
     expect(header('Reporting-Endpoints')).toBe(`csp="${CSP_REPORT_PATH}"`);
   });
 
-  test('the policy allows the Firebase sign-in and nothing else outside the site', () => {
+  test('the policy allows the Firebase sign-in with App Check and nothing else outside the site', () => {
     const policy = reportOnlyPolicy();
-    expect(sources(policy, 'script-src')).toContain('https://apis.google.com');
+    expect(sources(policy, 'script-src')).toEqual([
+      "'self'",
+      "'unsafe-inline'",
+      'https://apis.google.com',
+      'https://www.google.com/recaptcha/',
+      'https://www.gstatic.com/recaptcha/',
+    ]);
     expect(sources(policy, 'connect-src')).toEqual([
       "'self'",
       'https://identitytoolkit.googleapis.com',
       'https://securetoken.googleapis.com',
+      'https://www.google.com/recaptcha/',
+      'https://content-firebaseappcheck.googleapis.com',
     ]);
-    expect(sources(policy, 'frame-src')).toEqual(["'self'"]);
+    expect(sources(policy, 'frame-src')).toEqual([
+      "'self'",
+      'https://www.google.com/recaptcha/',
+      'https://recaptcha.google.com/recaptcha/',
+    ]);
     expect(sources(policy, 'script-src')).not.toContain("'unsafe-eval'");
     expect(policy).not.toMatch(/(^| )\*( |;|$)|https:( |;|$)/);
   });
@@ -89,14 +101,14 @@ describe('security headers', () => {
     expect(sources(policy, 'default-src')).toEqual(["'self'"]);
   });
 
-  test('HSTS max-age is one week', () => {
-    expect(header('Strict-Transport-Security')).toBe('max-age=604800');
+  test('HSTS meets the preload list: one year, subdomains and preload', () => {
+    expect(header('Strict-Transport-Security')).toBe(
+      'max-age=31536000; includeSubDomains; preload',
+    );
   });
 
   test('HSTS, Referrer-Policy, Permissions-Policy and nosniff are set', () => {
-    expect(header('Strict-Transport-Security')).toBe(
-      `max-age=${HSTS_MAX_AGE_SECONDS}`,
-    );
+    expect(header('Strict-Transport-Security')).toBe(STRICT_TRANSPORT_SECURITY);
     expect(header('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(header('Permissions-Policy')).toContain('camera=()');
     expect(header('X-Content-Type-Options')).toBe('nosniff');
