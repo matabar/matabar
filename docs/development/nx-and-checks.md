@@ -293,9 +293,9 @@ entry for it.
    only when `infra/` or the site changed. `dev-shell-cache.yml` is therefore
    the immediate saver. The scheduled runs on `main` (the `cleanup` job of
    `branch-cleanup.yml` and the daily drift run, both of which load the dev
-   shell) are a best-effort backstop only: the hourly cron is a request, and
-   GitHub may start those runs late or skip some. The workflow can also be run
-   by hand on `main`.
+   shell) are a best-effort backstop only: GitHub may start those runs late or
+   skip some ([Branch cleanup](branch-cleanup.md) has their schedule). The
+   workflow can also be run by hand on `main`.
 
 Nothing is committed and nothing needs regenerating by hand, so a Dependabot
 `flake.lock` pull request passes with no human step, and nothing changes on a
@@ -315,10 +315,10 @@ plan and apply, the site deploy, drift) load only an environment that merged
 code generated. A pull request's own `plan` job loads `main`'s entry, or on a
 miss what that job generated from the pull request's flake, which is code it
 already runs. The loader treats the file as data. An entry that is not read for
-7 days is evicted. Eviction is prevented in practice because every pull request
-run that hits reads the entry and so keeps it in use, and the scheduled
-`cleanup` job of `branch-cleanup.yml` reads it too. Because scheduled runs are
-best effort, they cannot be relied on to refresh an evicted entry promptly: the
-entry comes back on the next run on `main` that misses and saves (the next
-`dev-shell-cache.yml` run after a merge, or a scheduled or manual run), and
-until then those jobs miss.
+7 days is evicted. Eviction is unlikely while pull request runs keep reading the
+entry, since each hit keeps it in use; scheduled reads of the `cleanup` job of
+`branch-cleanup.yml` are only a backstop, because scheduled runs are best
+effort. If an entry is evicted anyway, the next run on `main` that misses saves
+a new one: a merge that changes the dev shell inputs, a Deploy run on `main`
+(which also loads the dev shell), a scheduled run, or a manual run. Until then
+those jobs miss.
