@@ -18,12 +18,13 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
   the system preference; the colour tokens live in `app/theme.css` (see
   [Components and theme](#components-and-theme)), and how the planned docs share
   them is this app's decision in [Docs theme and navigation](docs-theme.md).
-  Routes: `/` (landing page, rendered per request), `/login`, `/logout`,
-  `/account` and `/account/welcome`, the API routes under `app/api/` (see
-  [Sign-in](#sign-in)), `/privacy` (what sign-in stores, the one session cookie,
-  self-service deletion, no contact address by design), `/terms` (terms of use).
-  The pages above sit in the `app/(site)` route group, whose layout adds the
-  shared chrome from `app/_components/site-chrome.tsx`: a skip link, a
+  Routes (every page is rendered per request, see
+  [Security headers](#security-headers)): `/` (landing page), `/login`,
+  `/logout`, `/account` and `/account/welcome`, the API routes under `app/api/`
+  (see [Sign-in](#sign-in)), `/privacy` (what sign-in stores, the one session
+  cookie, self-service deletion, no contact address by design), `/terms` (terms
+  of use). The pages above sit in the `app/(site)` route group, whose layout
+  adds the shared chrome from `app/_components/site-chrome.tsx`: a skip link, a
   `<header>` with the plain `matabar.online` link, **Docs**, a theme menu (the
   shadcn dark-mode toggle: an icon button that opens **Light**, **Dark** and
   **System**, set through `next-themes`) and **Sign in** (or, when signed in,
@@ -96,11 +97,14 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
 - `next.config.ts`: `output: "standalone"`, a permanent redirect from
   `www.matabar.online` to the apex (host match, path and query kept;
   `image-smoke.sh` checks it), the `/__/auth/*` proxy to Firebase (see
-  [Sign-in](#sign-in)), the security headers (see
+  [Sign-in](#sign-in)), the static security headers (see
   [Security headers](#security-headers)), Next.js image optimisation off (the
   pages have no images to optimise; `lib/photos` uses `sharp` directly), wrapped
   by Fumadocs MDX's `createMDX`. `typescript.ignoreBuildErrors` is on because
   `typecheck` is the one type check (see [Checks](#checks)).
+- `proxy.ts`: the Next.js proxy (formerly middleware); it sets the Content
+  Security Policy with a fresh nonce on every request (see
+  [Security headers](#security-headers)).
 - `Dockerfile`: two Bun stages (`oven/bun:1.4.4-slim`, the same Bun as the dev
   shell, which `flake.lock` pins); the build context is the repository root. The
   image listens on `PORT` (8080) and runs as the non-root `bun` user.
@@ -437,13 +441,13 @@ The profile's photo state is three fields
   and checks the profile's `sessionsValidSince`, like the header, then serves
   the owner's own `photos/{uid}` (no uid in the address, so nobody else's) as
   `image/webp` with `nosniff`, `Content-Security-Policy: default-src 'none'`
-  (with `frame-ancestors 'none'`; set by a second `headers` entry in
-  `next.config.ts`, because Next.js applies config headers over a route's own)
-  and `Cache-Control: private`: a year and `immutable` when `v` is the stored
-  version, `no-cache` otherwise. A new version is the time in milliseconds (or
-  one more than the last), so a changed photo has a new address. No profile, a
-  deletion marker, a stale session or no photo answer 404. The `img-src` of the
-  site policy does not change: the photo is `'self'`.
+  (with `frame-ancestors 'none'`; set by `proxy.ts`, see
+  [Security headers](#security-headers)) and `Cache-Control: private`: a year
+  and `immutable` when `v` is the stored version, `no-cache` otherwise. A new
+  version is the time in milliseconds (or one more than the last), so a changed
+  photo has a new address. No profile, a deletion marker, a stale session or no
+  photo answer 404. The `img-src` of the site policy does not change: the photo
+  is `'self'`.
 - **Shown.** The photo and the initials are the shadcn `Avatar` (`AvatarImage`,
   `AvatarFallback`) at its stock sizes: the header shows the photo beside the
   name (`alt=""`, since the name follows as text), or the initials (the first
@@ -597,38 +601,63 @@ which also drops the browser's cached copy of the photo.
 
 Every response except the Firebase helper under `/__/auth/` and the redirects in
 `next.config.ts` (see "HSTS preload" below) carries these headers
-([#194](https://github.com/matabar/matabar/issues/194)), set in `next.config.ts`
-from `lib/security-headers.ts`:
+([#194](https://github.com/matabar/matabar/issues/194)), built in
+`lib/security-headers.ts`: the Content Security Policy from `proxy.ts`, because
+it changes per request (also left off the build's static files under
+`/_next/static/`), and the rest from `next.config.ts`:
 
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`: one
   year, on every subdomain, and eligible for the browsers' HSTS preload list
   ([#201](https://github.com/matabar/matabar/issues/201)); see "HSTS preload"
   below.
-- `Content-Security-Policy-Report-Only`: the policy the site is meant to
-  enforce. Besides `'self'` it allows only what the Firebase sign-in on `/login`
-  needs: scripts from `https://apis.google.com`, calls to the Identity Toolkit
-  and Secure Token APIs, frames from `'self'` (the helper iframe at
-  `/__/auth/iframe`), and App Check with reCAPTCHA (see "App Check and
-  reCAPTCHA" below). `script-src` keeps `'unsafe-inline'` because Next.js puts
-  inline bootstrap scripts in prerendered pages, which cannot carry a
-  per-request nonce (and the theme script below). Browsers block nothing in
-  report-only mode and post what the policy would block to `/api/csp-report`,
-  named by `report-uri` and by `report-to csp` with
-  `Reporting-Endpoints: csp="/api/csp-report"`; enforcing it is
-  [#200](https://github.com/matabar/matabar/issues/200).
-- `Content-Security-Policy` with only `frame-ancestors 'none'`,
-  `object-src 'none'` and `base-uri 'self'`, and `X-Frame-Options: DENY`:
-  enforced, because report-only mode ignores `frame-ancestors` (so the
-  report-only policy leaves it out, which also avoids a console error); no page
-  may be framed (clickjacking).
+- `Content-Security-Policy`, enforced
+  ([#200](https://github.com/matabar/matabar/issues/200)). Besides `'self'` it
+  allows only what the Firebase sign-in on `/login` needs: scripts from
+  `https://apis.google.com`, calls to the Identity Toolkit and Secure Token
+  APIs, frames from `'self'` (the helper iframe at `/__/auth/iframe`), and App
+  Check with reCAPTCHA (see "App Check and reCAPTCHA" below).
+  `frame-ancestors 'none'` (with `X-Frame-Options: DENY`) means no page may be
+  framed; the policy also sets `object-src 'none'`, `base-uri 'self'` and
+  `form-action 'self'`. Violations go to `/api/csp-report`, named by
+  `report-uri` and by `report-to csp` with
+  `Reporting-Endpoints: csp="/api/csp-report"`.
 - `Referrer-Policy: strict-origin-when-cross-origin`,
   `X-Content-Type-Options: nosniff` and a `Permissions-Policy` that turns off
   camera, microphone, geolocation, payment, USB and Topics.
 
+**Scripts and the nonce.** Issue #200 asked whether to use nonces or keep
+`'unsafe-inline'` (hashes being the other way it names). The owner chose nonces
+([the owner's words](https://github.com/matabar/matabar/issues/200#issuecomment-7508055185))
+and waived the week of report-only logs
+([the owner's words](https://github.com/matabar/matabar/issues/200#issuecomment-7507539026)):
+`'unsafe-inline'` would let any injected inline script run, and hashes cannot
+cover the inline scripts Next.js writes with each render's data. The cost is
+that every page renders per request (below), which only changed `/docs`.
+`script-src` has no `'unsafe-inline'` and no `'unsafe-eval'` (`next dev` adds
+`'unsafe-eval'` for React Refresh). `proxy.ts` makes a fresh nonce of 128 random
+bits for every request, puts `'nonce-<value>'` and `'strict-dynamic'` in the
+policy, and passes the policy and an `x-nonce` header on to the rendering
+(replacing any the visitor sent). Next.js reads the nonce from that policy and
+puts it on every script it writes; the root layout reads `x-nonce` and gives it
+to `next-themes`, whose inline script sets the `dark` class before the first
+paint. `'strict-dynamic'` lets a script that carries the nonce load others
+(Next.js's chunks, Google's library that the Firebase SDK adds), so current
+browsers ignore `'self'` and `https://apis.google.com`, which stay for older
+ones. Any other inline script, such as an injected one, is blocked and reported.
+Styles keep `'unsafe-inline'`: React and Radix set `style` attributes, which a
+nonce cannot cover, and an injected style cannot run code.
+
+A nonce only works in a page rendered for the request, so every page is: the
+root layout reads the request headers, which makes Next.js render each page per
+request (`ƒ` in the `next build` route list). They all were already except the
+`/docs` pages, which were prerendered before #200. The proxy skips only
+`/_next/static/` (files that run no policy of their own) and `/__/auth/`.
+
 `/__/auth/*` is Firebase's own page, proxied from `firebaseapp.com`: `/login`
 frames it and it loads Google scripts the site policy does not list, so it keeps
 Firebase's headers. HSTS still covers the whole host through every other page
-and route response.
+and route response. The profile photo (`GET /api/account/photo`) gets its own
+policy, `default-src 'none'; frame-ancestors 'none'`, from the same proxy.
 
 **HSTS preload.** The owner chose the preload list
 ([#201](https://github.com/matabar/matabar/issues/201)): it is the only setting
@@ -660,41 +689,41 @@ months to reach browsers. So:
 **Reports.** `POST /api/csp-report` (`lib/csp-report.ts`) accepts both the
 `report-uri` and the Reporting API formats, reads at most 16 KB and ten reports
 per request, and logs one JSON line per violation with the directive, the
-blocked origin (or a keyword such as `inline`) and the page path, never a query
-string, a full URL or a script sample. It always answers 204. Find them in Cloud
-Logging with `jsonPayload.message="csp-violation"` or a text search for
-`csp-violation`.
+blocked origin (or a keyword such as `inline`), the page path and the
+disposition (`enforce` now), never a query string, a full URL or a script
+sample. It always answers 204. Find them in Cloud Logging with
+`jsonPayload.message="csp-violation"` or a text search for `csp-violation`.
 
 **App Check and reCAPTCHA.** The site policy also allows what App Check with
 reCAPTCHA Enterprise needs on the sign-in page. For reCAPTCHA, the paths
-Google's reCAPTCHA FAQ names for a policy without a nonce: scripts from
-`https://www.google.com/recaptcha/` and `https://www.gstatic.com/recaptcha/`,
-frames from `https://www.google.com/recaptcha/` and
+Google's reCAPTCHA FAQ names: scripts from `https://www.google.com/recaptcha/`
+and `https://www.gstatic.com/recaptcha/`, frames from
+`https://www.google.com/recaptcha/` and
 `https://recaptcha.google.com/recaptcha/`, and calls to
-`https://www.google.com/recaptcha/`. For App Check, calls to its token exchange
-at `https://content-firebaseappcheck.googleapis.com`, the only host the App
-Check SDK calls. They are in every page's policy, not only `/login`'s: the links
-into `/login` (the header's "Sign in", the status pages) are client-side
-navigations, after which the document keeps the policy of the page it was first
-loaded as. For the same reason App Check keeps running in a tab that leaves
-`/login` by a client-side link without signing in, until a reload; the privacy
-page says so.
+`https://www.google.com/recaptcha/` (under `'strict-dynamic'` current browsers
+need only the frames and calls; the script paths stay for older ones). For App
+Check, calls to its token exchange at
+`https://content-firebaseappcheck.googleapis.com`, the only host the App Check
+SDK calls. They are in every page's policy, not only `/login`'s: the links into
+`/login` (the header's "Sign in", the status pages) are client-side navigations,
+after which the document keeps the policy of the page it was first loaded as.
+For the same reason App Check keeps running in a tab that leaves `/login` by a
+client-side link without signing in, until a reload; the privacy page says so.
 
-**Adding a section.** A future section such as a Fumadocs `/docs`
-([#189](https://github.com/matabar/matabar/issues/189)) fits the policy as it is
-(styles and search under `'self'`; see
-[Docs theme and navigation](docs-theme.md)). If it needs more, add a second
-`headers` entry for its paths after the general one, with
-`securityHeaders({extra: {...}})`: the extra sources are appended to the site
-policy, and the later entry's headers replace the general ones on those paths.
+**Adding sources.** A page or section that needs more adds them in
+`lib/security-headers.ts`: to `siteDirectives` for every page, or through
+`pagePolicy`'s `extra` in `policyFor` for some paths only; the extra sources are
+appended per directive. A script that a trusted script loads needs no
+`script-src` entry (`'strict-dynamic'`), but its frames (`frame-src`) and
+requests (`connect-src`) do.
 
-**The theme script.** The root layout's `next-themes` script is one more inline
-script that `'unsafe-inline'` covers today: it sets the `dark` class before the
-first paint. Enforcing the policy
-([#200](https://github.com/matabar/matabar/issues/200)) must include it in the
-choice between hashes and a nonce: `next-themes` takes a `nonce` prop, and a
-hash alone would make browsers ignore `'unsafe-inline'` and block Next.js's own
-inline scripts.
+**Rolling back.** If the enforced policy breaks the site, revert the pull
+request that enforced it ([#406](https://github.com/matabar/matabar/pull/406)'s
+squash commit on `main`, with `git revert`) in a new pull request; Deploy ships
+it like any other change, and the site is back on the report-only policy, with
+only `frame-ancestors 'none'`, `object-src 'none'` and `base-uri 'self'`
+enforced (and `X-Frame-Options: DENY`). For a single missing source, add it
+instead (above).
 
 **security.txt.** `/.well-known/security.txt` (`lib/security-txt.ts`, RFC 9116)
 names GitHub's private vulnerability reporting for this repository as the
@@ -809,13 +838,15 @@ the same on GitHub and on the site; how the docs share the site's theme is
   `docs/meta.json` sets the order of the top level; folders without one are
   sorted by title.
 - `app/docs/layout.tsx` uses Fumadocs' `DocsLayout` and
-  `app/docs/[[...slug]]/page.tsx` renders a page. Every page is prerendered at
-  build time (`dynamicParams = false`); any other `/docs` path is a 404.
-  Fumadocs' theme provider is off, since the root layout provides the theme; its
-  theme switch is on and changes that same shared theme, as the switch in the
-  site header does. Search is on: the default dialog asks
-  `app/api/search/route.ts`, which builds a full-text index from the page source
-  (`createFromSource`) and answers `GET /api/search?query=`.
+  `app/docs/[[...slug]]/page.tsx` renders a page. The pages are the files under
+  `docs/` at build time (`generateStaticParams`, `dynamicParams = false`); any
+  other `/docs` path is a 404. Like every page they render per request, for the
+  CSP nonce (see [Security headers](#security-headers)). Fumadocs' theme
+  provider is off, since the root layout provides the theme; its theme switch is
+  on and changes that same shared theme, as the switch in the site header does.
+  Search is on: the default dialog asks `app/api/search/route.ts`, which builds
+  a full-text index from the page source (`createFromSource`) and answers
+  `GET /api/search?query=`.
 - `app/globals.css` imports Fumadocs' `shadcn.css` and `preset.css`, so the docs
   take the site's shadcn tokens.
 - `fumadocs-mdx` writes its generated index to `.source/` (ignored by Git,
@@ -867,7 +898,7 @@ and the aggregate `ci` check.
 | `typecheck`      | `typecheck`        | `fumadocs-mdx`, `next typegen`, then `tsc --noEmit`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `test`           | `test`             | `bun test`: the pages render, every internal link points to an existing route, the privacy page names no contact address; robots and the sitemap list the right paths, and the icon and preview files exist; the security headers, the CSP report endpoint and `security.txt`; the docs title and link rewriting; the landing page signed in and out; the sign-in steps (popup, the "Continue in this tab" redirect fallback and its return, no navigation on a refused session); App Check on the sign-in page (started once, before Auth, its token on the Identity Platform requests; a failed token or an App Check that cannot start not stopping sign-in) and the App Check and reCAPTCHA sources in the policy; the data layer's in-memory twin (copies, `create` on an existing document, reads before writes, all-or-nothing and retried transactions) and the Firestore adapter (value conversion, error mapping); the ordered deletion steps (order, a failed step and its retry, a timed-out deletion that went through, nothing personal logged, the name and photo erased before the sign-in record, a photo next to an existing marker deleted on resume, the marker left to expire so a late welcome step cannot recreate the profile, a failed Identity Platform step finished by the next request two days later without recreating a profile, a deleted account's cookie refused on every POST); the photo pipeline (256 x 256 WebP, GPS EXIF gone, EXIF orientation, quarter turns, crops, the first frame of an animated WebP, a 30-megapixel input and other formats refused); uploads (JPEG, PNG and WebP stored with the source `upload` and counted, the type from the bytes, HEIC, a renamed non-image, a damaged JPEG, no file, a file over 10 MiB, a declared length over the limit refused before reading, a chunked body cut off at the limit, the daily limit checked before reading, a third upload in flight refused and the places given back, a body that trickles in cut off at the deadline, a browser that stops sending answered without a 502, a deletion started during the upload winning, a sign-in never replacing an upload, the upload form and its messages, the terms); cropping and turning (the framing fields all or none, forged and out-of-range values, a field sent twice or as a file, a non-quarter turn refused; each turn after an EXIF orientation 6, other measured dimensions giving the centre square, the 64 px floor, clamping; a framed upload stored end to end and refused ones storing nothing; the cropper's view arithmetic (turns, zoom limits, panning) and what it posts kept by the server; the upload form without framing fields and the cropper's controls; `img-src` without `blob:`); the Google photo (the provider entry's address over the top-level one, another host refused without a request, redirects, over 1 MB and the 2-second deadline, a slow fetch or lookup not holding sign-in, an upload or removal never replaced by a sign-in, the daily limit and removal at it, a photo fetched during a deletion not stored, the photo served only to its owner with `nosniff`, `default-src 'none'` and private caching, the header's photo and initials); the display name rules (NFC, Hebrew with niqqud, a family emoji, each removed character, the joiners kept), the welcome step (a double submit, refused names) and name changes; the header (the name, "Account", a deleted account's cookie, sign-out elsewhere signing it out); `/login` showing the sign-in to a revoked cookie the header still accepts; the name field's error (`role="alert"`, `aria-describedby`, `autofocus`); the session, logout and account deletion logic (origin checks, the cache cleared on logout, sign-in age, cookie attributes (host-only, the old cookie expired), `/api/me` gone, revocation and the revocation check, no open redirect, nothing secret logged) and the Identity Platform client |
 | `build`          | `build`            | `next build` (standalone output), then the JavaScript budget                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `image`          | `image`            | fails if the `oven/bun` tag in `Dockerfile` differs from the dev shell's Bun; then builds the container, starts it, requests `/` (and checks its security headers, that `/__/auth/` does not get them, `security.txt`, a `/docs` page and `/api/search`), runs `lib/photos` with the image's `sharp` (`scripts/photo-smoke.ts`), and fails if the image holds a `node` that is not the symlink to Bun (needs Docker)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `image`          | `image`            | fails if the `oven/bun` tag in `Dockerfile` differs from the dev shell's Bun; then builds the container, starts it, requests `/` (and checks its security headers, that its enforced CSP has a different nonce on each request, no `'unsafe-inline'` in `script-src` and the nonce on the page's scripts, that the profile photo keeps `default-src 'none'`, that `/__/auth/` does not get the headers, `security.txt`, a `/docs` page and `/api/search`), runs `lib/photos` with the image's `sharp` (`scripts/photo-smoke.ts`), and fails if the image holds a `node` that is not the symlink to Bun (needs Docker)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `links-external` | `links` (advisory) | lychee over `docs/**/*.md` and the sources under `app/` and `components/`, no build; never fails the job                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 `next build` does not type-check (`typescript.ignoreBuildErrors` in

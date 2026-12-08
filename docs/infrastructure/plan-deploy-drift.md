@@ -45,17 +45,18 @@ a normal checkout.
   and never mix the Git filter with path filters (a unit could then run twice).
 - Units skip themselves in CI with an `exclude` block keyed on an environment
   variable, on `plan` and `apply` only, so `validate` still covers every unit:
-  the bootstrap units exclude themselves when `CI=true` (local state), and the
-  GitHub unit when `GITHUB_TOKEN` is empty, since `validate` needs no token. The
-  workflow sets `GITHUB_TOKEN` to a token of the plan App (plan) or the apply
-  App (apply); a plan gets the plan App's key only in the `github-plan`
-  environment (drift and Deploy plans on `main`), so pull request plans run with
-  it empty and leave the GitHub unit out; a GitHub change is first planned by
-  the Deploy plan, before the Deploy apply. A drift or Deploy plan without the
-  key fails at the token step instead of leaving the unit out. An apply without
-  the apply App's key fails at the token step instead of skipping the unit after
-  a clean plan; that blocks every apply, also one that touches no GitHub
-  resource, until the key is stored.
+  the bootstrap units exclude themselves when `CI=true` (local state), and so
+  does the provider fork unit `github/terraform-provider-github` (owner token
+  only), and the GitHub unit when `GITHUB_TOKEN` is empty, since `validate`
+  needs no token. The workflow sets `GITHUB_TOKEN` to a token of the plan App
+  (plan) or the apply App (apply); a plan gets the plan App's key only in the
+  `github-plan` environment (drift and Deploy plans on `main`), so pull request
+  plans run with it empty and leave the GitHub unit out; a GitHub change is
+  first planned by the Deploy plan, before the Deploy apply. A drift or Deploy
+  plan without the key fails at the token step instead of leaving the unit out.
+  An apply without the apply App's key fails at the token step instead of
+  skipping the unit after a clean plan; that blocks every apply, also one that
+  touches no GitHub resource, until the key is stored.
 - `plan` and `apply` are Nx targets (`infra:plan`, `infra:apply`, uncached).
   Each checks the Workload Identity settings (`require-workload-identity.sh`),
   then runs `terragrunt-ci.sh`. The reusable workflow `terragrunt-run.yml`
@@ -80,8 +81,8 @@ the pull request with `marocchino/sticky-pull-request-comment`, updating one
 comment in place (`terragrunt-ci.sh` renders the size-limited `plan.md`). The
 `drift` issue uses `peter-evans/create-issue-from-file` and `close-issue`; its
 body is rendered by `render-drift-issue.sh` (below). Fork pull requests get no
-plan. The project, state bucket, and GitHub identity units exclude themselves
-from CI plan and apply.
+plan. Which units exclude themselves from CI plan and apply is in "Unit
+selection" above (the bullet on `exclude` blocks).
 
 Tool versions come from `flake.lock` at the repository root (opentofu,
 terragrunt, tflint, trivy and the others in the dev shell, from
