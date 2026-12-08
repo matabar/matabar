@@ -290,10 +290,14 @@ entry for it.
    generator, the loader or the composite, its one job (no secret,
    `contents: read`) only checks out and runs the composite, so the next pull
    request hits. Deploy cannot be relied on for it, since it loads the dev shell
-   only when `infra/` or the site changed. Without it the entry would still be
-   saved within the hour: the `cleanup` job of `branch-cleanup.yml` runs hourly
-   on `main` and loads the dev shell (so does the daily drift run). The workflow
-   can also be run by hand on `main`.
+   only when `infra/` changed. `dev-shell-cache.yml` is therefore the immediate
+   saver. The scheduled runs on `main` (the `cleanup` job of
+   `branch-cleanup.yml` and the daily drift run, both of which load the dev
+   shell) are a best-effort backstop only: GitHub may start those runs late or
+   skip some (the cleanup schedule is in [Branch cleanup](branch-cleanup.md),
+   the daily plan in
+   [Plan, deploy and drift](../infrastructure/plan-deploy-drift.md)). The
+   workflow can also be run by hand on `main`.
 
 Nothing is committed and nothing needs regenerating by hand, so a Dependabot
 `flake.lock` pull request passes with no human step, and nothing changes on a
@@ -313,6 +317,10 @@ plan and apply, the site deploy, drift) load only an environment that merged
 code generated. A pull request's own `plan` job loads `main`'s entry, or on a
 miss what that job generated from the pull request's flake, which is code it
 already runs. The loader treats the file as data. An entry that is not read for
-7 days is evicted, but the hourly `cleanup` job of `branch-cleanup.yml` reads
-it, and it saves a new one after a miss, so an eviction costs at most about an
-hour of misses.
+7 days is evicted. Eviction is unlikely while pull request runs keep reading the
+entry, since each hit keeps it in use; scheduled reads of the `cleanup` job of
+`branch-cleanup.yml` are only a backstop, because scheduled runs are best
+effort. If an entry is evicted anyway, the next run on `main` that misses saves
+a new one: a merge that changes the files `dev-shell-cache.yml` watches, a
+Deploy run on `main` that changes `infra/` (it then loads the dev shell), a
+scheduled run, or a manual run. Until then those jobs miss.
