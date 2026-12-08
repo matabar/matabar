@@ -28,6 +28,8 @@ test('the privacy page says what is stored and how to delete it, with no contact
     'europe-west4',
     'recovery copies expire within 7 days',
     'https://docs.cloud.google.com/security/deletion',
+    'It starts when you open the sign-in page',
+    'until you reload or close the tab',
   ]) {
     expect(html).toContain(text);
   }

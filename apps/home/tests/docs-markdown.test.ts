@@ -85,7 +85,7 @@ describe('remarkRepoDocs', () => {
             },
           ],
         },
-        {type: 'definition', identifier: 'x', url: '../../README.md'},
+        {type: 'definition', identifier: 'x', url: '../../AGENTS.md'},
       ],
     };
     remarkRepoDocs()(tree, {path: doc('infrastructure/dns.md')});
@@ -97,7 +97,7 @@ describe('remarkRepoDocs', () => {
       '/docs/infrastructure/state-backend',
     );
     expect(JSON.stringify(tree)).toContain(
-      'https://github.com/matabar/matabar/blob/main/README.md',
+      'https://github.com/matabar/matabar/blob/main/AGENTS.md',
     );
   });
 });

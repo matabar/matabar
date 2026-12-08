@@ -51,6 +51,7 @@
         "cwd": "{workspaceRoot}",
         "commands": [
           ".github/scripts/shell-files.sh shellcheck",
+          ".github/scripts/check-no-root-readme.sh",
           "markdownlint-cli2"
         ],
         "parallel": false
