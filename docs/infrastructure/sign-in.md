@@ -236,9 +236,14 @@ calls use the runtime service account, which App Check does not affect.
 
 **Rollback.** If any step fails:
 
-1. Revert the enforcement pull request on GitHub (the "Revert" button on the
-   merged pull request opens it), which sets the input back to `UNENFORCED`
-   through the same review and merge flow.
+1. Revert the enforcement pull request
+   ([#426](https://github.com/matabar/matabar/pull/426)'s squash commit on
+   `main`, with `git revert`) on a branch named by the convention, for example
+   `bugfix/issue-380-revert-app-check-enforcement`, and open a pull request
+   titled like `fix(infra): stop enforcing app check for sign-in`. It sets the
+   input back to `UNENFORCED` and goes through the normal review and merge flow.
+   Do not use GitHub's "Revert" button: its `revert-<n>-...` branch name and
+   `Revert "..."` title fail the `branch` and `title` jobs, so `ci` stays red.
 2. Deploy applies it after the merge; nothing is changed by hand, in the console
    or with `gcloud`.
 3. Allow up to 15 minutes for the change to take effect, then sign in again.
