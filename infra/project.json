@@ -27,17 +27,19 @@
     },
     "validate": {
       "executor": "nx:run-commands",
+      "inputs": ["default"],
       "options": {
         "cwd": "{projectRoot}",
         "commands": [
           "terragrunt run --all --non-interactive -- init -backend=false -input=false -lockfile=readonly",
-          "terragrunt run --all --non-interactive -- validate -no-color"
+          "terragrunt run --all --non-interactive --no-auto-init -- validate -no-color"
         ],
         "parallel": false
       }
     },
     "tflint": {
       "executor": "nx:run-commands",
+      "inputs": ["default"],
       "options": {
         "cwd": "{projectRoot}",
         "commands": [
@@ -49,6 +51,7 @@
     },
     "trivy": {
       "executor": "nx:run-commands",
+      "inputs": ["default"],
       "options": {
         "cwd": "{workspaceRoot}",
         "command": "trivy config --config infra/trivy.yaml ."
