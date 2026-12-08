@@ -189,21 +189,22 @@ is no "who am I" endpoint: `GET /api/me` was removed with the subdomain cookie
   `initializeAuth` (`app/(site)/login/firebase-auth.ts`;
   [#379](https://github.com/matabar/matabar/issues/379)), so the Auth SDK sends
   an `X-Firebase-AppCheck` header with its Identity Platform requests, in the
-  popup and the redirect flow alike. It is monitor-only until enforcement
+  popup and the redirect flow alike. Identity Platform enforces it
   ([#380](https://github.com/matabar/matabar/issues/380)): if App Check cannot
-  start, Auth starts without it, and if a token cannot be fetched the SDK sends
-  a placeholder, which an unenforced Identity Platform accepts. The SDK is
-  imported only by the sign-in component, so it is loaded by `/login` alone and
-  the [JavaScript budget](#javascript-budget) pages do not grow (a tab that
-  leaves `/login` by a client-side link keeps it running until a reload; see
+  start, Auth still starts without it, and if a token cannot be fetched the SDK
+  sends a placeholder, but Identity Platform now rejects both, so sign-in then
+  fails with an error instead of going through unverified. The SDK is imported
+  only by the sign-in component, so it is loaded by `/login` alone and the
+  [JavaScript budget](#javascript-budget) pages do not grow (a tab that leaves
+  `/login` by a client-side link keeps it running until a reload; see
   [Security headers](#security-headers)). reCAPTCHA shows its badge there, as
   Google's terms require, and the privacy page says what it collects. There is
   no App Check debug token for local development: local runs never reach the
   real project (see below), and a debug token would be a secret in state
   ([infrastructure docs](../infrastructure/sign-in.md), "App Check").
   `/api/session` does not verify an App Check token itself: it accepts only a
-  fresh Identity Platform ID token, which, once Identity Platform enforces App
-  Check, only a request with a valid App Check token can obtain.
+  fresh Identity Platform ID token, which, with App Check enforced, only a
+  request with a valid App Check token can obtain.
 - **No key, no secret at runtime.** The server calls the Identity Platform admin
   API with an access token from the Cloud Run metadata server, as the runtime
   service account. Its custom role `homeAuthUsers` allows creating sessions and

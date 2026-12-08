@@ -116,7 +116,7 @@ test('App Check starts once, and Identity Platform requests carry its token', as
   for (const request of seen) expect(request.appCheck).toBe('app-check-token');
 });
 
-test('a failed App Check token does not stop sign-in (monitor-only)', async () => {
+test('a failed App Check token leaves the decision to Identity Platform', async () => {
   const getAuth = loader(
     () =>
       new CustomProvider({
@@ -127,8 +127,8 @@ test('a failed App Check token does not stop sign-in (monitor-only)', async () =
   );
   expect((await signIn(getAuth)).uid).toBe('uid-1');
   expect(seen.length).toBeGreaterThan(0);
-  // The SDK sends a placeholder instead of a token, which an unenforced
-  // Identity Platform accepts.
+  // The SDK sends a placeholder instead of a token; the fake accepts it, while
+  // the enforcing Identity Platform rejects it (#380).
   for (const request of seen) {
     expect(request.appCheck).not.toBe('app-check-token');
   }

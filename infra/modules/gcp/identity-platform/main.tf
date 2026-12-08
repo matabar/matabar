@@ -160,7 +160,8 @@ resource "google_firebase_app_check_recaptcha_enterprise_config" "home" {
 }
 
 # App Check for Authentication (Identity Platform). UNENFORCED collects
-# metrics and rejects nothing; destroying the resource turns it off.
+# metrics and rejects nothing; ENFORCED rejects client requests without a valid
+# App Check token. Destroying the resource turns it off.
 resource "google_firebase_app_check_service_config" "auth" {
   project          = var.project_id
   service_id       = "identitytoolkit.googleapis.com"
