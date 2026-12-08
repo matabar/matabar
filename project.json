@@ -68,27 +68,6 @@
         ],
         "parallel": false
       }
-    },
-    "dev-shell-env": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "inputs": [
-        "{workspaceRoot}/flake.nix",
-        "{workspaceRoot}/flake.lock",
-        "{workspaceRoot}/.github/scripts/dev-shell-env.sh",
-        "{workspaceRoot}/.github/dev-shell/x86_64-linux.env"
-      ],
-      "options": {
-        "cwd": "{workspaceRoot}",
-        "command": ".github/scripts/dev-shell-env.sh check"
-      }
-    },
-    "dev-shell-env-fix": {
-      "executor": "nx:run-commands",
-      "options": {
-        "cwd": "{workspaceRoot}",
-        "command": ".github/scripts/dev-shell-env.sh write"
-      }
     }
   }
 }

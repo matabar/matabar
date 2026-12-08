@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Load the dev shell in a GitHub Actions job from the committed environment
-# (.github/dev-shell/x86_64-linux.env, written by dev-shell-env.sh), without
-# evaluating flake.nix: fetch the store paths it lists from the binary cache
-# (cache.nixos.org, signatures checked by Nix as for `nix develop`), then
-# export its variables to the later steps as nicknovitski/nix-develop did:
-# PATH entries go to $GITHUB_PATH (before the host's, skipping ones already on
-# it or missing), XDG_DATA_DIRS is prepended to the host's value, and every
-# other variable that differs from the host goes to $GITHUB_ENV. The
-# shellHook is not run (it does nothing in CI). Needs only bash, coreutils and
-# Nix (cachix/install-nix-action), so the dev-shell composite calls it before
-# any tool is on the PATH.
+# Load the dev shell in a GitHub Actions job from its environment file (written
+# by dev-shell-env.sh; the dev-shell composite restores it from the Actions
+# cache or generates it), without evaluating flake.nix: fetch the store paths
+# it lists from the binary cache (cache.nixos.org, signatures checked by Nix as
+# for `nix develop`), then export its variables to the later steps as
+# nicknovitski/nix-develop did: PATH entries go to $GITHUB_PATH (before the
+# host's, skipping ones already on it or missing), XDG_DATA_DIRS is prepended
+# to the host's value, and every other variable that differs from the host
+# goes to $GITHUB_ENV. The shellHook is not run (it does nothing in CI). Needs
+# only bash, coreutils and Nix (cachix/install-nix-action), so the dev-shell
+# composite calls it before any tool is on the PATH.
 #
-# Usage: load-dev-shell-env.sh
+# The file is parsed, never sourced: only `realise` and `env` lines count.
+#
+# Usage: load-dev-shell-env.sh <environment file>
 set -euo pipefail
 # Keep `set -e` inside command substitutions (ShellCheck SC2311).
 shopt -s inherit_errexit
-
-readonly env_file='.github/dev-shell/x86_64-linux.env'
 
 # Prints an error on stderr and exits.
 # Arguments: the message
@@ -53,13 +53,16 @@ read_host_env() {
   rm -f -- "${snapshot}"
 }
 
-# Globals: env_file, host_env, GITHUB_ENV, GITHUB_PATH
+# Globals: host_env, GITHUB_ENV, GITHUB_PATH
+# Arguments: the environment file
 main() {
+  local env_file="${1:-}"
+  [[ -n "${env_file}" ]] || die "usage: load-dev-shell-env.sh <file>"
   local system
   system="$(uname -sm)"
   [[ "${system}" == 'Linux x86_64' ]] \
     || die "${env_file} is for x86_64-linux only"
-  [[ -f "${env_file}" ]] || die "${env_file} is missing; check out .github"
+  [[ -f "${env_file}" ]] || die "${env_file} is missing"
   [[ -n "${GITHUB_ENV:-}" && -n "${GITHUB_PATH:-}" ]] \
     || die "GITHUB_ENV and GITHUB_PATH must be set (GitHub Actions only)"
 

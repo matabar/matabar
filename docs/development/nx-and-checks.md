@@ -7,11 +7,11 @@ inputs; `nx.json` holds the shared named inputs (`flake.nix` and `flake.lock`,
 CI config, `nx.json`). Nx Cloud is never connected (`neverConnectToCloud`);
 caching is local only (`.nx/`, gitignored).
 
-| Project                      | Targets                                                                                                                                                                                                                                                                                                                                                            | Tags                           |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
-| `infra`                      | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only, refuses `CI=true`); `bootstrap-plan`, `bootstrap-apply` (the bootstrap units in apply order, local only, refuse `CI=true`)                                                                                                               | `type:infra`, `scope:platform` |
-| `home`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network), `shadcn-refresh` (re-adds the shadcn components and records their hashes, needs the registry)                                                                                           | `type:app`, `scope:home`       |
-| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2, and the guard that fails on a root `README.md`); `fmt-fix` (all in place); `dev-shell-env` (the CI dev shell file matches the flake, x86_64-linux only), `dev-shell-env-fix` (regenerates it) | `type:repo`, `scope:repo`      |
+| Project                      | Targets                                                                                                                                                                                                                                                                  | Tags                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| `infra`                      | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only, refuses `CI=true`); `bootstrap-plan`, `bootstrap-apply` (the bootstrap units in apply order, local only, refuse `CI=true`)                     | `type:infra`, `scope:platform` |
+| `home`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network), `shadcn-refresh` (re-adds the shadcn components and records their hashes, needs the registry) | `type:app`, `scope:home`       |
+| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2, and the guard that fails on a root `README.md`); `fmt-fix` (all in place)                           | `type:repo`, `scope:repo`      |
 
 **Every check target declares `inputs`.** `nx affected -t <target>` selects a
 project only when a changed file is one of the target's inputs, and a target
@@ -24,15 +24,15 @@ under `.github/scripts/`.
 
 **Affected detection.** A project is affected when a changed file is in its
 root, or is a shared input: `flake.nix`, `flake.lock`, `.github/workflows`,
-`.github/actions`, `.github/scripts`, `.github/dev-shell`,
-`.github/dependabot.yml`, `nx.json`, and (for `home`) `package.json` and
-`docs/`, which `home` serves at `/docs`. A change to `bun.lock` affects every
-project (Nx treats any lockfile change that way). JavaScript projects also take
-the root `tsconfig.common.json` and `eslint.config.mjs`. The root `repo` project
-owns every file outside the other projects (`.github/`, `.claude/`, the root
-docs and config) and takes every `*.sh` as input, so a change to a shell script
-anywhere, or to a root file, affects it. All tools come from one dev shell, so a
-change to `flake.nix` or `flake.lock` affects every project.
+`.github/actions`, `.github/scripts`, `.github/dependabot.yml`, `nx.json`, and
+(for `home`) `package.json` and `docs/`, which `home` serves at `/docs`. A
+change to `bun.lock` affects every project (Nx treats any lockfile change that
+way). JavaScript projects also take the root `tsconfig.common.json` and
+`eslint.config.mjs`. The root `repo` project owns every file outside the other
+projects (`.github/`, `.claude/`, the root docs and config) and takes every
+`*.sh` as input, so a change to a shell script anywhere, or to a root file,
+affects it. All tools come from one dev shell, so a change to `flake.nix` or
+`flake.lock` affects every project.
 
 Every pull request starts with a `changes` job: it runs
 `nx show projects --affected` (script `nx-affected-projects.sh`), outputs the
@@ -123,21 +123,23 @@ These hold for every workflow, job, composite action and CI script under
   `deploy-home`) or plain bash and git (`branch`, and `base` in `deploy.yml`,
   which also runs `deploy-changes.sh`) loads nothing. The
   `.github/actions/dev-shell` composite is the one way to load it: it installs
-  Nix, loads the dev shell from its committed environment
+  Nix, loads the dev shell from its environment file
   ([CI dev shell](#ci-dev-shell)) and drops the Nix access token. The job token
   reaches only the Nix installer, for Nix's own downloads, and is dropped before
   any repository step or credential uses a token. Jobs that need no Nx call it
   directly (`nx-config`, `title`, the `issue` job of `drift.yml`, the `report`
-  job of `deploy.yml`, `cleanup` in `branch-cleanup.yml`); the
-  `.github/actions/dev-shell-nx` composite calls it, then runs
-  `bun install --frozen-lockfile --ignore-scripts` and, unless `set_shas` is
-  `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`. There is no Nix
-  cache anywhere. Nx always runs as `bun --bun nx`, because the
-  `#!/usr/bin/env node` shebang would otherwise pick the `node` preinstalled on
-  runners and developer machines; `--bun` works from any directory
-  (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in `pr-checks.yml` is a
-  safety net only. The `oven/bun` tag in `apps/home/Dockerfile` follows the dev
-  shell's Bun by hand ([home docs](../apps/home.md#checks)).
+  job of `deploy.yml`, `cleanup` in `branch-cleanup.yml`, `warm` in
+  `dev-shell-cache.yml`); the `.github/actions/dev-shell-nx` composite calls it,
+  then runs `bun install --frozen-lockfile --ignore-scripts` and, unless
+  `set_shas` is `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`.
+  There is no Nix store cache anywhere; the one cache is the dev shell's
+  environment file ([CI dev shell](#ci-dev-shell)). Nx always runs as
+  `bun --bun nx`, because the `#!/usr/bin/env node` shebang would otherwise pick
+  the `node` preinstalled on runners and developer machines; `--bun` works from
+  any directory (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in
+  `pr-checks.yml` is a safety net only. The `oven/bun` tag in
+  `apps/home/Dockerfile` follows the dev shell's Bun by hand
+  ([home docs](../apps/home.md#checks)).
 
 ## Outside Nx
 
@@ -148,11 +150,8 @@ with the reason for each; a new script or step outside Nx is added here.
 - Published actions, including `plan-comment`, the drift issue steps, `title`
   and `ci`.
 - Install and bootstrap of the toolchain (`cachix/install-nix-action`,
-  `load-dev-shell-env.sh`, `bun install`, the `dev-shell` and `dev-shell-nx`
-  composites), since Nx is installed by it.
-- The glue script `dev-shell-env-changed.sh`: the `changes` job writes with it
-  whether an input of `repo:dev-shell-env` changed, a per-file answer that Nx's
-  per-project affected detection cannot give.
+  `dev-shell-env.sh`, `load-dev-shell-env.sh`, `bun install`, the `dev-shell`
+  and `dev-shell-nx` composites), since Nx is installed by it.
 - The glue scripts `nx-affected-projects.sh`, `find-open-issue.sh`,
   `render-drift-issue.sh` and `deploy-blocked-issue.sh`: they write workflow
   outputs, call `gh`, or render the drift issue body in the `issue` job of
@@ -172,9 +171,7 @@ with the reason for each; a new script or step outside Nx is added here.
 - The Lefthook hooks (`lefthook.yml`): in `pre-commit` the
   refuse-commits-on-`main` guard and `format-staged.sh`, which skips unsafe
   paths and then calls `infra:fmt-fix`; in `commit-msg`
-  `check-commit-message.sh`; in `pre-push` `check-branch-name.sh`. The
-  `pre-commit` `dev-shell-env-hook.sh` only calls `repo:dev-shell-env-fix` and
-  stages its file.
+  `check-commit-message.sh`; in `pre-push` `check-branch-name.sh`.
 - The convention scripts `check-branch-name.sh` (also the `branch` job) and
   `check-commit-message.sh` (also the `title` job): plain bash, so they run
   without Nx (the `title` job loads the dev shell for the text tools that
@@ -246,8 +243,8 @@ from it, which can fail on a host with an older glibc. `tflint --init` downloads
 a ruleset from the GitHub API; set `GITHUB_TOKEN` if you hit its rate limit.
 
 CI installs Nix with `cachix/install-nix-action`, loads the dev shell from its
-committed environment ([CI dev shell](#ci-dev-shell), no cache) and Nx with
-`bun install --frozen-lockfile --ignore-scripts`. Nx and the JavaScript
+environment file ([CI dev shell](#ci-dev-shell), cached from `main` only) and Nx
+with `bun install --frozen-lockfile --ignore-scripts`. Nx and the JavaScript
 dependencies are pinned by `bun.lock`, and Dependabot (`bun` ecosystem) bumps
 them. Node is still used only by GitHub's runtime for JavaScript actions (see
 `AGENTS.md`, Agent tooling).
@@ -264,33 +261,58 @@ run again; never edit it.
 ## CI dev shell
 
 Locally, `nix develop` (or direnv) evaluates `flake.nix`, which first downloads
-the nixpkgs source (about 1.4 GB unpacked). CI skips that: the `dev-shell`
-composite runs `.github/scripts/load-dev-shell-env.sh`, which reads
-`.github/dev-shell/x86_64-linux.env`, fetches the store paths it lists from
-cache.nixos.org (signatures checked by Nix; substitutes only, nothing builds)
-and exports the variables to the later steps the way `nix develop` sets them:
-the dev shell's `PATH` and `XDG_DATA_DIRS` before the host's, every other
-variable that differs from the host's. The `shellHook` is not run; it repairs
-git hooks and prunes branches, and does nothing in CI.
+the nixpkgs source (about 1.4 GB unpacked). CI skips that on almost every job:
+the `dev-shell` composite loads the dev shell from a small environment file kept
+in the GitHub Actions cache, and evaluates the flake only when the cache has no
+entry for it.
 
-The file is generated, never edited: `.github/scripts/dev-shell-env.sh` keeps
-the exported variables of
-`nix print-dev-env --json .#devShells.x86_64-linux.default` (it says which are
-left out and why) and the store paths they reference. That builds a small
-x86_64-linux derivation, so it runs on x86_64-linux only (a Linux machine, a
-Claude Code cloud session, CI); CI runs nothing else. Two Nx targets of the
-`repo` project use it:
+1. **Restore.** `actions/cache/restore` looks up
+   `dev-shell-x86_64-linux-<hash>`, where the hash covers `flake.nix`,
+   `flake.lock` and the generator `.github/scripts/dev-shell-env.sh`.
+2. **Generate on a miss.** A miss (a pull request that changes the flake,
+   Dependabot's `flake.lock` updates included, or the warm-up run on `main`
+   after one merges) runs `nix develop` once, as CI did before
+   [#371](https://github.com/matabar/matabar/pull/371), and inside it
+   `dev-shell-env.sh` writes the file: the exported variables of
+   `nix print-dev-env --json .#devShells.x86_64-linux.default` (it says which
+   are left out and why) and the store paths they reference.
+3. **Load.** `.github/scripts/load-dev-shell-env.sh` parses the file (it never
+   sources it: only `realise` and `env` lines count), fetches the store paths
+   from cache.nixos.org (signatures checked by Nix; substitutes only, nothing
+   builds) and exports the variables to the later steps the way `nix develop`
+   sets them: the dev shell's `PATH` and `XDG_DATA_DIRS` before the host's,
+   every other variable that differs from the host's. The `shellHook` is not run
+   on a hit; it repairs git hooks and prunes branches, and does nothing in CI.
+4. **Save, on `main` only.** After a miss on `refs/heads/main`,
+   `actions/cache/save` stores the file under the same key. Pull request runs
+   never save. `dev-shell-cache.yml` makes sure that happens right after a
+   merge: on a push to `main` that changes `flake.nix`, `flake.lock`, the
+   generator, the loader or the composite, its one job (no secret,
+   `contents: read`) only checks out and runs the composite, so the next pull
+   request hits. Deploy cannot be relied on for it, since it loads the dev shell
+   only when `infra/` or the site changed. Without it the entry would still be
+   saved within the hour: the `cleanup` job of `branch-cleanup.yml` runs hourly
+   on `main` and loads the dev shell (so does the daily drift run). The workflow
+   can also be run by hand on `main`.
 
-```bash
-bun --bun nx run repo:dev-shell-env      # fail when the file differs from the flake
-bun --bun nx run repo:dev-shell-env-fix  # regenerate it
-```
+Nothing is committed and nothing needs regenerating by hand, so a Dependabot
+`flake.lock` pull request passes with no human step, and nothing changes on a
+Mac. The trade-off is speed on a miss: those jobs take about as long as they did
+before #371.
 
-The `dev-shell-env` job of `pr-checks.yml` runs the check, and only when one of
-the target's `inputs` (`flake.nix`, `flake.lock`, the generator, the file)
-changed, because evaluating the flake is what the file saves: the `changes` job
-decides with `dev-shell-env-changed.sh`, which reads that list from
-`project.json`. The `pre-commit` hook regenerates the file when `flake.nix` or
-`flake.lock` is staged ([Git hooks](git-hook.md)). A Dependabot `flake.lock`
-pull request fails the job until someone runs `repo:dev-shell-env-fix` on its
-branch and pushes the result.
+**The one cache, and why it is safe.** The rest of CI keeps no cache (no Nix
+store cache, no Nx cache), because some jobs hold cloud credentials. This entry
+is the narrow exception (owner decision,
+[#372](https://github.com/matabar/matabar/issues/372)): it is a few kilobytes of
+text, not binaries, and GitHub scopes caches by branch. A run on `main` restores
+only entries saved on `main`; a pull request run restores its own entries or
+`main`'s, and saves none, so its own branch could at most affect itself (a pull
+request whose code changes this composite already runs that code). A fork's run
+can never write to `main`'s scope. So the credentialed jobs on `main` (Deploy's
+plan and apply, the site deploy, drift) load only an environment that merged
+code generated. A pull request's own `plan` job loads `main`'s entry, or on a
+miss what that job generated from the pull request's flake, which is code it
+already runs. The loader treats the file as data. An entry that is not read for
+7 days is evicted, but the hourly `cleanup` job of `branch-cleanup.yml` reads
+it, and it saves a new one after a miss, so an eviction costs at most about an
+hour of misses.

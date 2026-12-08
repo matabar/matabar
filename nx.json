@@ -8,7 +8,6 @@
       "{workspaceRoot}/.github/workflows/**/*",
       "{workspaceRoot}/.github/actions/**/*",
       "{workspaceRoot}/.github/scripts/**/*",
-      "{workspaceRoot}/.github/dev-shell/**/*",
       "{workspaceRoot}/.github/dependabot.yml"
     ],
     "default": [

@@ -35,7 +35,9 @@ projects (see
 `deploy` then calls `deploy-home`, which deploys `apps/home` to Cloud Run and is
 also dispatched by hand to roll back (see [home](../docs/apps/home.md#deploy));
 `branch-cleanup` deletes leftover branches (see
-[Branch cleanup](../docs/development/branch-cleanup.md)).
+[Branch cleanup](../docs/development/branch-cleanup.md)); `dev-shell-cache`
+saves the CI dev shell's cached environment after a flake change on `main` (see
+[CI dev shell](../docs/development/nx-and-checks.md#ci-dev-shell)).
 
 Future deployables go under `apps/<name>` and shared code under
 `packages/<name>`. A new project adds a directory; nothing existing moves (see
