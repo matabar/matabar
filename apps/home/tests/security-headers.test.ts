@@ -54,25 +54,34 @@ describe('security headers', () => {
 
   test('scripts need the nonce: no unsafe-inline, no unsafe-eval', () => {
     const scripts = sources(pagePolicy(NONCE), 'script-src');
-    expect(scripts).toEqual([
-      "'self'",
-      'https://apis.google.com',
-      `'nonce-${NONCE}'`,
-      "'strict-dynamic'",
-    ]);
+    expect(scripts).toContain(`'nonce-${NONCE}'`);
+    expect(scripts).toContain("'strict-dynamic'");
     expect(scripts).not.toContain("'unsafe-inline'");
     expect(scripts).not.toContain("'unsafe-eval'");
   });
 
-  test('the policy allows the Firebase sign-in and nothing else outside the site', () => {
+  test('the policy allows the Firebase sign-in with App Check and nothing else outside the site', () => {
     const policy = pagePolicy(NONCE);
-    expect(sources(policy, 'script-src')).toContain('https://apis.google.com');
+    expect(sources(policy, 'script-src')).toEqual([
+      "'self'",
+      'https://apis.google.com',
+      'https://www.google.com/recaptcha/',
+      'https://www.gstatic.com/recaptcha/',
+      `'nonce-${NONCE}'`,
+      "'strict-dynamic'",
+    ]);
     expect(sources(policy, 'connect-src')).toEqual([
       "'self'",
       'https://identitytoolkit.googleapis.com',
       'https://securetoken.googleapis.com',
+      'https://www.google.com/recaptcha/',
+      'https://content-firebaseappcheck.googleapis.com',
     ]);
-    expect(sources(policy, 'frame-src')).toEqual(["'self'"]);
+    expect(sources(policy, 'frame-src')).toEqual([
+      "'self'",
+      'https://www.google.com/recaptcha/',
+      'https://recaptcha.google.com/recaptcha/',
+    ]);
     expect(policy).not.toMatch(/(^| )\*( |;|$)|https:( |;|$)/);
   });
 

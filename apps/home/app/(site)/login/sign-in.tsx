@@ -2,13 +2,12 @@
 
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
-import {getApps, initializeApp} from 'firebase/app';
+import {ReCaptchaEnterpriseProvider} from 'firebase/app-check';
 import {
   browserPopupRedirectResolver,
   getRedirectResult,
   GoogleAuthProvider,
   inMemoryPersistence,
-  initializeAuth,
   signInWithPopup,
   signInWithRedirect,
   type Auth,
@@ -17,7 +16,8 @@ import {
 } from 'firebase/auth';
 import {useEffect, useState} from 'react';
 
-import {firebaseConfig} from '@/lib/firebase-config';
+import {firebaseConfig, recaptchaSiteKey} from '@/lib/firebase-config';
+import {firebaseAuthLoader} from './firebase-auth';
 import {
   continueInThisTab,
   finishRedirectFlow,
@@ -27,24 +27,21 @@ import {
   type SignInFailure,
 } from './sign-in-flow';
 
-let firebaseAuth: Auth | undefined;
-
 /**
- * Created on first use, once per page load. The signed-in user is kept in
- * memory only; a redirect sign-in keeps its pending result in this tab's
- * sessionStorage (first-party, through the helper on matabar.online) until the
- * page that comes back reads it.
+ * Created on first use, once per page load, after App Check with reCAPTCHA
+ * Enterprise (monitor-only, #379; see `firebase-auth.ts`). The signed-in user
+ * is kept in memory only; a redirect sign-in keeps its pending result in this
+ * tab's sessionStorage (first-party, through the helper on matabar.online)
+ * until the page that comes back reads it.
  */
-function getFirebaseAuth(): Auth {
-  firebaseAuth ??= initializeAuth(
-    getApps()[0] ?? initializeApp(firebaseConfig),
-    {
-      persistence: inMemoryPersistence,
-      popupRedirectResolver: browserPopupRedirectResolver,
-    },
-  );
-  return firebaseAuth;
-}
+const getFirebaseAuth = firebaseAuthLoader({
+  config: firebaseConfig,
+  appCheckProvider: () => new ReCaptchaEnterpriseProvider(recaptchaSiteKey),
+  auth: {
+    persistence: inMemoryPersistence,
+    popupRedirectResolver: browserPopupRedirectResolver,
+  },
+});
 
 /** The ID token of a fresh sign-in, after which the SDK forgets the user. */
 async function takeIdToken(auth: Auth, user: User): Promise<string> {

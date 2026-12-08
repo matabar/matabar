@@ -24,19 +24,30 @@ const REPORT_GROUP = 'csp';
  * {@link pagePolicy}). Sources outside 'self' are the ones the Firebase
  * sign-in on /login needs: the SDK loads Google's iframe library from
  * apis.google.com, calls the Identity Toolkit and Secure Token APIs, and frames
- * its helper at /__/auth/iframe on our own domain (frame-src 'self').
+ * its helper at /__/auth/iframe on our own domain (frame-src 'self'). App Check
+ * with reCAPTCHA Enterprise (#379) adds the reCAPTCHA scripts, frames and
+ * calls, under the `/recaptcha/` paths Google's reCAPTCHA FAQ names, and the
+ * App Check token exchange. They are in every page's policy, not only /login's:
+ * links into /login are client-side navigations, after which the document
+ * keeps the policy of the page it was loaded as.
  *
  * script-src has no 'unsafe-inline': {@link pagePolicy} adds the request's
  * nonce and 'strict-dynamic', so Next.js's scripts and the theme script run
  * because they carry the nonce, and the scripts they add (Next.js chunks, the
- * Google library the Firebase SDK loads) because a trusted script added them.
- * Browsers that understand 'strict-dynamic' (every current one) then ignore
- * 'self' and the host; they stay for older ones. Styles keep 'unsafe-inline':
- * React and Radix set `style` attributes, which a nonce cannot cover.
+ * Google and reCAPTCHA libraries the Firebase SDKs load) because a trusted
+ * script added them. Browsers that understand 'strict-dynamic' (every current
+ * one) then ignore 'self' and the hosts; they stay for older ones. Styles keep
+ * 'unsafe-inline': React and Radix set `style` attributes, which a nonce cannot
+ * cover.
  */
 export const siteDirectives: CspDirectives = {
   'default-src': ["'self'"],
-  'script-src': ["'self'", 'https://apis.google.com'],
+  'script-src': [
+    "'self'",
+    'https://apis.google.com',
+    'https://www.google.com/recaptcha/',
+    'https://www.gstatic.com/recaptcha/',
+  ],
   'style-src': ["'self'", "'unsafe-inline'"],
   'img-src': ["'self'", 'data:'],
   'font-src': ["'self'"],
@@ -44,8 +55,14 @@ export const siteDirectives: CspDirectives = {
     "'self'",
     'https://identitytoolkit.googleapis.com',
     'https://securetoken.googleapis.com',
+    'https://www.google.com/recaptcha/',
+    'https://content-firebaseappcheck.googleapis.com',
   ],
-  'frame-src': ["'self'"],
+  'frame-src': [
+    "'self'",
+    'https://www.google.com/recaptcha/',
+    'https://recaptcha.google.com/recaptcha/',
+  ],
   'object-src': ["'none'"],
   'base-uri': ["'self'"],
   // Forms post only to this site; /api/logout returns to matabar.online alone.

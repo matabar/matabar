@@ -58,9 +58,10 @@ The
 for hand-written `*.md` (not the generated Nx skills under `.agents/skills` or
 the Nx block of `CLAUDE.md` and `AGENTS.md`):
 
-- `repo:lint` runs markdownlint-cli2 (rules in `.markdownlint-cli2.jsonc`) and
-  `repo:fmt` runs Prettier with the 80-column wrap in `.prettierrc.json`;
-  `repo:fmt-fix` formats in place.
+- `repo:lint` runs markdownlint-cli2 (rules in `.markdownlint-cli2.jsonc`), the
+  guard that fails on a `README.md` at the repository root (the repository
+  README is `.github/README.md`, issue #407), and `repo:fmt` runs Prettier with
+  the 80-column wrap in `.prettierrc.json`; `repo:fmt-fix` formats in place.
 - Not adopted: Prettier writes `-` bullets with the text one space after the
   marker, so the guide's `*` with four-column text is not used, and the explicit
   `<a id>` anchor before each heading is not used either (headings keep their

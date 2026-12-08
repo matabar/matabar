@@ -18,7 +18,7 @@ export const metadata: Metadata = documentMetadata(
 
 export default function Privacy() {
   return (
-    <Document title="Privacy" updated="6 December 2026">
+    <Document title="Privacy" updated="7 December 2026">
       <P>
         matabar.online is a personal site with sign-in through Google. This page
         says what it stores about you when you sign in, why, and how to remove
@@ -96,7 +96,23 @@ export default function Privacy() {
         14 days, is removed when you sign out, and is needed for sign-in to
         work. While you sign in, whether in a pop-up or by a full-page redirect
         to Google, the sign-in may keep temporary state in this site&apos;s
-        browser storage. There are no other cookies and no tracking.
+        browser storage. The site sets no other cookies and does no tracking;
+        Google reCAPTCHA on the sign-in page may set Google&apos;s own (see
+        below).
+      </P>
+
+      <H2>Sign-in protection</H2>
+      <P>
+        The sign-in page uses Google reCAPTCHA Enterprise, through Firebase App
+        Check, to tell real browsers from automated sign-in attempts. It starts
+        when you open the sign-in page. While it runs, reCAPTCHA collects
+        information about your browser and how the pages are used and sends it
+        to Google, which may set its own cookies for google.com. If you go on to
+        another page of the site from the sign-in page without signing in, it
+        keeps running in that tab, with its badge in the corner, until you
+        reload or close the tab; signing in ends it. Google returns a
+        short-lived token to your browser, which sends it only to Google with
+        the sign-in; the site&apos;s server never receives or stores it.
       </P>
 
       <H2>Deleting your account</H2>
