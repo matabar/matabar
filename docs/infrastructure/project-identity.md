@@ -13,8 +13,11 @@ Workspace.
 The project unit enables every API in `project_bootstrap_services` and
 `project_services` in `infra/live/prod/env.hcl`; together they equal the live
 set. Add or remove an API there only. `servicemanagement`, `storage-api` and
-`storage-component` were turned on by Google and Firebase as dependencies and
-are adopted with `import` blocks that the unit generates into `imports.tf`.
+`storage-component` were turned on by Google and Firebase as dependencies, and
+`fcmregistrations`, `firebaseappdistribution` and `firebaseinstallations` by
+Firebase when the App Check web app was created
+([#425](https://github.com/matabar/matabar/issues/425)); all six are adopted
+with `import` blocks that the unit generates into `imports.tf`.
 `google_project_service` is not authoritative: an API enabled outside code does
 not show in a plan, and CI never plans this bootstrap unit. The CI unit
 `project-checks` covers that (see

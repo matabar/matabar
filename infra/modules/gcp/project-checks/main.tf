@@ -13,7 +13,7 @@ data "google_client_config" "this" {}
 # ever be planned, never applied (the unit excludes apply): state would keep
 # it. A top-level data source (not one scoped to the check) is read during the
 # plan and not printed, and a network error fails the plan.
-# One page of up to 200 services; the project has 23, so no pagination.
+# One page of up to 200 services; the project has 30, so no pagination.
 data "http" "enabled_services" {
   url = "https://serviceusage.googleapis.com/v1/projects/${var.project_id}/services?filter=state:ENABLED&pageSize=200"
 
