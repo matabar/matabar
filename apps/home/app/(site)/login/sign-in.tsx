@@ -119,6 +119,7 @@ export function SignIn({returnTo}: {returnTo: string}) {
     setState({kind: 'busy'});
     const failure = await signInWithPopupFlow(browserDeps(), returnTo, {
       onOfferRedirect: () => setState({kind: 'busy', offerRedirect: true}),
+      onPopupResolved: () => setState({kind: 'busy'}),
       superseded: () => redirecting.current,
     });
     if (failure) setState({kind: 'error', ...failure});

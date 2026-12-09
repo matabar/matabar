@@ -5,11 +5,11 @@
 // Sign-in starts in a pop-up. When the pop-up cannot be used (blocked, as in
 // many in-app browsers, or closed early), or while it is still pending after a
 // short grace period (the SDK reports a closed pop-up only after about 10
-// seconds), the page offers "Continue in this tab": a full-page redirect through the same first-party helper at
-// /__/auth/handler, which comes back to this same /login address. The `return`
-// address therefore travels in the page URL and is checked again by the server
-// (`safeReturnUrl`) when the page renders; nothing here ever reads it from
-// anywhere else.
+// seconds), the page offers "Continue in this tab": a full-page redirect
+// through the same first-party helper at /__/auth/handler, which comes back to
+// this same /login address. The `return` address therefore travels in the page
+// URL and is checked again by the server (`safeReturnUrl`) when the page
+// renders; nothing here ever reads it from anywhere else.
 
 /** What the page shows after a failure. */
 export type SignInFailure = {
@@ -105,6 +105,11 @@ export const OFFER_REDIRECT_AFTER_MS = 1500;
 export type PopupFlowOptions = {
   /** Called once when the pop-up is still pending after the grace period. */
   onOfferRedirect?: () => void;
+  /**
+   * Called when the pop-up has signed in and the token exchange begins; the
+   * page then withdraws "Continue in this tab" so no second flow can start.
+   */
+  onPopupResolved?: () => void;
   /** Grace period in milliseconds; defaults to `OFFER_REDIRECT_AFTER_MS`. */
   graceMs?: number;
   /**
@@ -126,6 +131,7 @@ export async function signInWithPopupFlow(
 ): Promise<SignInFailure | null> {
   const {
     onOfferRedirect,
+    onPopupResolved,
     graceMs = OFFER_REDIRECT_AFTER_MS,
     superseded = () => false,
   } = options;
@@ -137,6 +143,7 @@ export async function signInWithPopupFlow(
   try {
     const idToken = await deps.popup();
     if (superseded()) return null;
+    onPopupResolved?.();
     await finish(deps, idToken, returnTo);
     return null;
   } catch (error) {

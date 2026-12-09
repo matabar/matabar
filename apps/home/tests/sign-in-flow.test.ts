@@ -275,3 +275,14 @@ test('an error before switching still shows its message', async () => {
   });
   expect(failure?.message).toContain('blocked');
 });
+
+test('a pop-up that signs in tells the page before the exchange starts', async () => {
+  const pending = pendingPopup();
+  const {deps, calls} = fakeDeps({popup: pending.popup});
+  const flow = signInWithPopupFlow(deps, RETURN, {
+    onPopupResolved: () => calls.push('resolved'),
+  });
+  pending.resolve('token');
+  await flow;
+  expect(calls).toEqual(['resolved', 'exchange:token', `navigate:${RETURN}`]);
+});
