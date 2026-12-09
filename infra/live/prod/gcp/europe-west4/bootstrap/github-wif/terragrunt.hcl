@@ -21,7 +21,8 @@ remote_state {
 }
 
 # run --all in GitHub Actions skips plan and apply here. A human can still
-# run terragrunt apply from this directory.
+# run them locally with `bun --bun nx run infra:tg -- --working-dir live/...`
+# from the repository root.
 exclude {
   if      = get_env("CI", "false") == "true"
   actions = ["plan", "apply"]
