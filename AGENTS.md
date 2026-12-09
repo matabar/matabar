@@ -223,7 +223,7 @@ files are never read or committed, and what stays out of a public repository.
   `docs/development/contributing.md` ("Style"); read it when a style check fails
   or you change a style config.
 - **Documentation**:
-  - Maintain `.github/README.md` and `AGENTS.md` in sync with all changes.
+  - Maintain `docs/index.md` and `AGENTS.md` in sync with all changes.
   - The guides live under `docs/`, grouped by audience (`docs/index.md` lists
     them): `getting-started/`, `development/`, `infrastructure/` (one page per
     topic of the infra stack), `apps/<name>.md` and `packages/<name>.md`. Each
@@ -231,9 +231,11 @@ files are never read or committed, and what stays out of a public repository.
     per new `apps/<name>` or `packages/<name>`) that only links to its `docs/`
     page; project-specific docs, runbooks and commands go in `docs/`, never in
     the README. Each fact has one home: link to it, do not copy it. The
-    repository README (`.github/README.md`) stays a short map: what the repo is,
-    the layout, a summary of the contribution workflow, and links into `docs/`.
-    Update the page of the project you change.
+    repository has no README at the root, under `.github/` or under `docs/`,
+    because GitHub would show it on the owner's profile (#427; the `repo:lint`
+    guard fails on one). `docs/index.md` is the overview and stays a short map:
+    what the repo is, the layout, a summary of the contribution workflow, and
+    links to the guides. Update the page of the project you change.
   - `docs/` is also served at `matabar.online/docs` by `apps/home` (Fumadocs;
     `docs/apps/home.md`, "Docs"): each page starts with its `#` title and no
     frontmatter, links are relative to the file as GitHub reads them, and
@@ -517,10 +519,10 @@ because a change elsewhere can break them too:
   - `home`: `apps/home`.
   - `ci`: `.github/workflows`, `.github/actions`, `.github/scripts`.
   - `deps`: dependency and tool-version bumps (`dependabot.yml`, `flake.lock`).
-  - `repo`: repo-wide files (`AGENTS.md`, `.github/README.md`, `CODEOWNERS`,
-    `flake.nix`, `.envrc`, `lefthook.yml`, `.gitignore`, `project.json`,
-    `.editorconfig`, `.shellcheckrc`, `.markdownlint-cli2.jsonc`,
-    `.github/ISSUE_TEMPLATE`, `.github/pull_request_template.md`).
+  - `repo`: repo-wide files (`AGENTS.md`, `CODEOWNERS`, `flake.nix`, `.envrc`,
+    `lefthook.yml`, `.gitignore`, `project.json`, `.editorconfig`,
+    `.shellcheckrc`, `.markdownlint-cli2.jsonc`, `.github/ISSUE_TEMPLATE`,
+    `.github/pull_request_template.md`).
   - A new `apps/<name>` or `packages/<name>` uses its directory name as scope.
     Do not use sub-areas such as `github`, `dns`, or `hooks`; put those in the
     description.
