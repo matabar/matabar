@@ -14,8 +14,9 @@ import {
   type User,
   signOut,
 } from 'firebase/auth';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
+import {Muted} from '@/app/_components/typography';
 import {firebaseConfig, recaptchaSiteKey} from '@/lib/firebase-config';
 import {firebaseAuthLoader} from './firebase-auth';
 import {
@@ -82,7 +83,11 @@ function browserDeps(): SignInDeps {
 }
 
 type State =
-  {kind: 'idle'} | {kind: 'busy'} | ({kind: 'error'} & SignInFailure);
+  | {kind: 'idle'}
+  // `offerRedirect`: the pop-up is still pending after the grace period.
+  | {kind: 'busy'; offerRedirect?: boolean}
+  | {kind: 'redirecting'}
+  | ({kind: 'error'} & SignInFailure);
 
 /**
  * Google sign-in, in a pop-up first and in this tab as the fallback (#192).
@@ -92,6 +97,8 @@ type State =
  */
 export function SignIn({returnTo}: {returnTo: string}) {
   const [state, setState] = useState<State>({kind: 'idle'});
+  // Set once "Continue in this tab" starts, so a late pop-up result is ignored.
+  const redirecting = useRef(false);
 
   // Create the SDK before the click: on Safari, iOS and mobile browsers it then
   // preloads its helper iframe, so the popup opens within the click's user
@@ -108,17 +115,23 @@ export function SignIn({returnTo}: {returnTo: string}) {
   }, [returnTo]);
 
   async function signIn() {
+    redirecting.current = false;
     setState({kind: 'busy'});
-    const failure = await signInWithPopupFlow(browserDeps(), returnTo);
+    const failure = await signInWithPopupFlow(browserDeps(), returnTo, {
+      onOfferRedirect: () => setState({kind: 'busy', offerRedirect: true}),
+      onPopupResolved: () => setState({kind: 'busy'}),
+      superseded: () => redirecting.current,
+    });
     if (failure) setState({kind: 'error', ...failure});
   }
 
   async function signInHere() {
-    setState({kind: 'busy'});
+    redirecting.current = true;
+    setState({kind: 'redirecting'});
     setState({kind: 'error', ...(await continueInThisTab(browserDeps()))});
   }
 
-  const busy = state.kind === 'busy';
+  const busy = state.kind === 'busy' || state.kind === 'redirecting';
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-3">
@@ -131,6 +144,14 @@ export function SignIn({returnTo}: {returnTo: string}) {
           </Button>
         ) : null}
       </div>
+      {state.kind === 'busy' && state.offerRedirect ? (
+        <div className="flex flex-wrap items-center gap-1">
+          <Muted>Popup didn&apos;t open?</Muted>
+          <Button variant="link" onClick={signInHere}>
+            Continue in this tab
+          </Button>
+        </div>
+      ) : null}
       <div role="status" aria-live="polite">
         {state.kind === 'error' ? (
           <Alert variant="destructive" role="none">
