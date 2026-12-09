@@ -165,13 +165,19 @@ is no "who am I" endpoint: `GET /api/me` was removed with the subdomain cookie
 - **Redirect fallback.** Sign-in starts in a popup; the redirect is only the
   fallback, never chosen up front by browser or device
   ([#192](https://github.com/matabar/matabar/issues/192)). After a popup failure
-  other than a refused session, the page shows **Continue in this tab**, which
-  calls `signInWithRedirect` through the same first-party helper: Google sends
-  the visitor to `/__/auth/handler`, which returns to the same `/login?return=…`
-  address. That page renders `return` through `safeReturnUrl` again, and on load
-  `getRedirectResult` reads the pending result (kept by the SDK in this tab's
-  `sessionStorage` on `matabar.online`, so blocked third-party storage does not
-  matter), exchanges the token and goes to `return`. A
+  other than a refused session, the page shows **Continue in this tab**. It is
+  also offered while the popup is still pending, as a secondary "Popup didn't
+  open?" link after 1.5 seconds (`OFFER_REDIRECT_AFTER_MS`): the SDK reports a
+  closed popup only after about 10 seconds on desktop (up to about 18 on
+  mobile), and the grace period keeps the link from flashing for a normal
+  sign-in. The popup stays first; once the visitor switches, a late popup result
+  or `auth/popup-closed-by-user` is ignored, so only the redirect continues. The
+  button calls `signInWithRedirect` through the same first-party helper: Google
+  sends the visitor to `/__/auth/handler`, which returns to the same
+  `/login?return=…` address. That page renders `return` through `safeReturnUrl`
+  again, and on load `getRedirectResult` reads the pending result (kept by the
+  SDK in this tab's `sessionStorage` on `matabar.online`, so blocked third-party
+  storage does not matter), exchanges the token and goes to `return`. A
   `matabar:sign-in-redirect` mark in `sessionStorage`, holding no data, only
   makes the returning page show "Signing in…". The steps live in
   `app/(site)/login/sign-in-flow.ts`, free of React and Firebase so the tests

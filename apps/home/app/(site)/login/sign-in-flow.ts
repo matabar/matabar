@@ -3,12 +3,13 @@
 // wires them to Firebase and to the page.
 //
 // Sign-in starts in a pop-up. When the pop-up cannot be used (blocked, as in
-// many in-app browsers, or closed early), the page offers "Continue in this
-// tab": a full-page redirect through the same first-party helper at
-// /__/auth/handler, which comes back to this same /login address. The `return`
-// address therefore travels in the page URL and is checked again by the server
-// (`safeReturnUrl`) when the page renders; nothing here ever reads it from
-// anywhere else.
+// many in-app browsers, or closed early), or while it is still pending after a
+// short grace period (the SDK reports a closed pop-up only after about 10
+// seconds), the page offers "Continue in this tab": a full-page redirect
+// through the same first-party helper at /__/auth/handler, which comes back to
+// this same /login address. The `return` address therefore travels in the page
+// URL and is checked again by the server (`safeReturnUrl`) when the page
+// renders; nothing here ever reads it from anywhere else.
 
 /** What the page shows after a failure. */
 export type SignInFailure = {
@@ -92,18 +93,63 @@ export function redirectFailure(error: unknown): SignInFailure {
 }
 
 /**
+ * How long the pop-up may be pending before the page offers "Continue in this
+ * tab". The SDK reports a closed pop-up only after about 10 seconds on desktop
+ * (up to about 18 on mobile), so the page does not wait for it; the short grace
+ * period keeps the button from flashing for a pop-up sign-in that finishes
+ * within a normal click-through.
+ */
+export const OFFER_REDIRECT_AFTER_MS = 1500;
+
+/** Hooks of the pop-up flow that belong to the page. */
+export type PopupFlowOptions = {
+  /** Called once when the pop-up is still pending after the grace period. */
+  onOfferRedirect?: () => void;
+  /**
+   * Called when the pop-up has signed in and the token exchange begins; the
+   * page then withdraws "Continue in this tab" so no second flow can start.
+   */
+  onPopupResolved?: () => void;
+  /** Grace period in milliseconds; defaults to `OFFER_REDIRECT_AFTER_MS`. */
+  graceMs?: number;
+  /**
+   * Whether "Continue in this tab" has been chosen. Once it is, a late pop-up
+   * result or error is ignored: no token exchange, no navigation, no message.
+   */
+  superseded?: () => boolean;
+};
+
+/**
  * "Continue with Google": the pop-up, then the session cookie, then `returnTo`.
- * Resolves to null once it has navigated, or to what the page should show.
+ * Resolves to null once it has navigated (or when the redirect took over), or
+ * to what the page should show.
  */
 export async function signInWithPopupFlow(
   deps: SignInDeps,
   returnTo: string,
+  options: PopupFlowOptions = {},
 ): Promise<SignInFailure | null> {
+  const {
+    onOfferRedirect,
+    onPopupResolved,
+    graceMs = OFFER_REDIRECT_AFTER_MS,
+    superseded = () => false,
+  } = options;
+  const timer = onOfferRedirect
+    ? setTimeout(() => {
+        if (!superseded()) onOfferRedirect();
+      }, graceMs)
+    : undefined;
   try {
-    await finish(deps, await deps.popup(), returnTo);
+    const idToken = await deps.popup();
+    if (superseded()) return null;
+    onPopupResolved?.();
+    await finish(deps, idToken, returnTo);
     return null;
   } catch (error) {
-    return popupFailure(error);
+    return superseded() ? null : popupFailure(error);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
