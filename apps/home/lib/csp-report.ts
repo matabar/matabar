@@ -1,8 +1,9 @@
 // Receives the browser's Content Security Policy violation reports (#194) and
 // logs a short, fixed-shape summary of each: the directive, the blocked origin
-// (or keyword such as "inline") and the page path. Nothing else from the
-// report is logged: no query strings, no full URLs, no script samples, so a
-// report cannot put a token or personal data in the logs. Independent of
+// (or keyword such as "inline"), the page path and the disposition, which is
+// "enforce" for an enforced policy and "report" otherwise. Nothing else from
+// the report is logged: no query strings, no full URLs, no script samples, so
+// a report cannot put a token or personal data in the logs. Independent of
 // Next.js; app/api/csp-report/route.ts calls it.
 
 /** Reports larger than this are dropped unread. */
