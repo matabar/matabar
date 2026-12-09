@@ -45,6 +45,8 @@ repositories, including the private archive, have been deleted.
     release
   - `infra/modules/github/repos`: This repository: vulnerability alerts, branch
     rules, and the `production` and `github-plan` environments
+  - `infra/modules/github/fork`: a fork of another repository under the
+    provider's owner, with its merge, Actions and branch settings
 - `.github/workflows/`: `pr-checks` (every check on the affected projects, plus
   the infra plan; see
   [Nx and pull request checks](../development/nx-and-checks.md)), `deploy` (plan
@@ -83,3 +85,6 @@ repositories, including the private archive, have been deleted.
     `www.matabar.online`
   - `infra/live/prod/github/repos/`: this repository's settings, branch rules,
     production environment
+  - `infra/live/prod/github/terraform-provider-github/`: the owner's fork of the
+    GitHub provider (owner-applied, never in CI; see
+    [GitHub repositories](github-repositories.md#the-provider-fork))

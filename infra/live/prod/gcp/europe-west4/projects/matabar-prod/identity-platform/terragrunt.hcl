@@ -40,6 +40,11 @@ inputs = {
   # on its subdomains, which reCAPTCHA allows with it).
   recaptcha_allowed_domains = [local.env.domain]
 
+  # App Check enforcement for sign-in (#380): Identity Platform rejects client
+  # requests without a valid App Check token. Rollback is a revert of the pull
+  # request that set it (docs/infrastructure/sign-in.md, "Enforcement").
+  app_check_auth_enforcement_mode = "ENFORCED"
+
   # The plan identity reads the secret when the Google provider is on.
   secret_accessor_members = ["serviceAccount:${local.env.ci_plan_service_account}"]
 

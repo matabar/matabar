@@ -699,7 +699,8 @@ function photoResponseHeaders(current: boolean): HeadersInit {
   return {
     'content-type': 'image/webp',
     'x-content-type-options': 'nosniff',
-    // next.config.ts sends the same policy, which wins over this one there.
+    // proxy.ts sends the same policy (policyFor in lib/security-headers.ts);
+    // setting it here too keeps it on the photo whichever header Next.js keeps.
     'content-security-policy': contentSecurityPolicy(photoDirectives),
     'cache-control': current
       ? `private, max-age=${PHOTO_MAX_AGE_SECONDS}, immutable`

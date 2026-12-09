@@ -1,0 +1,44 @@
+name: Dev shell cache
+
+# Saves the CI dev shell environment to the Actions cache right after a merge
+# that changes it, so the next pull request hits the cache instead of
+# evaluating the flake (docs/development/nx-and-checks.md, "CI dev shell").
+# The dev-shell composite saves only on main; Deploy loads the dev shell only
+# when infra/ changed, and the scheduled branch-cleanup run is best effort, so
+# neither is relied on to save a flake-only merge in time. Holds no secret and
+# runs no Nx.
+on:
+  push:
+    branches: [main]
+    paths:
+      - flake.nix
+      - flake.lock
+      - .github/scripts/dev-shell-env.sh
+      - .github/scripts/load-dev-shell-env.sh
+      - .github/actions/dev-shell/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-shell-cache
+  cancel-in-progress: false
+
+jobs:
+  warm:
+    name: warm
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      # Restores on a hit; on a miss generates the file and saves it.
+      - name: Load dev shell
+        uses: ./.github/actions/dev-shell

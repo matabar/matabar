@@ -24,8 +24,12 @@ env:
 # edit) runs in its own group: it checks the same commit, title and base, so
 # it never cancels the commit's run, and a later body edit cancels an earlier
 # one's run.
+# A re-run keeps its old check suite, but `protect-main` reads `ci` from the
+# newest suite on the head (#422). So a re-run gets a group of its own: if it
+# joined the shared group, it would cancel a newer run, whose `ci` then fails
+# and blocks the merge however the re-run ends.
 concurrency:
-  group: pr-checks-${{ github.ref }}-${{ github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base && 'body' || 'code' }}
+  group: ${{ github.run_attempt != '1' && format('pr-checks-rerun-{0}', github.run_id) || format('pr-checks-{0}-{1}', github.ref, github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base && 'body' || 'code') }}
   cancel-in-progress: true
 
 jobs:
@@ -41,7 +45,6 @@ jobs:
       actions: read
     outputs:
       projects: ${{ steps.affected.outputs.projects }}
-      dev_shell: ${{ steps.dev-shell.outputs.dev_shell }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,9 +55,6 @@ jobs:
       - name: List affected projects
         id: affected
         run: .github/scripts/nx-affected-projects.sh
-      - name: Check for dev shell input changes
-        id: dev-shell
-        run: .github/scripts/dev-shell-env-changed.sh
 
   # Guards the Nx configuration itself, so it does not call Nx and runs on
   # every change. jq comes from the dev shell, without Nx.
@@ -73,29 +73,6 @@ jobs:
         uses: ./.github/actions/dev-shell
       - name: Require a plugin-free nx.json
         run: .github/scripts/check-nx-config.sh
-
-  # The committed CI dev shell environment matches flake.nix and flake.lock.
-  # Evaluating the flake downloads the nixpkgs source, so it runs only when
-  # an input of repo:dev-shell-env changed (`dev_shell` from `changes`).
-  dev-shell-env:
-    name: dev-shell-env
-    needs: changes
-    if: needs.changes.outputs.dev_shell == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up dev shell and Nx
-        uses: ./.github/actions/dev-shell-nx
-        with:
-          set_shas: "false"
-      - name: Check the dev shell environment
-        run: bun --bun nx run repo:dev-shell-env
 
   # The Conventional Branch naming rule (AGENTS.md, Workflow & Git, "Branching").
   # Runs on every pull request without Nx or the dev shell: the script needs
@@ -447,7 +424,7 @@ jobs:
   # ran failed or was cancelled. Skipped jobs are fine. Add new jobs to needs.
   ci:
     name: ci
-    needs: [changes, title, branch, nx-config, dev-shell-env, fmt, validate, tflint, trivy, test, build, image, links, lint, typecheck, plan, plan-comment]
+    needs: [changes, title, branch, nx-config, fmt, validate, tflint, trivy, test, build, image, links, lint, typecheck, plan, plan-comment]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -459,4 +436,4 @@ jobs:
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: title, dev-shell-env, fmt, validate, tflint, trivy, test, build, links, lint, typecheck, plan, plan-comment
+          allowed-skips: title, fmt, validate, tflint, trivy, test, build, links, lint, typecheck, plan, plan-comment

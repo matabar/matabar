@@ -6,7 +6,11 @@ only when `infra` is affected (Nx decides: see
 are `infra` targets in `infra/project.json`, run with
 `bun --bun nx run infra:<target>`). Otherwise they report as skipped, which
 counts as passing. Validate uses `-backend=false` and the committed provider
-lock. `plan` uses Workload Identity and does not lock state.
+lock, and needs no credentials. Its `validate` step runs with `--no-auto-init`:
+when a module changes, Terragrunt marks the unit's existing `.terragrunt-cache`
+as needing init, the `init -backend=false` step does not clear that mark, and an
+auto-init would then run a full `tofu init` against the GCS backend (#417).
+`plan` uses Workload Identity and does not lock state.
 
 **Unit selection** is Terragrunt's own Git filter, set by the workflow as
 `TG_FILTER=...[<base>...HEAD]`: the units that changed between the base revision
@@ -41,17 +45,18 @@ a normal checkout.
   and never mix the Git filter with path filters (a unit could then run twice).
 - Units skip themselves in CI with an `exclude` block keyed on an environment
   variable, on `plan` and `apply` only, so `validate` still covers every unit:
-  the bootstrap units exclude themselves when `CI=true` (local state), and the
-  GitHub unit when `GITHUB_TOKEN` is empty, since `validate` needs no token. The
-  workflow sets `GITHUB_TOKEN` to a token of the plan App (plan) or the apply
-  App (apply); a plan gets the plan App's key only in the `github-plan`
-  environment (drift and Deploy plans on `main`), so pull request plans run with
-  it empty and leave the GitHub unit out; a GitHub change is first planned by
-  the Deploy plan, before the Deploy apply. A drift or Deploy plan without the
-  key fails at the token step instead of leaving the unit out. An apply without
-  the apply App's key fails at the token step instead of skipping the unit after
-  a clean plan; that blocks every apply, also one that touches no GitHub
-  resource, until the key is stored.
+  the bootstrap units exclude themselves when `CI=true` (local state), and so
+  does the provider fork unit `github/terraform-provider-github` (owner token
+  only), and the GitHub unit when `GITHUB_TOKEN` is empty, since `validate`
+  needs no token. The workflow sets `GITHUB_TOKEN` to a token of the plan App
+  (plan) or the apply App (apply); a plan gets the plan App's key only in the
+  `github-plan` environment (drift and Deploy plans on `main`), so pull request
+  plans run with it empty and leave the GitHub unit out; a GitHub change is
+  first planned by the Deploy plan, before the Deploy apply. A drift or Deploy
+  plan without the key fails at the token step instead of leaving the unit out.
+  An apply without the apply App's key fails at the token step instead of
+  skipping the unit after a clean plan; that blocks every apply, also one that
+  touches no GitHub resource, until the key is stored.
 - `plan` and `apply` are Nx targets (`infra:plan`, `infra:apply`, uncached).
   Each checks the Workload Identity settings (`require-workload-identity.sh`),
   then runs `terragrunt-ci.sh`. The reusable workflow `terragrunt-run.yml`
@@ -76,19 +81,19 @@ the pull request with `marocchino/sticky-pull-request-comment`, updating one
 comment in place (`terragrunt-ci.sh` renders the size-limited `plan.md`). The
 `drift` issue uses `peter-evans/create-issue-from-file` and `close-issue`; its
 body is rendered by `render-drift-issue.sh` (below). Fork pull requests get no
-plan. The project, state bucket, and GitHub identity units exclude themselves
-from CI plan and apply.
+plan. Which units exclude themselves from CI plan and apply is in "Unit
+selection" above (the bullet on `exclude` blocks).
 
 Tool versions come from `flake.lock` at the repository root (opentofu,
 terragrunt, tflint, trivy and the others in the dev shell, from
 nixpkgs-unstable); Dependabot's `nix` ecosystem bumps it. CI installs Nix with
-`cachix/install-nix-action` and loads the dev shell from its committed
-environment ([CI dev shell](../development/nx-and-checks.md#ci-dev-shell),
-through `dev-shell-nx`, before authentication, with no Nix cache), so the step
-that runs after authentication downloads nothing. The `plan` check stays red
-until the `WIF_PLAN_PROVIDER` and `WIF_PLAN_SERVICE_ACCOUNT` repository
-variables exist (the GitHub unit manages them; on a rebuild its first apply is
-local).
+`cachix/install-nix-action` and loads the dev shell from its environment file
+([CI dev shell](../development/nx-and-checks.md#ci-dev-shell), through
+`dev-shell-nx`, before authentication, with no Nix store cache; the file itself
+is cached, saved only on `main`), so the step that runs after authentication
+downloads nothing. The `plan` check stays red until the `WIF_PLAN_PROVIDER` and
+`WIF_PLAN_SERVICE_ACCOUNT` repository variables exist (the GitHub unit manages
+them; on a rebuild its first apply is local).
 
 A push to `main` runs Deploy. Its `base` job, which holds no cloud credentials
 and runs no Nx, finds the commit of the last successful Deploy run on a push to
@@ -233,10 +238,14 @@ site's deploy job holds credentials but runs no Nx; its rules are in
    install and right before the single `nx run` step.
 5. No Nx side state: `NX_NO_CLOUD=true`, `NX_DAEMON=false`,
    `NX_LOAD_DOT_ENV_FILES=false`, `--skip-nx-cache`, `--loadDotEnvFiles=false`,
-   no cache restore step. `nx.json` has no `plugins`, `tasksRunnerOptions`,
-   `nxCloudId`, `nxCloudAccessToken`, `nxCloudUrl`, `nxCloudEncryptionKey`,
-   `extends`, `cacheDirectory` or `sync` (the `nx-config` job enforces it with
-   `check-nx-config.sh`, and the credentialed `plan` job needs it).
+   no cache restore step other than the dev shell's environment file, which
+   `dev-shell-nx` restores before authentication, only from entries saved on
+   `main`, and parses as data
+   ([CI dev shell](../development/nx-and-checks.md#ci-dev-shell)). `nx.json` has
+   no `plugins`, `tasksRunnerOptions`, `nxCloudId`, `nxCloudAccessToken`,
+   `nxCloudUrl`, `nxCloudEncryptionKey`, `extends`, `cacheDirectory` or `sync`
+   (the `nx-config` job enforces it with `check-nx-config.sh`, and the
+   credentialed `plan` job needs it).
 6. Permissions stay `contents: read`, `id-token: write`; the step gets no token
    beyond the GitHub App token: the plan App for plan (its key a `github-plan`
    environment secret, so only `main` reads it; pull request plans get no GitHub

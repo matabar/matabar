@@ -98,6 +98,9 @@ mistake made twice is added here in the same pull request that fixes it):
   by parsing its usual forms and missed bypasses in review: parse its options as
   its own getopt does and test each form
   (`docs/infrastructure/approval-gate.md`, "Lessons").
+- Docs and comments said to run `infra:tg` "from `infra/`" or "from this
+  directory" (#405): run it from the repository root like every Nx target; only
+  its `--working-dir` path is relative to `infra/`.
 - `gh pr view`, `gh pr checks` and `gh issue` fail with GraphQL 403 in Claude
   Code sessions, so a subagent or session that reads a pull request with them
   stops early: read the pull request and its head through REST,
@@ -124,26 +127,25 @@ files are never read or committed, and what stays out of a public repository.
   or commit message is a finding. The reviewer applies this (`REVIEW.md`,
   "Before you start").
 - **Repository Layout**: The root holds only repo-wide files (`.github/`,
-  `AGENTS.md`, `CLAUDE.md`, `README.md`, `REVIEW.md`, `docs/`, `CODEOWNERS`,
-  `flake.nix`, `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`,
-  `bun.lock`, `nx.json`, `tsconfig.common.json`, `eslint.config.mjs`,
-  `.prettierrc.json`, `.prettierignore`, `.gitignore`, `.dockerignore`,
-  `.env.example`, `.editorconfig`, `.shellcheckrc` and
-  `.markdownlint-cli2.jsonc` (Style guides; nested ones sit under `.github/` and
-  `.claude/agents/`), `project.json` (the root `repo` project, which owns every
-  file no other project owns and holds the repo-wide checks;
-  `nx.includedScripts: []` in the root `package.json` keeps the `check` scripts
-  from becoming its targets, so Nx never runs Nx), and the Nx agent files below,
-  plus repository-owned skills under `.agents/skills/` (read by Claude Code
-  through the `.claude/skills` symlink), subagents under `.claude/agents/` and
-  Claude Code hook scripts under `.claude/hooks/`, see Agent tooling).
-  Deployables live under `apps/<name>` (today `apps/home`). Infrastructure lives
-  under `infra/` (`root.hcl`, `live/`, `modules/`, `.tflint.hcl`, `trivy.yaml`).
-  Shared code goes under `packages/<name>` when a second app needs it (none
-  today: the shadcn components moved into `apps/home`, #300). Bun workspaces
-  (`apps/*`, `packages/*` in the root `package.json`) resolve it;
-  `tsconfig.common.json` and `eslint.config.mjs` at the root are the shared
-  TypeScript and ESLint configuration for every JavaScript project. Every
+  `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, `docs/`, `CODEOWNERS`, `flake.nix`,
+  `flake.lock`, `.envrc`, `lefthook.yml`, `package.json`, `bun.lock`, `nx.json`,
+  `tsconfig.common.json`, `eslint.config.mjs`, `.prettierrc.json`,
+  `.prettierignore`, `.gitignore`, `.dockerignore`, `.env.example`,
+  `.editorconfig`, `.shellcheckrc` and `.markdownlint-cli2.jsonc` (Style guides;
+  nested ones sit under `.github/` and `.claude/agents/`), `project.json` (the
+  root `repo` project, which owns every file no other project owns and holds the
+  repo-wide checks; `nx.includedScripts: []` in the root `package.json` keeps
+  the `check` scripts from becoming its targets, so Nx never runs Nx), and the
+  Nx agent files below, plus repository-owned skills under `.agents/skills/`
+  (read by Claude Code through the `.claude/skills` symlink), subagents under
+  `.claude/agents/` and Claude Code hook scripts under `.claude/hooks/`, see
+  Agent tooling). Deployables live under `apps/<name>` (today `apps/home`).
+  Infrastructure lives under `infra/` (`root.hcl`, `live/`, `modules/`,
+  `.tflint.hcl`, `trivy.yaml`). Shared code goes under `packages/<name>` when a
+  second app needs it (none today: the shadcn components moved into `apps/home`,
+  #300). Bun workspaces (`apps/*`, `packages/*` in the root `package.json`)
+  resolve it; `tsconfig.common.json` and `eslint.config.mjs` at the root are the
+  shared TypeScript and ESLint configuration for every JavaScript project. Every
   project has a `project.json` with tags (`type:app|package|infra|repo`,
   `scope:<name>`) and check targets. A new project adds a directory and a
   `project.json`; nothing existing moves (see
@@ -221,17 +223,17 @@ files are never read or committed, and what stays out of a public repository.
   `docs/development/contributing.md` ("Style"); read it when a style check fails
   or you change a style config.
 - **Documentation**:
-  - Maintain `README.md` and `AGENTS.md` in sync with all changes.
+  - Maintain `.github/README.md` and `AGENTS.md` in sync with all changes.
   - The guides live under `docs/`, grouped by audience (`docs/index.md` lists
     them): `getting-started/`, `development/`, `infrastructure/` (one page per
     topic of the infra stack), `apps/<name>.md` and `packages/<name>.md`. Each
     project keeps a short README (`infra/README.md`, `apps/home/README.md`, one
     per new `apps/<name>` or `packages/<name>`) that only links to its `docs/`
     page; project-specific docs, runbooks and commands go in `docs/`, never in
-    the README. Each fact has one home: link to it, do not copy it. The root
-    `README.md` stays a short map: what the repo is, the layout, a summary of
-    the contribution workflow, and links into `docs/`. Update the page of the
-    project you change.
+    the README. Each fact has one home: link to it, do not copy it. The
+    repository README (`.github/README.md`) stays a short map: what the repo is,
+    the layout, a summary of the contribution workflow, and links into `docs/`.
+    Update the page of the project you change.
   - `docs/` is also served at `matabar.online/docs` by `apps/home` (Fumadocs;
     `docs/apps/home.md`, "Docs"): each page starts with its `#` title and no
     frontmatter, links are relative to the file as GitHub reads them, and
@@ -278,11 +280,14 @@ files are never read or committed, and what stays out of a public repository.
 - **Apply Order**: The bootstrap units come first, in this order: project,
   tfstate, github-wif (local state, applied by the owner). Every other unit uses
   GCS state, takes its order from its `dependencies` block (add one where a unit
-  needs another), and is applied by the Deploy workflow after merge.
-  `github-wif` is excluded from CI `plan` and `apply`. The owner applies the
-  bootstrap tier locally (`bun --bun nx run infra:bootstrap-apply`, or
-  `infra:tg` for one unit); never from a cloud agent. Details:
-  `docs/infrastructure/bootstrap.md`.
+  needs another), and is applied by the Deploy workflow after merge, except
+  `github/terraform-provider-github` (GCS state, owner-applied with `infra:tg`:
+  an App token cannot fork into a personal account). It and `github-wif` are
+  excluded from CI `plan` and `apply`. The owner applies the bootstrap tier
+  locally (`bun --bun nx run infra:bootstrap-apply`, or `infra:tg` for one
+  unit); never from a cloud agent. Details: `docs/infrastructure/bootstrap.md`,
+  and for the fork `docs/infrastructure/github-repositories.md` ("The provider
+  fork").
 - **Approval gate**: An agent never applies, destroys, imports or changes state,
   cloud settings or GitHub settings on its own. Locally those commands go
   through the owner's explicit approval: the `approval-gate.ts` Claude Code hook
@@ -512,7 +517,7 @@ because a change elsewhere can break them too:
   - `home`: `apps/home`.
   - `ci`: `.github/workflows`, `.github/actions`, `.github/scripts`.
   - `deps`: dependency and tool-version bumps (`dependabot.yml`, `flake.lock`).
-  - `repo`: repo-wide files (`AGENTS.md`, `README.md`, `CODEOWNERS`,
+  - `repo`: repo-wide files (`AGENTS.md`, `.github/README.md`, `CODEOWNERS`,
     `flake.nix`, `.envrc`, `lefthook.yml`, `.gitignore`, `project.json`,
     `.editorconfig`, `.shellcheckrc`, `.markdownlint-cli2.jsonc`,
     `.github/ISSUE_TEMPLATE`, `.github/pull_request_template.md`).
