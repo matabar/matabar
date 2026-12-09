@@ -148,7 +148,11 @@ unit manages:
   initialization was unrestricted (see the second-key check above). The apply
   identity cannot delete web apps, so the resource has
   `deletion_policy = "ABANDON"`: a destroy only drops it from state. The app id
-  is public: output `web_app_id`.
+  is public: output `web_app_id`. Creating it made Firebase turn on
+  `fcmregistrations`, `firebaseappdistribution` and `firebaseinstallations`,
+  which `project_services` in `env.hcl` lists since
+  [#425](https://github.com/matabar/matabar/issues/425) (see
+  [Project identity](project-identity.md)).
 - **The web app's reCAPTCHA Enterprise registration**
   (`google_firebase_app_check_recaptcha_enterprise_config`) with the key's site
   key. App Check exchanges the page's reCAPTCHA token for an App Check token,

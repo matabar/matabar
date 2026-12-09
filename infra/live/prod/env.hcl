@@ -64,6 +64,12 @@ locals {
     "servicemanagement.googleapis.com",
     "storage-api.googleapis.com",
     "storage-component.googleapis.com",
+    # Turned on by Firebase when the App Check web app was created (#394,
+    # Deploy on 2026-12-07); the daily drift plan found them (#425). Adopted
+    # by imports in the project unit, like the three above.
+    "fcmregistrations.googleapis.com",
+    "firebaseappdistribution.googleapis.com",
+    "firebaseinstallations.googleapis.com",
   ]
 
   # The state bucket, created by europe-west4/bootstrap/tfstate. root.hcl

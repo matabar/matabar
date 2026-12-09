@@ -64,8 +64,9 @@ inputs = {
   delete_default_service_accounts = true
 }
 
-# Adopt what exists already (#100): the three dependency APIs and Firebase on
-# the project. After the first apply these are no-ops.
+# Adopt what exists already (#100): the dependency APIs (with the three
+# Firebase client APIs of #425) and Firebase on the project. After the first
+# apply these are no-ops.
 generate "imports" {
   path      = "imports.tf"
   if_exists = "overwrite_terragrunt"
@@ -75,6 +76,9 @@ generate "imports" {
         "servicemanagement.googleapis.com",
         "storage-api.googleapis.com",
         "storage-component.googleapis.com",
+        "fcmregistrations.googleapis.com",
+        "firebaseappdistribution.googleapis.com",
+        "firebaseinstallations.googleapis.com",
       ])
       to = google_project_service.services[each.key]
       id = "${local.env.project_id}/$${each.key}"
