@@ -3,6 +3,8 @@ import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 
+import config from '../next.config';
+import {metadata as notFoundMetadata} from '../app/not-found';
 import {NameField, nameError} from '../app/(site)/account/name-field';
 import {
   PhotoSection,
@@ -136,15 +138,13 @@ test('the 404 page names the problem and links home, to the docs and to sign-in'
 });
 
 test('/register redirects to /login and the error pages are noindex', async () => {
-  const config = (await import('../next.config')).default;
   const redirects = await config.redirects?.();
   expect(redirects).toContainEqual({
     source: '/register',
     destination: '/login',
     permanent: false,
   });
-  const {metadata} = await import('../app/not-found');
-  expect(metadata.robots).toEqual({index: false, follow: false});
+  expect(notFoundMetadata.robots).toEqual({index: false, follow: false});
   const global = await Bun.file(
     new URL('../app/global-error.tsx', import.meta.url),
   ).text();
