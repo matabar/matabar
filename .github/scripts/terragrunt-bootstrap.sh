@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Plan or apply the bootstrap-tier units in apply order, for the owner
-# (`nx run infra:bootstrap-plan` / `infra:bootstrap-apply`, from infra/). They
-# keep local state that exists only on the owner's machine, and CI never runs
-# them, so this refuses CI like infra:tg. Extra arguments go to every unit's
-# command (for example -refresh-only). Stops at the first unit that fails.
+# (`bun --bun nx run infra:bootstrap-plan` / `infra:bootstrap-apply`, run from
+# the repository root). They keep local state that exists only on the owner's
+# machine, and CI never runs them, so this refuses CI like infra:tg. Extra
+# arguments go to every unit's command (for example -refresh-only). Stops at
+# the first unit that fails.
 set -euo pipefail
 # Keep `set -e` inside command substitutions (ShellCheck SC2311).
 shopt -s inherit_errexit
