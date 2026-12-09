@@ -14,8 +14,9 @@ permission prompt (marked `[settings]`) with the reason. The owner reads the
 command and approves it once, or says no. Approve only a command you mean to run
 now; do not add an allow rule for a gated command. Where no prompt can be shown,
 the hook refuses the command with the same reason: run it yourself in a terminal
-(for example `bun --bun nx run infra:bootstrap-apply` from `infra/`), or switch
-the session to a mode that prompts and let the agent retry.
+(for example `bun --bun nx run infra:bootstrap-apply` from the repository root,
+like every Nx target), or switch the session to a mode that prompts and let the
+agent retry.
 
 ## Gated commands
 
