@@ -194,3 +194,84 @@ test('blocked storage does not stop either flow', async () => {
     'redirect',
   ]);
 });
+
+/** A pop-up that stays pending until the test settles it. */
+function pendingPopup() {
+  let resolve!: (token: string) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<string>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return {popup: () => promise, resolve, reject};
+}
+
+const sleep = (ms: number) => new Promise(done => setTimeout(done, ms));
+
+test('the tab is offered while the pop-up is still pending', async () => {
+  const pending = pendingPopup();
+  const {deps} = fakeDeps({popup: pending.popup});
+  let offered = 0;
+  const flow = signInWithPopupFlow(deps, RETURN, {
+    graceMs: 5,
+    onOfferRedirect: () => offered++,
+  });
+  expect(offered).toBe(0);
+  await sleep(30);
+  expect(offered).toBe(1);
+  pending.resolve('late-token');
+  expect(await flow).toBeNull();
+});
+
+test('a pop-up that finishes within the grace period never offers the tab', async () => {
+  const {deps, calls} = fakeDeps();
+  let offered = 0;
+  await signInWithPopupFlow(deps, RETURN, {
+    graceMs: 20,
+    onOfferRedirect: () => offered++,
+  });
+  await sleep(40);
+  expect(offered).toBe(0);
+  expect(calls).toContain(`navigate:${RETURN}`);
+});
+
+test('switching while the pop-up is pending starts the redirect once', async () => {
+  const pending = pendingPopup();
+  const {deps, calls, store} = fakeDeps({popup: pending.popup});
+  let switched = false;
+  const flow = signInWithPopupFlow(deps, RETURN, {
+    graceMs: 1000,
+    onOfferRedirect: () => {},
+    superseded: () => switched,
+  });
+  switched = true;
+  void continueInThisTab(deps);
+  await Promise.resolve();
+  expect(calls).toEqual(['redirect']);
+  expect(store.get(REDIRECT_MARKER)).toBe('1');
+  pending.reject(authError('auth/popup-closed-by-user'));
+  expect(await flow).toBeNull();
+});
+
+test('a late pop-up success after switching exchanges and navigates nothing', async () => {
+  const pending = pendingPopup();
+  const {deps, calls} = fakeDeps({popup: pending.popup});
+  let switched = false;
+  const flow = signInWithPopupFlow(deps, RETURN, {
+    superseded: () => switched,
+  });
+  switched = true;
+  pending.resolve('late-token');
+  expect(await flow).toBeNull();
+  expect(calls).toEqual([]);
+});
+
+test('an error before switching still shows its message', async () => {
+  const {deps} = fakeDeps({
+    popup: () => Promise.reject(authError('auth/popup-blocked')),
+  });
+  const failure = await signInWithPopupFlow(deps, RETURN, {
+    superseded: () => false,
+  });
+  expect(failure?.message).toContain('blocked');
+});
