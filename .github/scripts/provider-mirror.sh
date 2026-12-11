@@ -42,9 +42,12 @@ fetch_one() {
   dest="${dir}/${name}"
   mkdir -p "${dir}"
 
-  if [[ -f "${dest}" ]] && [[ "$(sha256_of "${dest}")" == "${want}" ]]; then
-    echo "provider-mirror: ${name} already present, SHA-256 OK"
-    return 0
+  if [[ -f "${dest}" ]]; then
+    got="$(sha256_of "${dest}")"
+    if [[ "${got}" == "${want}" ]]; then
+      echo "provider-mirror: ${name} already present, SHA-256 OK"
+      return 0
+    fi
   fi
 
   url="https://github.com/${namespace}/terraform-provider-${type}/releases/download/v${version}/${name}"
