@@ -7,11 +7,11 @@ inputs; `nx.json` holds the shared named inputs (`flake.nix` and `flake.lock`,
 CI config, `nx.json`). Nx Cloud is never connected (`neverConnectToCloud`);
 caching is local only (`.nx/`, gitignored).
 
-| Project                      | Targets                                                                                                                                                                                                                                                                                  | Tags                           |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `infra`                      | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only, refuses `CI=true`); `bootstrap-plan`, `bootstrap-apply` (the bootstrap units in apply order, local only, refuse `CI=true`)                                     | `type:infra`, `scope:platform` |
-| `home`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network), `shadcn-refresh` (re-adds the shadcn components and records their hashes, needs the registry)                 | `type:app`, `scope:home`       |
-| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2, and the guard that fails on a `README.md` at the root, under `.github/` or under `docs/`); `fmt-fix` (all in place) | `type:repo`, `scope:repo`      |
+| Project                      | Targets                                                                                                                                                                                                                                                                                          | Tags                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| `infra`                      | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only, refuses `CI=true`); `bootstrap-plan`, `bootstrap-apply` (the bootstrap units in apply order, local only, refuse `CI=true`); `provider-mirror`, `provider-lock` (below) | `type:infra`, `scope:platform` |
+| `home`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network), `shadcn-refresh` (re-adds the shadcn components and records their hashes, needs the registry)                         | `type:app`, `scope:home`       |
+| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2, and the guard that fails on a `README.md` at the root, under `.github/` or under `docs/`); `fmt-fix` (all in place)         | `type:repo`, `scope:repo`      |
 
 **Every check target declares `inputs`.** `nx affected -t <target>` selects a
 project only when a changed file is one of the target's inputs, and a target
@@ -21,6 +21,15 @@ The infra `validate`, `tflint` and `trivy` targets therefore declare
 `flake.lock` selects them locally as it does in CI (#395). Check a new target
 with `bun --bun nx show projects --affected -t <target>` after touching a file
 under `.github/scripts/`.
+
+**The provider mirror.** `infra:provider-mirror` fills `infra/.provider-mirror/`
+with the fork's provider zips pinned in `infra/provider-mirror.sha256` and fails
+on any SHA-256 mismatch; `infra:validate` and `infra:tg` depend on it, and
+`terragrunt-run.yml` runs it before authentication. `infra:provider-lock`
+records the mirrored zips' hashes in the GitHub module's `.terraform.lock.hcl`
+when the pin changes. Both need the network and are never cached. How the
+provider is installed and bumped is in
+[GitHub repositories](../infrastructure/github-repositories.md#installing-the-forks-provider).
 
 **Affected detection.** A project is affected when a changed file is in its
 root, or is a shared input: `flake.nix`, `flake.lock`, `.github/workflows`,
@@ -78,7 +87,8 @@ condition stays).
 and the site build are Nx targets. Plan and apply run in jobs that hold cloud
 credentials, so those jobs follow
 [Nx in credentialed jobs](../infrastructure/plan-deploy-drift.md#nx-in-credentialed-jobs):
-install Nx before authentication, run one `nx run infra:<mode>` after it, no
+install Nx and fill the provider mirror (`nx run infra:provider-mirror`) before
+authentication, run one `nx run infra:<mode>` after it, no
 `affected`/`show`/`graph`, no Nx Cloud, daemon, cache or dotenv loading, and an
 `nx-config` job that rejects `plugins` in `nx.json`. The few tasks that stay
 outside Nx are listed under [Outside Nx](#outside-nx).

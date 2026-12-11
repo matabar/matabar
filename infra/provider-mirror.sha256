@@ -1,0 +1,10 @@
+# Provider releases that OpenTofu installs from the filesystem mirror instead
+# of a registry (docs/infrastructure/github-repositories.md, "Installing the
+# fork's provider"). One line per platform zip: its SHA-256 and the asset name
+# of the fork's release, as in the release's SHA256SUMS. The name gives the
+# provider type, the version (release tag v<version>) and the platform.
+# `bun --bun nx run infra:provider-mirror` downloads each zip and fails on any
+# mismatch. Bumping it is a pull request that shows `gh attestation verify`
+# for each zip of the new release.
+91cf6b9f63da6ef9f36ea6090528891421a007f7a84aea64a0dcb495ba07c4f5  terraform-provider-github_6.14.0-pvr.2_linux_amd64.zip
+84acad916021b178b7f83fefc3d0673ef083cf5be8994a9fc246e1faf8ddee2c  terraform-provider-github_6.14.0-pvr.2_darwin_arm64.zip

@@ -330,6 +330,14 @@ files are never read or committed, and what stays out of a public repository.
   and `validate -backend=false` cannot read it. Take shared values (project id,
   state bucket) from `infra/live/prod/env.hcl` and use a `dependencies` block
   for ordering.
+- **Provider mirror**: the GitHub repository unit installs the fork's provider
+  (`matabar/github`) only from the filesystem mirror that
+  `bun --bun nx run infra:provider-mirror` fills from the SHA-256 pins in
+  `infra/provider-mirror.sha256`, with its hashes in the module's lock file; in
+  CI the mirror is filled before authentication. A bump is a pull request that
+  shows `gh attestation verify` for each new zip
+  (`docs/infrastructure/github-repositories.md`, "Installing the fork's
+  provider").
 - **Monorepo**: `matabar/matabar` holds infrastructure (`infra/`) and the site
   (`apps/home/`, a Next.js app on Bun; its image goes to Cloud Run).
   `matabar.online` and `www` (which redirects to the apex) are served only by
