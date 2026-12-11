@@ -54,8 +54,12 @@ fetch_one() {
   part="${dest}.part"
   rm -f "${dest}" "${part}"
   echo "provider-mirror: downloading ${url}"
-  curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
-    --retry 3 --output "${part}" "${url}"
+  if ! curl --fail --silent --show-error --location --proto '=https' \
+    --tlsv1.2 --retry 3 --output "${part}" "${url}"; then
+    rm -f "${part}"
+    echo "provider-mirror: download failed: ${url}" >&2
+    return 1
+  fi
   got="$(sha256_of "${part}")"
   if [[ "${got}" != "${want}" ]]; then
     rm -f "${part}"

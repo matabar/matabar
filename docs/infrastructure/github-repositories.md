@@ -237,11 +237,16 @@ registry. The fork module (`infra/modules/github/fork`) keeps
   platforms (Linux on ARM, Intel Macs) are not pinned: `init` there fails until
   a pull request adds their zips to the pin and the lock.
 
-The state of the unit still names `integrations/github` for its resources until
-the next apply of the unit rewrites them to `matabar/github`, so `init` in a
-plan also installs `integrations/github` 6.13.0 from the registry until then.
-The resources and their schema are the same, so the Deploy plan of the unit
-shows no changes.
+The state of the unit still names `integrations/github` for its resources, and
+OpenTofu installs every provider the state names. So the module's lock file
+keeps the `integrations/github` 6.13.0 entry with its hashes, and `init` in a
+plan installs exactly that release. The resources and their schema are the same,
+so the Deploy plan of the unit shows no changes. Deploy applies only a plan with
+changes, so the state keeps the old address until the first apply of the unit
+with a change (for example
+[#222](https://github.com/matabar/matabar/issues/222)) rewrites it to
+`matabar/github`; once the drift plan's state no longer names
+`integrations/github`, a pull request removes its lock entry.
 
 **Bumping the release** is one pull request: replace the lines in
 `infra/provider-mirror.sha256` with the new release's zips and their SHA-256

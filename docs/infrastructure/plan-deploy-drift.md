@@ -236,8 +236,8 @@ site's deploy job holds credentials but runs no Nx; its rules are in
    before authentication; nothing installs or updates Nx afterwards. The
    provider mirror is filled in its own step,
    `bun --bun nx run infra:provider-mirror`, also before authentication; nothing
-   is downloaded after it but what `init` fetches from the registries, checked
-   against the lock files
+   is downloaded after it but what `init` fetches from the registries, each
+   provider pinned with its hashes in the lock files
    ([GitHub repositories](github-repositories.md#installing-the-forks-provider)).
 4. Authentication comes last: Google auth and the App token run after the
    install and the provider mirror, right before the single
