@@ -1,7 +1,9 @@
 # GitHub repositories
 
-`infra/live/prod/github/repos` uses the `integrations/github` provider (and
-`Mastercard/restapi` for one setting, below). The token is the `GITHUB_TOKEN`
+`infra/live/prod/github/repos` uses the GitHub provider built from the fork,
+`matabar/github` (installed from a checked mirror, see
+[Installing the fork's provider](#installing-the-forks-provider)), and
+`Mastercard/restapi` for one setting, below. The token is the `GITHUB_TOKEN`
 environment variable. In CI it is an installation token of one of two GitHub
 Apps, minted for this repository only: the plan App for the drift and Deploy
 plans (pull request and branch plans get no GitHub token and leave this unit
@@ -50,11 +52,12 @@ Private vulnerability reporting is on
 the site's `security.txt`
 ([#194](https://github.com/matabar/matabar/issues/194)), which names no mailbox.
 No `integrations/github` release manages it (6.13.0 has no argument or resource
-for it), so a `restapi_object` of the `Mastercard/restapi` provider (pinned to
-3.0.0, used for nothing else) sets it through the REST API: `PUT`
-`/repos/matabar/matabar/private-vulnerability-reporting` turns it on, `GET`
-reads `{"enabled": ...}`, so the drift plan shows a change if it is turned off
-by hand, and `DELETE` turns it off on destroy. The unit's generated provider
+for it), and the fork's release that the unit installs adds the resource but the
+module does not use it yet, so a `restapi_object` of the `Mastercard/restapi`
+provider (pinned to 3.0.0, used for nothing else) sets it through the REST API:
+`PUT` `/repos/matabar/matabar/private-vulnerability-reporting` turns it on,
+`GET` reads `{"enabled": ...}`, so the drift plan shows a change if it is turned
+off by hand, and `DELETE` turns it off on destroy. The unit's generated provider
 block points the provider at `https://api.github.com` only, and Terragrunt hands
 it the same `GITHUB_TOKEN` as `REST_API_BEARER`, for OpenTofu commands only, so
 the token is still not a Terraform variable and is not written to state or a
@@ -65,10 +68,10 @@ When a provider release ships
 the setting moves to it and the `restapi` provider is removed
 ([#222](https://github.com/matabar/matabar/issues/222)).
 
-Not managed by provider 6.13.0, so recorded here instead: secret scanning
-non-provider patterns (off; the argument exists but the provider neither sends
-nor reads it) and validity checks (off). Change them only together with a
-provider version that manages them.
+Not managed by the provider (checked on `integrations/github` 6.13.0), so
+recorded here instead: secret scanning non-provider patterns (off; the argument
+exists but the provider neither sends nor reads it) and validity checks (off).
+Change them only together with a provider version that manages them.
 
 `main` requires a pull request, linear history (squash merges only, so the pull
 request title is the commit subject), and rejects force pushes. It also requires
@@ -194,3 +197,78 @@ until they are enabled, which provider 6.13.0 cannot do. After the first apply,
 check `gh api repos/matabar/terraform-provider-github/actions/workflows`; if a
 workflow the pull requests need is disabled, that is brought into code in a
 follow-up pull request, not enabled by hand.
+
+## Installing the fork's provider
+
+The repository unit installs the fork's release instead of `integrations/github`
+([#402](https://github.com/matabar/matabar/issues/402)):
+`source = "matabar/github"` at the pinned version in
+`infra/modules/github/repos/versions.tf`. By the owner's decision (2026-12-07)
+it comes from a checked mirror: not a Nix build from source and not a public
+registry. The fork module (`infra/modules/github/fork`) keeps
+`integrations/github`.
+
+- **The pin.** `infra/provider-mirror.sha256` lists each platform zip of the
+  release (`linux_amd64` for CI, `darwin_arm64` for the owner's Mac) with its
+  SHA-256, as in the release's `SHA256SUMS`. Today that is `v6.14.0-pvr.2`,
+  whose zips the owner checked against `SHA256SUMS` and with
+  `gh attestation verify` (the build provenance of the fork's `release.yaml` at
+  the tag; [#401](https://github.com/matabar/matabar/issues/401)).
+  `v6.14.0-pvr.1` has no attestation and is never installed.
+- **The mirror.** `bun --bun nx run infra:provider-mirror`
+  (`.github/scripts/provider-mirror.sh`) downloads each pinned zip from the
+  fork's release into `infra/.provider-mirror/` (gitignored), in OpenTofu's
+  packed layout under `registry.opentofu.org/matabar/github/`, checks its
+  SHA-256 and fails on any mismatch, keeping nothing it could not check. A zip
+  already there with the right SHA-256 is kept, and zips that are no longer
+  pinned are removed. `infra:validate` and `infra:tg` depend on it, so they fill
+  the mirror first. In `terragrunt-run.yml` (Deploy plan and apply, drift) it is
+  its own step after the dev shell and before any authentication, so nothing is
+  downloaded once credentials exist.
+- **The CLI config.** The unit generates `provider-installation.tfrc` into its
+  working directory and points `TF_CLI_CONFIG_FILE` at it for `init` and
+  `providers`: a `filesystem_mirror` for `registry.opentofu.org/matabar/github`
+  only and `direct` for everything else, so that address is never looked up in a
+  registry. No `dev_overrides`: they skip the lock file.
+- **The lock file.** The module's `.terraform.lock.hcl` records the `h1:` hashes
+  of both platform zips (`tofu providers lock -fs-mirror`, run by
+  `bun --bun nx run infra:provider-lock`), so `init` refuses any other package,
+  even one placed in the mirror by hand. A mirror has no `zh:` hashes. Other
+  platforms (Linux on ARM, Intel Macs) are not pinned: `init` there fails until
+  a pull request adds their zips to the pin and the lock.
+
+The state of the unit still names `integrations/github` for its resources, and
+OpenTofu installs every provider the state names. So `versions.tf` keeps
+`integrations/github` 6.13.0 as a second required provider (`github-upstream`,
+which no resource or provider block uses) and the lock file keeps its hashes,
+and `init` in a plan installs exactly that release. A lock entry alone is not
+enough: `init -lockfile=readonly` in `infra:validate` refuses an entry the
+configuration does not require. The fork's release is built from upstream after
+6.13.0, so it is a newer provider, not only a new address: for the resources the
+unit uses, its schema differs from 6.13.0 only in descriptions and in `etag`
+becoming computed-only, with the same schema versions. Because Deploy applies
+changes without approval, the owner plans this unit with a new pin before its
+pull request merges (below) and the pull request shows the result
+([#446](https://github.com/matabar/matabar/pull/446) did this for
+`v6.14.0-pvr.2`). Deploy applies only a plan with changes, so the state keeps
+the old address until the first apply of the unit with a change (for example
+[#222](https://github.com/matabar/matabar/issues/222)) rewrites it to
+`matabar/github`; once the state no longer names `integrations/github`, a pull
+request removes `github-upstream` and its lock entry.
+
+**Bumping the release** is one pull request: replace the lines in
+`infra/provider-mirror.sha256` with the new release's zips and their SHA-256
+values, change the version in `versions.tf`, run
+`bun --bun nx run infra:provider-lock`, and commit the lock file. The pull
+request shows the `gh attestation verify` output of each new zip
+(`--repo matabar/terraform-provider-github`) and the `SHA256SUMS` check. A cloud
+session cannot run `gh attestation verify` (Sigstore's TUF hosts are not
+reachable), so the owner runs it. Dependabot ignores `matabar/github`.
+
+Before such a pull request merges, the owner plans the unit on its branch (from
+the repository root, with the owner's `gh` login and state access; a plan is not
+gated) and the pull request shows the result in its Proof:
+
+```bash
+GITHUB_TOKEN="$(gh auth token)" bun --bun nx run infra:tg -- --working-dir live/prod/github/repos plan
+```

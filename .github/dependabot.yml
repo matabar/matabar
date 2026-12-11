@@ -29,6 +29,11 @@ updates:
       terraform-providers:
         patterns:
           - "*"
+    # The fork's release is installed from a checked mirror, not a registry
+    # (infra/provider-mirror.sha256); a bump is a pull request with its
+    # attestation, never a Dependabot update.
+    ignore:
+      - dependency-name: matabar/github
 
   # Nx and the JavaScript dependencies, pinned with their dependencies in the root
   # bun.lock. A lockfile change affects every project. The tools (bun, lychee,

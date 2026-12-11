@@ -69,6 +69,29 @@ generate "github_provider" {
   EOF
 }
 
+# The GitHub provider is the fork's release (matabar/github), installed only
+# from the filesystem mirror that `infra:provider-mirror` fills and checks
+# against infra/provider-mirror.sha256; every other provider comes from its
+# registry as before. The module's .terraform.lock.hcl holds the fork's h1:
+# hashes, so init refuses any other zip. No dev_overrides: they skip the lock
+# file. OpenTofu reads this file through TF_CLI_CONFIG_FILE, set below for the
+# commands that install providers.
+generate "cli_config" {
+  path      = "provider-installation.tfrc"
+  if_exists = "overwrite_terragrunt"
+  contents  = <<-EOF
+    provider_installation {
+      filesystem_mirror {
+        path    = "${get_repo_root()}/infra/.provider-mirror"
+        include = ["registry.opentofu.org/matabar/github"]
+      }
+      direct {
+        exclude = ["registry.opentofu.org/matabar/github"]
+      }
+    }
+  EOF
+}
+
 # The provider needs a token for plan and apply. CI sets GITHUB_TOKEN to a
 # token of the plan or apply GitHub App. Plans outside the github-plan
 # environment (pull requests, branch pushes) get no key: it is empty and the
@@ -85,6 +108,13 @@ exclude {
 
 terraform {
   source = "${get_repo_root()}/infra/modules/github/repos"
+
+  extra_arguments "provider_installation" {
+    commands = ["init", "providers"]
+    env_vars = {
+      TF_CLI_CONFIG_FILE = "${get_working_dir()}/provider-installation.tfrc"
+    }
+  }
 
   extra_arguments "restapi_token" {
     commands = get_terraform_commands_that_need_vars()

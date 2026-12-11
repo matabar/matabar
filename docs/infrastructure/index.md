@@ -22,6 +22,9 @@ repositories, including the private archive, have been deleted.
 
 - `infra/root.hcl`: Root configuration. Generates the remote state backend
   (GCS).
+- `infra/provider-mirror.sha256`: the SHA-256 pins of the fork's provider zips,
+  installed from `infra/.provider-mirror/` (gitignored; see
+  [GitHub repositories](github-repositories.md#installing-the-forks-provider)).
 - `infra/modules/`: Reusable OpenTofu modules, organized by cloud provider.
   - `infra/modules/gcp/project`: GCP project, API enablement, and Firebase on
     the project

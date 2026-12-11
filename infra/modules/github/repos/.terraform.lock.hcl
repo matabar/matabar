@@ -70,3 +70,12 @@ provider "registry.opentofu.org/mastercard/restapi" {
     "zh:f894e7e9913347e25e67d5d3bf91659c06877dd5fa11acf75820fa03fa34b8bd",
   ]
 }
+
+provider "registry.opentofu.org/matabar/github" {
+  version     = "6.14.0-pvr.2"
+  constraints = "6.14.0-pvr.2"
+  hashes = [
+    "h1:Nl4KQF6wO3TwFfM7Dt0XzH46UnKONOMkL9cdi/78yZ0=",
+    "h1:WkPj8HUkyTSzQuMRoEIxKsXRZudy3qIeh0satF03oEw=",
+  ]
+}
