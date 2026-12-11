@@ -243,10 +243,15 @@ OpenTofu installs every provider the state names. So `versions.tf` keeps
 which no resource or provider block uses) and the lock file keeps its hashes,
 and `init` in a plan installs exactly that release. A lock entry alone is not
 enough: `init -lockfile=readonly` in `infra:validate` refuses an entry the
-configuration does not require. The resources and their schema are the same, so
-the Deploy plan of the unit shows no changes. Deploy applies only a plan with
-changes, so the state keeps the old address until the first apply of the unit
-with a change (for example
+configuration does not require. The fork's release is built from upstream after
+6.13.0, so it is a newer provider, not only a new address: for the resources the
+unit uses, its schema differs from 6.13.0 only in descriptions and in `etag`
+becoming computed-only, with the same schema versions. Because Deploy applies
+changes without approval, the owner plans this unit with a new pin before its
+pull request merges (below) and the pull request shows the result
+([#446](https://github.com/matabar/matabar/pull/446) did this for
+`v6.14.0-pvr.2`). Deploy applies only a plan with changes, so the state keeps
+the old address until the first apply of the unit with a change (for example
 [#222](https://github.com/matabar/matabar/issues/222)) rewrites it to
 `matabar/github`; once the state no longer names `integrations/github`, a pull
 request removes `github-upstream` and its lock entry.
@@ -259,3 +264,11 @@ request shows the `gh attestation verify` output of each new zip
 (`--repo matabar/terraform-provider-github`) and the `SHA256SUMS` check. A cloud
 session cannot run `gh attestation verify` (Sigstore's TUF hosts are not
 reachable), so the owner runs it. Dependabot ignores `matabar/github`.
+
+Before such a pull request merges, the owner plans the unit on its branch (from
+the repository root, with the owner's `gh` login and state access; a plan is not
+gated) and the pull request shows the result in its Proof:
+
+```bash
+GITHUB_TOKEN="$(gh auth token)" bun --bun nx run infra:tg -- --working-dir live/prod/github/repos plan
+```

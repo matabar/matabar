@@ -236,22 +236,22 @@ locally and links the green `tflint` job of the `ci` run for the exact head. The
 target is not weakened in CI (AGENTS.md, "Verifying your work").
 
 The Nx commands need bun, OpenTofu, Terragrunt, TFLint, Trivy, lychee,
-ShellCheck, shfmt and markdownlint-cli2 on the `PATH`: install
-[Nix](https://nixos.org/download/) with flakes enabled and run the commands
-inside `nix develop` (or let direnv with nix-direnv load `.envrc`), then run
-`bun install --frozen-lockfile --ignore-scripts` once. `flake.nix` defines the
-tools and `flake.lock` pins them (nixpkgs-unstable); it is the source of truth
-for the dev shell and for CI, and Dependabot's `nix` ecosystem bumps it. A local
-tool that differs from the lock is stated in the pull request, and CI, which
-installs from the lock, decides. Nix is required locally. Each line runs a set
-of targets on every project that has them (`nx affected -t` or `nx run-many -t`,
-never a hand-written project list), so a new project is covered without a
-change; to run Nx by hand (`bun --bun nx ...`, never `npx`: the `--bun` flag
-keeps Nx on Bun even when `node` is installed), run it from the repository root
-inside the dev shell. A missing tool fails its target with "command not found".
-On Linux the dev shell also sets `MATABAR_SHARP_LIBRARY_PATH` to Nix's
-`libstdc++`, which the prebuilt `sharp` binaries of `apps/home` need under Nix's
-Bun (without it they fail with
+ShellCheck, shfmt, markdownlint-cli2 and curl (for `infra:provider-mirror`) on
+the `PATH`: install [Nix](https://nixos.org/download/) with flakes enabled and
+run the commands inside `nix develop` (or let direnv with nix-direnv load
+`.envrc`), then run `bun install --frozen-lockfile --ignore-scripts` once.
+`flake.nix` defines the tools and `flake.lock` pins them (nixpkgs-unstable); it
+is the source of truth for the dev shell and for CI, and Dependabot's `nix`
+ecosystem bumps it. A local tool that differs from the lock is stated in the
+pull request, and CI, which installs from the lock, decides. Nix is required
+locally. Each line runs a set of targets on every project that has them
+(`nx affected -t` or `nx run-many -t`, never a hand-written project list), so a
+new project is covered without a change; to run Nx by hand (`bun --bun nx ...`,
+never `npx`: the `--bun` flag keeps Nx on Bun even when `node` is installed),
+run it from the repository root inside the dev shell. A missing tool fails its
+target with "command not found". On Linux the dev shell also sets
+`MATABAR_SHARP_LIBRARY_PATH` to Nix's `libstdc++`, which the prebuilt `sharp`
+binaries of `apps/home` need under Nix's Bun (without it they fail with
 `libstdc++.so.6: cannot open shared object file`). Only the targets that load
 `sharp` (today `home:test`) put it on `LD_LIBRARY_PATH`, in their command: set
 for the whole shell, Nix's `libstdc++` would also reach host programs started
