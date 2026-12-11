@@ -11,6 +11,17 @@ terraform {
       source  = "matabar/github"
       version = "6.14.0-pvr.2"
     }
+    # Configures nothing. The unit's state still names integrations/github
+    # for its resources until an apply rewrites them to matabar/github, and
+    # OpenTofu installs every provider the state names, so this keeps that
+    # release pinned with its lock-file hashes (a read-only lock file cannot
+    # hold a provider that only the state names). Remove it once the state no
+    # longer names integrations/github
+    # (docs/infrastructure/github-repositories.md).
+    github-upstream = {
+      source  = "integrations/github"
+      version = "6.13.0"
+    }
     # Only for private vulnerability reporting, which no integrations/github
     # release manages yet (#202). Remove it when the official resource ships.
     restapi = {

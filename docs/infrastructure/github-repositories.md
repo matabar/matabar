@@ -238,15 +238,18 @@ registry. The fork module (`infra/modules/github/fork`) keeps
   a pull request adds their zips to the pin and the lock.
 
 The state of the unit still names `integrations/github` for its resources, and
-OpenTofu installs every provider the state names. So the module's lock file
-keeps the `integrations/github` 6.13.0 entry with its hashes, and `init` in a
-plan installs exactly that release. The resources and their schema are the same,
-so the Deploy plan of the unit shows no changes. Deploy applies only a plan with
+OpenTofu installs every provider the state names. So `versions.tf` keeps
+`integrations/github` 6.13.0 as a second required provider (`github-upstream`,
+which no resource or provider block uses) and the lock file keeps its hashes,
+and `init` in a plan installs exactly that release. A lock entry alone is not
+enough: `init -lockfile=readonly` in `infra:validate` refuses an entry the
+configuration does not require. The resources and their schema are the same, so
+the Deploy plan of the unit shows no changes. Deploy applies only a plan with
 changes, so the state keeps the old address until the first apply of the unit
 with a change (for example
 [#222](https://github.com/matabar/matabar/issues/222)) rewrites it to
-`matabar/github`; once the drift plan's state no longer names
-`integrations/github`, a pull request removes its lock entry.
+`matabar/github`; once the state no longer names `integrations/github`, a pull
+request removes `github-upstream` and its lock entry.
 
 **Bumping the release** is one pull request: replace the lines in
 `infra/provider-mirror.sha256` with the new release's zips and their SHA-256
