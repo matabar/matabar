@@ -189,8 +189,22 @@ repository is in state as tainted, and `prevent_destroy` makes the next plan
 fail instead of replacing it. Then run `untaint github_repository.this` the same
 way (gated) and apply again, which only updates the settings.
 
-GitHub may also leave the fork's workflows disabled (state `disabled_fork`)
-until they are enabled, which provider 6.13.0 cannot do. After the first apply,
-check `gh api repos/matabar/terraform-provider-github/actions/workflows`; if a
-workflow the pull requests need is disabled, that is brought into code in a
-follow-up pull request, not enabled by hand.
+**Workflows on the fork.** The fork runs only CI, Release and GitHub's
+Dependency Graph. Acceptance Tests, PR Labeler, Issue Response and Team Review
+Router were deleted on the fork's `main` (fork pull request 3,
+[#439](https://github.com/matabar/matabar/issues/439)); CodeQL and Close Stale
+stay as files but are `disabled_fork`, which is GitHub's state for a fork's
+workflows until someone enables them, and nobody does. The four were deleted
+rather than guarded with `if:` conditions because a guard is an edit to the same
+upstream file and conflicts just as much, while a deleted workflow cannot run if
+the fork's settings change. Live acceptance tests run on the owner's Mac, not on
+the fork ([#400](https://github.com/matabar/matabar/issues/400)).
+
+A merge of upstream `main` into the fork conflicts on those four files (deleted
+here, changed upstream). Resolve each by deleting the file again, in the pull
+request that brings `main` up to date.
+
+Provider 6.13.0 cannot enable a disabled fork workflow. After the first apply,
+check `gh api repos/matabar/terraform-provider-github/actions/workflows`; if CI
+or Release is disabled, that is brought into code in a follow-up pull request,
+not enabled by hand.
