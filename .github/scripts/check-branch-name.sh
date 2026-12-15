@@ -14,11 +14,14 @@
 # and AGENTS.md in step with this list.
 #
 # Dependabot's own branches (`dependabot/...`) pass only when Dependabot is the
-# author, so the prefix is not a way around the rule.
+# author, so the prefix is not a way around the rule. The local pre-push hook
+# has no author to check, so it passes `--local`, which lets a `dependabot/...`
+# branch through (an agent pushing a fix onto one); CI still checks the author.
 #
-# Usage: check-branch-name.sh [branch] [author]
-#   branch  defaults to the current branch; a detached HEAD passes.
-#   author  the pull request author (CI only).
+# Usage: check-branch-name.sh [--local] [branch] [author]
+#   --local  the local pre-push hook: a `dependabot/...` branch passes.
+#   branch   defaults to the current branch; a detached HEAD passes.
+#   author   the pull request author (CI only).
 # Run by the `branch` job in pr-checks.yml and the Lefthook pre-push hook.
 
 set -euo pipefail
@@ -42,6 +45,7 @@ readonly BRANCH_PATTERN="^(${TYPES})/${SEGMENT}(-${SEGMENT})*\$"
 # Arguments:
 #   Branch name, empty for a detached HEAD.
 #   Author login, may be empty.
+#   "local" when run by the pre-push hook, which has no author.
 # Outputs:
 #   The result to stdout, or the reason and a fix to stderr.
 # Returns:
@@ -50,15 +54,18 @@ readonly BRANCH_PATTERN="^(${TYPES})/${SEGMENT}(-${SEGMENT})*\$"
 check_branch() {
   local branch="$1"
   local author="$2"
+  local mode="${3:-}"
 
   if [[ -z "${branch}" ]]; then
     echo "Detached HEAD: no branch name to check."
     return 0
   fi
 
-  if [[ "${branch}" == dependabot/* && "${author}" == "dependabot[bot]" ]]; then
-    echo "Dependabot branch '${branch}' passes."
-    return 0
+  if [[ "${branch}" == dependabot/* ]]; then
+    if [[ "${author}" == "dependabot[bot]" || "${mode}" == local ]]; then
+      echo "Dependabot branch '${branch}' passes."
+      return 0
+    fi
   fi
 
   if [[ "${branch}" =~ ^(${AI_PREFIXES})/ ]]; then
@@ -85,6 +92,7 @@ check_branch() {
 #######################################
 # Checks the given branch, or the current one.
 # Arguments:
+#   Optional --local flag (first).
 #   Optional branch name (default: the current branch).
 #   Optional author login.
 # Outputs:
@@ -94,12 +102,17 @@ check_branch() {
 #######################################
 main() {
   local branch
+  local mode=''
+  if [[ "${1:-}" == --local ]]; then
+    mode=local
+    shift
+  fi
   if [[ $# -ge 1 ]]; then
     branch="$1"
   else
     branch="$(git branch --show-current)"
   fi
-  check_branch "${branch}" "${2:-}"
+  check_branch "${branch}" "${2:-}" "${mode}"
 }
 
 main "$@"
