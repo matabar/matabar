@@ -28,8 +28,8 @@ in the same pull request.
 - `docs/development/nx-and-checks.md`, "Workflow rules": every bullet applies
   ("Use published actions", "No inline logic", "Local actions", "Adopting an
   action", "Credentialed jobs" and "Tools"). The same page describes the pull
-  request checks: the `changes` job, affected detection, concurrency, the `ci`
-  job and its `allowed-skips`.
+  request checks: the `checks` and `changes` jobs, affected detection,
+  concurrency, the `ci` job and its `allowed-skips`.
 - `docs/infrastructure/plan-deploy-drift.md`: unit selection, the Deploy
   workflow and its destroy guard, and "Nx in credentialed jobs" (the numbered
   rules).
@@ -75,11 +75,12 @@ Check each item against the rule it names; do not restate the rule in comments.
   `flake.lock` through the dev shell that the `dev-shell` composite loads
   (directly, or through `dev-shell-nx`), not a hand-written list
   (`nx-and-checks.md`, "Tools").
-- A new project job in `pr-checks.yml` is gated on the `changes` output. Every
-  new job goes in the `needs` of the final `ci` job, and in its `allowed-skips`
-  only if it may skip (`nx-config` may not). `ci` stays the only required check;
-  never add a job name to the ruleset's `required_checks` (`AGENTS.md`,
-  "Required check"; `nx-and-checks.md`).
+- A new uncredentialed check target joins the one Nx call of the `checks` job
+  rather than a job of its own (`nx-and-checks.md`). Every new job goes in the
+  `needs` of the final `ci` job, and in its `allowed-skips` only if it may skip
+  (`nx-config` may not). `ci` stays the only required check; never add a job
+  name to the ruleset's `required_checks` (`AGENTS.md`, "Required check";
+  `nx-and-checks.md`).
 - Only `plan-comment` writes to the pull request, and fork pull requests get no
   credentials (`nx-and-checks.md`).
 - Unit selection stays Terragrunt's Git filter; never add path filters or

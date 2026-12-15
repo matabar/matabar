@@ -20,7 +20,7 @@
 
 Boundary rules: the `@nx/enforce-module-boundaries` ESLint rule in the root
 `eslint.config.mjs` enforces the tags through each project's `lint` target (and
-so the `lint` job of `ci`): `type:app` may depend on `type:package`;
+so the `checks` job of `ci`): `type:app` may depend on `type:package`;
 `type:package` only on `type:package`; `type:infra` and `type:repo` on none. A
 new JavaScript project needs no extra setup beyond its tags and a `lint` target
 that uses the shared config; a new tag combination is added to `depConstraints`

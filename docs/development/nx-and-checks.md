@@ -34,45 +34,55 @@ projects (`.github/`, `.claude/`, the root docs and config) and takes every
 affects it. All tools come from one dev shell, so a change to `flake.nix` or
 `flake.lock` affects every project.
 
-Every pull request starts with a `changes` job: it runs
-`nx show projects --affected` (script `nx-affected-projects.sh`), outputs the
-affected projects as JSON, and the other jobs read it in their `if:`.
-`nrwl/nx-set-shas` supplies the base: the merge base with the target branch.
-Branch pushes run no checks (they would repeat the pull request's run on the
-same commit), so open a pull request, a draft if it is not ready, to get them. A
-new commit cancels the run for the previous one; so do a title change and a new
-base branch, so the newest run decides `ci`; a body edit runs in its own
-concurrency group, so it never cancels a run that is checking a commit. A re-run
-of a workflow run (an attempt after the first) runs in a group of its own, so it
-never cancels and is never cancelled: a re-run keeps its run's old check suite,
-while `protect-main` reads `ci` from the newest suite on the head, so a re-run
-that cancelled a newer run would leave that run's failed `ci` in force however
-the re-run ended (#422). To clear a failed `ci` on a head, re-run the newest
-`PR checks` run for that head. `plan / terragrunt` starts once `changes` and
-`nx-config` pass, beside the other checks rather than after the infra checks,
-because it is read-only and on the critical path. Each check is its own job
-(`fmt`, `validate`, `tflint`, `trivy`, `lint`, `typecheck`, `test`, `build`,
-`image`, `links`) running `nx affected -t <target>`, so a failure shows under
-its own name and unaffected jobs are skipped. `image`, the longest, is the
-exception: it does not wait for `changes` and has no `if`, because
-`nx affected -t image` finds the affected projects itself and runs nothing when
-none is affected, so it starts at once and passes rather than skips. A final
-`ci` job always runs (`re-actors/alls-green`). It fails when any job that ran
-failed or was cancelled, or when a job that is not in its `allowed-skips` was
-skipped, and passes when the listed jobs were skipped. Every job goes in the
-`needs` of `ci`, and in `allowed-skips` only if it may skip; `changes`, `branch`
-and `nx-config` must run, so they are not there. `ci` is the only required
-status check of the `protect-main` ruleset (`required_checks`); never add an
-individual job name there. Two jobs check the conventions without Nx: `title`
-(the pull request title, see AGENTS.md, "Commits") and `branch` (the branch
-name, AGENTS.md, "Branching"). The `nx-config` job runs `check-nx-config.sh`
-(see
+The uncredentialed checks run in one `checks` job: it sets up the dev shell and
+Nx once and runs
+`nx affected -t fmt validate tflint trivy lint typecheck test build` in one Nx
+call (script `nx-affected-checks.sh`), so Nx picks the affected projects and
+runs their tasks in parallel, and runs nothing when none is affected (the job
+then passes rather than skips). `nrwl/nx-set-shas` supplies the base: the merge
+base with the target branch. Nx runs every task even after one fails, so a red
+`checks` job reports every failing target at once; the script lists the failed
+and stopped tasks (`home:lint`, `infra:tflint` and so on) in the job's step
+summary, and the step log has each task's output under its id. `tflint` gets the
+job token for its ruleset download. An advisory step then runs
+`nx affected -t links-external`: it checks external links in the Markdown under
+`docs/` and the `home` sources, without a build, runs also when the checks
+failed, and never fails the job (`continue-on-error`). `image` (the container
+build and smoke test, the longest check, which needs Docker) keeps its own job
+beside `checks`, likewise with no `if`. Until #457 each target had its own job
+behind `changes` (the #168 choice to cut shared work rather than fold jobs
+together); one job now pays the setup once instead of about a dozen times, and
+the checks no longer wait for `changes`.
+
+The `changes` job runs `nx show projects --affected` (script
+`nx-affected-projects.sh`) and outputs the affected projects as JSON for the
+plan alone: `plan / terragrunt` runs only when `infra` is affected, and
+`plan-comment` comments only then. Branch pushes run no checks (they would
+repeat the pull request's run on the same commit), so open a pull request, a
+draft if it is not ready, to get them. A new commit cancels the run for the
+previous one; so do a title change and a new base branch, so the newest run
+decides `ci`; a body edit runs in its own concurrency group, so it never cancels
+a run that is checking a commit. A re-run of a workflow run (an attempt after
+the first) runs in a group of its own, so it never cancels and is never
+cancelled: a re-run keeps its run's old check suite, while `protect-main` reads
+`ci` from the newest suite on the head, so a re-run that cancelled a newer run
+would leave that run's failed `ci` in force however the re-run ended (#422). To
+clear a failed `ci` on a head, re-run the newest `PR checks` run for that head.
+`plan / terragrunt` starts once `changes` and `nx-config` pass, beside `checks`
+rather than after the infra checks, because it is read-only and on the critical
+path. A final `ci` job always runs (`re-actors/alls-green`). It fails when any
+job that ran failed or was cancelled, or when a job that is not in its
+`allowed-skips` was skipped, and passes when the listed jobs were skipped. Every
+job goes in the `needs` of `ci`, and in `allowed-skips` only if it may skip;
+`changes`, `branch`, `nx-config`, `checks` and `image` must run, so they are not
+there. `ci` is the only required status check of the `protect-main` ruleset
+(`required_checks`); never add an individual job name there. Two jobs check the
+conventions without Nx: `title` (the pull request title, see AGENTS.md,
+"Commits") and `branch` (the branch name, AGENTS.md, "Branching"). The
+`nx-config` job runs `check-nx-config.sh` (see
 [Nx in credentialed jobs](../infrastructure/plan-deploy-drift.md#nx-in-credentialed-jobs),
-rule 5). The `links` job is advisory only: it checks external links in the
-Markdown under `docs/` and the `home` sources, without a build, and a failing
-link check never fails the job. Only `plan-comment` may write to the pull
-request, and fork pull requests get no cloud credentials (the `plan` job
-condition stays).
+rule 5). Only `plan-comment` may write to the pull request, and fork pull
+requests get no cloud credentials (the `plan` job condition stays).
 
 **Every task through Nx.** Checks, plan, apply, formatting, manual Terragrunt
 and the site build are Nx targets. Plan and apply run in jobs that hold cloud
@@ -90,9 +100,9 @@ Adding or changing a workflow, job or CI script: the Claude Code skill
 [AGENTS.md](../../AGENTS.md#ci), and ends with the checks that cover `.github/`.
 It only points there; the rules stay in those pages.
 
-The infra jobs (and `plan / terragrunt`) are described in
-[Plan, deploy and drift](../infrastructure/plan-deploy-drift.md), the site jobs
-in [home docs](../apps/home.md#checks).
+The infra checks (and `plan / terragrunt`) are described in
+[Plan, deploy and drift](../infrastructure/plan-deploy-drift.md), the site
+checks in [home docs](../apps/home.md#checks).
 
 ## Workflow rules
 
@@ -158,6 +168,9 @@ with the reason for each; a new script or step outside Nx is added here.
 - Install and bootstrap of the toolchain (`cachix/install-nix-action`,
   `dev-shell-env.sh`, `load-dev-shell-env.sh`, `bun install`, the `dev-shell`
   and `dev-shell-nx` composites), since Nx is installed by it.
+- The wrapper `nx-affected-checks.sh` (the `checks` job): it runs `nx affected`
+  with the targets it is given and only adds the step summary of failed tasks,
+  so the checks themselves stay Nx targets.
 - The glue scripts `nx-affected-projects.sh`, `find-open-issue.sh`,
   `render-drift-issue.sh` and `deploy-blocked-issue.sh`: they write workflow
   outputs, call `gh`, or render the drift issue body in the `issue` job of
@@ -222,8 +235,9 @@ your work").
 ruleset plugin from the GitHub API at run time, and the same proxy refuses that
 call with 403, so the target fails before linting. Such a session runs every
 other target locally and, in the Verification section, says `tflint` was not run
-locally and links the green `tflint` job of the `ci` run for the exact head. The
-target is not weakened in CI (AGENTS.md, "Verifying your work").
+locally and links the green `checks` job of the `ci` run for the exact head,
+whose log shows `infra:tflint` passing. The target is not weakened in CI
+(AGENTS.md, "Verifying your work").
 
 The Nx commands need bun, OpenTofu, Terragrunt, TFLint, Trivy, lychee,
 ShellCheck, shfmt and markdownlint-cli2 on the `PATH`: install
