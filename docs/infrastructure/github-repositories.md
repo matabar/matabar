@@ -244,7 +244,16 @@ registry. The fork module (`infra/modules/github/fork`) keeps
   working directory and points `TF_CLI_CONFIG_FILE` at it for `init` and
   `providers`: a `filesystem_mirror` for `registry.opentofu.org/matabar/github`
   only and `direct` for everything else, so that address is never looked up in a
-  registry. No `dev_overrides`: they skip the lock file.
+  registry. No `dev_overrides`: they skip the lock file. The mirror directory is
+  `PROVIDER_MIRROR_DIR` when set, otherwise `infra/.provider-mirror` under
+  `get_repo_root()`. A Git-filtered run (Deploy plan and apply) executes the
+  unit in a temporary worktree of `HEAD`
+  ([Plan, deploy and drift](plan-deploy-drift.md), "Unit selection"), where
+  `get_repo_root()` is the worktree and the gitignored mirror does not exist, so
+  `terragrunt-ci.sh` sets `PROVIDER_MIRROR_DIR` to the checkout's absolute
+  `infra/.provider-mirror`
+  ([#462](https://github.com/matabar/matabar/issues/462)). The lock file still
+  decides what `init` accepts, so a wrong directory only fails `init`.
 - **The lock file.** The module's `.terraform.lock.hcl` records the `h1:` hashes
   of both platform zips (`tofu providers lock -fs-mirror`, run by
   `bun --bun nx run infra:provider-lock`), so `init` refuses any other package,
