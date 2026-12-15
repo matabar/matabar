@@ -48,10 +48,11 @@ project and the rest of the commands are in
   download the `google` ruleset plugin from the GitHub API (403), so
   `infra:tflint` fails before linting (#251). It runs every other target
   locally, states in the Verification section which of the two was not run
-  locally and why, and links the green `image` or `tflint` job of the pull
-  request's `ci` run for the exact head instead. No CA is added to the
-  Dockerfile or the published image, and neither target is weakened or skipped
-  in CI; CI stays the arbiter. The exception covers `image` and `tflint` only.
+  locally and why, and links the green `image` job, or for `tflint` the green
+  `checks` job, of the pull request's `ci` run for the exact head instead. No CA
+  is added to the Dockerfile or the published image, and neither target is
+  weakened or skipped in CI; CI stays the arbiter. The exception covers `image`
+  and `tflint` only.
 - When a check or test fails, fix the code, not the test: never weaken, skip or
   delete a test, check or rule to make it pass. Change a test only when the
   intended behaviour changed, and say so in the plan.
@@ -157,8 +158,8 @@ files are never read or committed, and what stays out of a public repository.
   `docs/development/adding-a-project.md`). Boundaries between tags are enforced
   by the `@nx/enforce-module-boundaries` ESLint rule in the root
   `eslint.config.mjs` (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no
-  `nx.json` plugin), so the existing `lint` targets and the `lint` job fail on a
-  violation: `type:app` may depend on `type:package`; `type:package` only on
+  `nx.json` plugin), so the existing `lint` targets and the `checks` job fail on
+  a violation: `type:app` may depend on `type:package`; `type:package` only on
   `type:package`; `type:infra` and `type:repo` on none. The rule covers JS/TS
   imports only (the licensed Conformance plugin is not used). Inside a project,
   import its own files relatively, never through its package name. Terragrunt
