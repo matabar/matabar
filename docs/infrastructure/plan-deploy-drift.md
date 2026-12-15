@@ -1,16 +1,17 @@
 # Plan, deploy and drift
 
-The infra jobs `fmt`, `validate`, `tflint`, `trivy`, and `plan / terragrunt` run
-only when `infra` is affected (Nx decides: see
-[Nx and pull request checks](../development/nx-and-checks.md); the four checks
-are `infra` targets in `infra/project.json`, run with
-`bun --bun nx run infra:<target>`). Otherwise they report as skipped, which
-counts as passing. Validate uses `-backend=false` and the committed provider
-lock, and needs no credentials. Its `validate` step runs with `--no-auto-init`:
-when a module changes, Terragrunt marks the unit's existing `.terragrunt-cache`
-as needing init, the `init -backend=false` step does not clear that mark, and an
-auto-init would then run a full `tofu init` against the GCS backend (#417).
-`plan` uses Workload Identity and does not lock state.
+The infra checks `fmt`, `validate`, `tflint` and `trivy` (in the `checks` job)
+and the `plan / terragrunt` job run only when `infra` is affected (Nx decides:
+see [Nx and pull request checks](../development/nx-and-checks.md); the four
+checks are `infra` targets in `infra/project.json`, run with
+`bun --bun nx run infra:<target>`). Otherwise Nx does not run the checks, and
+the plan job reports as skipped, which counts as passing. Validate uses
+`-backend=false` and the committed provider lock, and needs no credentials. Its
+`validate` step runs with `--no-auto-init`: when a module changes, Terragrunt
+marks the unit's existing `.terragrunt-cache` as needing init, the
+`init -backend=false` step does not clear that mark, and an auto-init would then
+run a full `tofu init` against the GCS backend (#417). `plan` uses Workload
+Identity and does not lock state.
 
 **Unit selection** is Terragrunt's own Git filter, set by the workflow as
 `TG_FILTER=...[<base>...HEAD]`: the units that changed between the base revision
@@ -34,8 +35,8 @@ that worktree: a unit that reads one takes its path from the environment, which
   empty.
 - A change to CI tooling (`.github/scripts/`, the workflows) or to `flake.nix`
   or `flake.lock` selects no unit either, so a tool bump PR shows an empty plan.
-  This is deliberate: the `validate` job runs on every unit when a tool version
-  changes (Nx marks every project affected for a change to CI config,
+  This is deliberate: the `validate` check runs on every unit when a tool
+  version changes (Nx marks every project affected for a change to CI config,
   `flake.nix` or `flake.lock`, which are in the `default` input; `validate`
   checks the configuration with `-backend=false`, it is not a plan), and the
   daily drift plan plans every unit and opens an issue if a tool or workflow
