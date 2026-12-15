@@ -10,7 +10,7 @@
     "firebase": "^13.4.0",
     "fumadocs-core": "16.20.4",
     "fumadocs-mdx": "15.6.5",
-    "fumadocs-ui": "16.19.10",
+    "fumadocs-ui": "16.20.4",
     "jose": "^6.2.19",
     "lucide-react": "^1.87.0",
     "next": "16.4.6",
