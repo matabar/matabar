@@ -20,6 +20,8 @@ terraform.rc
 # Terragrunt
 .terragrunt-cache/
 terragrunt-debug.tfvars
+# OpenTofu filesystem mirror filled by infra:provider-mirror.
+infra/.provider-mirror/
 .github/ci-out/
 
 # Local secrets (project root only — never commit)

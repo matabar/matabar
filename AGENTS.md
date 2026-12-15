@@ -19,9 +19,9 @@ project and the rest of the commands are in
   <!-- markdownlint-disable-next-line MD013 -->
   `bun --bun nx run-many -t fmt validate tflint trivy lint typecheck test build image`:
   every check on every project. Run them from the repository root with bun,
-  OpenTofu, Terragrunt, TFLint, Trivy, lychee, ShellCheck, shfmt and
-  markdownlint-cli2 on the `PATH` (the Nix dev shell, which is required; CI
-  loads the same shell and decides) after
+  OpenTofu, Terragrunt, TFLint, Trivy, lychee, ShellCheck, shfmt,
+  markdownlint-cli2 and curl on the `PATH` (the Nix dev shell, which is
+  required; CI loads the same shell and decides) after
   `bun install --frozen-lockfile --ignore-scripts`. `bun run check` and
   `bun run check:all` (root `package.json` scripts) are the short forms of the
   two commands.
@@ -101,6 +101,11 @@ mistake made twice is added here in the same pull request that fixes it):
 - Docs and comments said to run `infra:tg` "from `infra/`" or "from this
   directory" (#405): run it from the repository root like every Nx target; only
   its `--working-dir` path is relative to `infra/`.
+- A unit built a path to a gitignored file from `get_repo_root()`, and Deploy
+  failed (#462): Git-filtered runs execute units in a temporary worktree of
+  `HEAD` that has no gitignored files, so take such a path from an environment
+  variable that `terragrunt-ci.sh` sets to the checkout, as the provider mirror
+  does (`docs/infrastructure/github-repositories.md`).
 - `gh pr view`, `gh pr checks` and `gh issue` fail with GraphQL 403 in Claude
   Code sessions, so a subagent or session that reads a pull request with them
   stops early: read the pull request and its head through REST,
@@ -141,14 +146,14 @@ files are never read or committed, and what stays out of a public repository.
   `.claude/agents/` and Claude Code hook scripts under `.claude/hooks/`, see
   Agent tooling). Deployables live under `apps/<name>` (today `apps/home`).
   Infrastructure lives under `infra/` (`root.hcl`, `live/`, `modules/`,
-  `.tflint.hcl`, `trivy.yaml`). Shared code goes under `packages/<name>` when a
-  second app needs it (none today: the shadcn components moved into `apps/home`,
-  #300). Bun workspaces (`apps/*`, `packages/*` in the root `package.json`)
-  resolve it; `tsconfig.common.json` and `eslint.config.mjs` at the root are the
-  shared TypeScript and ESLint configuration for every JavaScript project. Every
-  project has a `project.json` with tags (`type:app|package|infra|repo`,
-  `scope:<name>`) and check targets. A new project adds a directory and a
-  `project.json`; nothing existing moves (see
+  `.tflint.hcl`, `trivy.yaml`, `provider-mirror.sha256`). Shared code goes under
+  `packages/<name>` when a second app needs it (none today: the shadcn
+  components moved into `apps/home`, #300). Bun workspaces (`apps/*`,
+  `packages/*` in the root `package.json`) resolve it; `tsconfig.common.json`
+  and `eslint.config.mjs` at the root are the shared TypeScript and ESLint
+  configuration for every JavaScript project. Every project has a `project.json`
+  with tags (`type:app|package|infra|repo`, `scope:<name>`) and check targets. A
+  new project adds a directory and a `project.json`; nothing existing moves (see
   `docs/development/adding-a-project.md`). Boundaries between tags are enforced
   by the `@nx/enforce-module-boundaries` ESLint rule in the root
   `eslint.config.mjs` (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no
@@ -330,6 +335,14 @@ files are never read or committed, and what stays out of a public repository.
   and `validate -backend=false` cannot read it. Take shared values (project id,
   state bucket) from `infra/live/prod/env.hcl` and use a `dependencies` block
   for ordering.
+- **Provider mirror**: the GitHub repository unit installs the fork's provider
+  (`matabar/github`) only from the filesystem mirror that
+  `bun --bun nx run infra:provider-mirror` fills from the SHA-256 pins in
+  `infra/provider-mirror.sha256`, with its hashes in the module's lock file; in
+  CI the mirror is filled before authentication. A bump is a pull request that
+  shows `gh attestation verify` for each new zip
+  (`docs/infrastructure/github-repositories.md`, "Installing the fork's
+  provider").
 - **Monorepo**: `matabar/matabar` holds infrastructure (`infra/`) and the site
   (`apps/home/`, a Next.js app on Bun; its image goes to Cloud Run).
   `matabar.online` and `www` (which redirects to the apex) are served only by
@@ -406,9 +419,11 @@ because a change elsewhere can break them too:
     trunk names (`master`, `develop`) are not used, and `main` is never a work
     branch. Only Dependabot uses `dependabot/...`, because it names its own
     branches that way and cannot be configured otherwise; the check lets them
-    pass only when Dependabot is the author. An open pull request on a name that
-    breaks the rule is moved to a valid name before its next push
-    (`git branch -m <name>`, push, open a new pull request, close the old one).
+    pass only when Dependabot is the author (the local `pre-push` hook passes
+    them without an author check, so agents can push fixes onto them). An open
+    pull request on a name that breaks the rule is moved to a valid name before
+    its next push (`git branch -m <name>`, push, open a new pull request, close
+    the old one).
   - **One concern per pull request**. Do not mix unrelated changes. A PR must be
     reviewable on its own.
   - **Pull request body**: Fill in the pull request template (plan, issue link,
@@ -480,11 +495,12 @@ because a change elsewhere can break them too:
     checks the pull request title (Commits below);
     `.github/scripts/check-branch-name.sh` holds the rule (the one regular
     expression, used by the `branch` job and the `pre-push` hook), and
-    `dependabot/` branches pass only when Dependabot is the author. Local hooks
-    give early feedback: Lefthook (pinned in `bun.lock`, configured in
-    `lefthook.yml`) refuses commits on `main`, formats staged HCL and Terraform
-    files, checks each commit message (`commit-msg`, Commits below) and checks
-    the branch name before a push (`pre-push`); install it once per clone with
+    `dependabot/` branches pass only when Dependabot is the author (the local
+    hook's `--local` mode has no author and passes them). Local hooks give early
+    feedback: Lefthook (pinned in `bun.lock`, configured in `lefthook.yml`)
+    refuses commits on `main`, formats staged HCL and Terraform files, checks
+    each commit message (`commit-msg`, Commits below) and checks the branch name
+    before a push (`pre-push`); install it once per clone with
     `bun --bun lefthook install` (`bun install --ignore-scripts` skips the
     install step Lefthook would otherwise run itself). All changes must be
     merged via pull requests or internal branch merges following a successful
