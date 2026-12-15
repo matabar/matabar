@@ -8,7 +8,7 @@ configuration. What a new machine needs before the setup below:
 | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Nix](https://nixos.org/download/) with flakes turned on                                              | The dev shell. The upstream installer leaves flakes off: add `experimental-features = nix-command flakes` to `~/.config/nix/nix.conf` (the Determinate Systems installer turns them on). |
 | git                                                                                                   | Cloning, the pre-commit hook, `infra:fmt-fix`.                                                                                                                                           |
-| Docker (a running daemon) and curl                                                                    | `home:image`, which is part of `bun run check`: it builds the container and smoke-tests it with curl.                                                                                    |
+| Docker (a running daemon)                                                                             | `home:image`, which is part of `bun run check`: it builds the container and smoke-tests it with curl (from the dev shell).                                                               |
 | Network to GitHub, the Nix cache, the npm registry and Docker Hub                                     | Installing the tools and dependencies; `tflint --init` uses the GitHub API (set `GITHUB_TOKEN` if rate-limited).                                                                         |
 | Optional: [direnv](https://direnv.net) with [nix-direnv](https://github.com/nix-community/nix-direnv) | Loads the dev shell on `cd` (`.envrc`); otherwise run `nix develop`.                                                                                                                     |
 | Owner only: the Google Cloud CLI (`gcloud`)                                                           | Credentials for local `infra:tg` and the bootstrap targets; checks need none.                                                                                                            |
@@ -22,10 +22,10 @@ bun --bun lefthook install
 bun run check
 ```
 
-Bun, OpenTofu, Terragrunt, TFLint, Trivy, lychee, ShellCheck, shfmt and
-markdownlint-cli2 need not be installed globally; if they are, the dev shell's
-copies come first on the `PATH` inside it. The git pre-commit hook and the
-Claude Code hooks enter the dev shell on their own when started outside it
+Bun, OpenTofu, Terragrunt, TFLint, Trivy, lychee, ShellCheck, shfmt,
+markdownlint-cli2 and curl need not be installed globally; if they are, the dev
+shell's copies come first on the `PATH` inside it. The git pre-commit hook and
+the Claude Code hooks enter the dev shell on their own when started outside it
 (`.github/scripts/dev-shell.sh`), so a GUI git client or a Claude Code session
 started from another terminal uses the pinned tools too.
 
