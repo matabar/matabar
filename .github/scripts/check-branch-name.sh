@@ -61,9 +61,11 @@ check_branch() {
     return 0
   fi
 
-  if [[ "${branch}" == dependabot/* && ("${author}" == "dependabot[bot]" || "${mode}" == local) ]]; then
-    echo "Dependabot branch '${branch}' passes."
-    return 0
+  if [[ "${branch}" == dependabot/* ]]; then
+    if [[ "${author}" == "dependabot[bot]" || "${mode}" == local ]]; then
+      echo "Dependabot branch '${branch}' passes."
+      return 0
+    fi
   fi
 
   if [[ "${branch}" =~ ^(${AI_PREFIXES})/ ]]; then
