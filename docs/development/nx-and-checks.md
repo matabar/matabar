@@ -69,13 +69,18 @@ once instead of about a dozen times, and the checks no longer wait for
 `changes`.
 
 **A new check target.** An uncredentialed check target with a new name is added
-to the target list of the `checks` job's `nx-affected-checks.sh` call and to the
-local check commands under [Run the checks locally](#run-the-checks-locally)
-(and their short forms in the root `package.json`), never given a job of its
-own; a target with the name of one already listed runs for every project that
-has it with no workflow change. Only a target that needs what the `checks` job
-must not have gets its own job, as `image` (Docker, the longest check) and the
-credentialed `plan` do.
+to the target list of the `checks` job's `nx-affected-checks.sh` call, never
+given a job of its own, and to every copy of the local check commands in the
+same pull request: the commands under
+[Run the checks locally](#run-the-checks-locally), their short forms in the root
+`package.json`, the commands in [AGENTS.md](../../AGENTS.md) ("Start here"), the
+`permissions.allow` entries for them in `.claude/settings.json` (plain and
+`nix develop --command` forms), and the allowed commands in
+`.claude/agents/verifier.md` (step 3), so the local definition of done and the
+verifier run it too; a target with the name of one already listed runs for every
+project that has it with no workflow change. Only a target that needs what the
+`checks` job must not have gets its own job, as `image` (Docker, the longest
+check) and the credentialed `plan` do.
 
 The `changes` job runs `nx show projects --affected` (script
 `nx-affected-projects.sh`) and outputs the affected projects as JSON for the
