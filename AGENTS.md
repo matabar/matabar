@@ -101,6 +101,11 @@ mistake made twice is added here in the same pull request that fixes it):
 - Docs and comments said to run `infra:tg` "from `infra/`" or "from this
   directory" (#405): run it from the repository root like every Nx target; only
   its `--working-dir` path is relative to `infra/`.
+- A unit built a path to a gitignored file from `get_repo_root()`, and Deploy
+  failed (#462): Git-filtered runs execute units in a temporary worktree of
+  `HEAD` that has no gitignored files, so take such a path from an environment
+  variable that `terragrunt-ci.sh` sets to the checkout, as the provider mirror
+  does (`docs/infrastructure/github-repositories.md`).
 - `gh pr view`, `gh pr checks` and `gh issue` fail with GraphQL 403 in Claude
   Code sessions, so a subagent or session that reads a pull request with them
   stops early: read the pull request and its head through REST,

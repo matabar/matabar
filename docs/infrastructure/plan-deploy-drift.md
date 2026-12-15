@@ -25,7 +25,10 @@ instead of silently planning nothing. The base on `main` is never
 not lost (#239). Because the filter is Git-based, Terragrunt runs each selected
 unit once, in a temporary Git worktree of `HEAD`; state prefixes
 (`path_relative_to_include()`) and `get_repo_root()` resolve there exactly as in
-a normal checkout.
+a normal checkout. Gitignored files, such as the provider mirror, are not in
+that worktree: a unit that reads one takes its path from the environment, which
+`terragrunt-ci.sh` sets to the checkout
+([GitHub repositories](github-repositories.md#installing-the-forks-provider)).
 
 - A change under `infra/` that no unit reads selects no unit, and the plan is
   empty.
