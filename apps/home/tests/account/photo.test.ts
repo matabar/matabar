@@ -50,15 +50,20 @@ function google(body: () => Uint8Array | Promise<Uint8Array> = () => RED) {
   return {asked, fetch};
 }
 
-/** One account: its database, Identity Platform, Google and logs. */
-function world(fetch: Fetch = google().fetch) {
+/**
+ * One account: its database, Identity Platform, Google and logs. The photo
+ * deadline is short so the deadline tests run fast; a test that needs a
+ * refresh to finish inside the sign-in passes a longer one, because encoding
+ * the photo with sharp can take longer than 50 ms on a busy runner.
+ */
+function world(fetch: Fetch = google().fetch, timeoutMs = 50) {
   const db = memoryDatabase();
   const toolkit = fakeToolkit();
   toolkit.record = {disabled: false, googlePhotoUrl: GOOGLE_PHOTO};
   const logs: string[] = [];
   const d = {
     ...deps(toolkit, logs, {db}),
-    googlePhoto: {fetch, timeoutMs: 50},
+    googlePhoto: {fetch, timeoutMs},
   };
   return {db, toolkit, logs, d};
 }
@@ -165,7 +170,7 @@ describe('the welcome step stores the Google photo', () => {
 describe('each sign-in refreshes the Google photo', () => {
   test('stores a changed photo under a new version, and leaves an unchanged one', async () => {
     let served = RED;
-    const {db, toolkit, d} = world(google(() => served).fetch);
+    const {db, toolkit, d} = world(google(() => served).fetch, 10_000);
     await welcome(d);
     const first = photoOf(db)!.version;
 
