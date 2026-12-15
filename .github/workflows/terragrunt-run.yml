@@ -97,6 +97,13 @@ jobs:
         with:
           set_shas: "false"
 
+      # Before authentication too: the GitHub unit's provider comes from the
+      # filesystem mirror, filled here from the pinned zips and checked
+      # against their SHA-256 (infra/provider-mirror.sha256). No download
+      # runs after the credentials exist.
+      - name: Nx run infra:provider-mirror
+        run: bun --bun nx run infra:provider-mirror --skip-nx-cache --loadDotEnvFiles=false
+
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
@@ -120,7 +127,7 @@ jobs:
           client-id: ${{ vars[inputs.mode == 'apply' && 'GH_APPLY_APP_CLIENT_ID' || 'GH_PLAN_APP_CLIENT_ID'] }}
           private-key: ${{ secrets[inputs.mode == 'apply' && 'GH_APPLY_APP_PRIVATE_KEY' || inputs.environment == 'github-plan' && 'GH_PLAN_APP_PRIVATE_KEY' || 'NO_GITHUB_APP_KEY'] }}
 
-      # The only Nx call in this job. infra:plan and infra:apply check the
+      # The only Nx call after authentication. infra:plan and infra:apply check the
       # Workload Identity settings, then run .github/scripts/terragrunt-ci.sh.
       - name: Nx run infra target
         id: tg

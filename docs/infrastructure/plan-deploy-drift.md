@@ -233,9 +233,15 @@ site's deploy job holds credentials but runs no Nx; its rules are in
    runs no Nx). Unit selection stays Terragrunt's Git filter; the "is infra
    affected" gate stays in the unprivileged `changes` job.
 3. `bun install --frozen-lockfile --ignore-scripts` (inside `dev-shell-nx`) runs
-   before authentication; nothing installs or updates Nx afterwards.
+   before authentication; nothing installs or updates Nx afterwards. The
+   provider mirror is filled in its own step,
+   `bun --bun nx run infra:provider-mirror`, also before authentication; nothing
+   is downloaded after it but what `init` fetches from the registries, each
+   provider pinned with its hashes in the lock files
+   ([GitHub repositories](github-repositories.md#installing-the-forks-provider)).
 4. Authentication comes last: Google auth and the App token run after the
-   install and right before the single `nx run` step.
+   install and the provider mirror, right before the single
+   `nx run infra:<mode>` step.
 5. No Nx side state: `NX_NO_CLOUD=true`, `NX_DAEMON=false`,
    `NX_LOAD_DOT_ENV_FILES=false`, `--skip-nx-cache`, `--loadDotEnvFiles=false`,
    no cache restore step other than the dev shell's environment file, which
@@ -259,6 +265,7 @@ site's deploy job holds credentials but runs no Nx; its rules are in
    "No human approval; the plan is the guard" above). Never add a step that
    applies without that guard.
 8. The workflow step is `bun --bun nx run infra:<mode>` plus `env`; logic lives
-   in the target and `terragrunt-ci.sh`. No Nx cache is shared between jobs
-   (`.nx/` stays on the runner). Never connect Nx Cloud (`neverConnectToCloud`
-   in `nx.json`).
+   in the target and `terragrunt-ci.sh`. The one other Nx step,
+   `bun --bun nx run infra:provider-mirror` before authentication (rule 3), is
+   likewise only a target call. No Nx cache is shared between jobs (`.nx/` stays
+   on the runner). Never connect Nx Cloud (`neverConnectToCloud` in `nx.json`).
