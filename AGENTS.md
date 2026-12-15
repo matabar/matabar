@@ -414,9 +414,11 @@ because a change elsewhere can break them too:
     trunk names (`master`, `develop`) are not used, and `main` is never a work
     branch. Only Dependabot uses `dependabot/...`, because it names its own
     branches that way and cannot be configured otherwise; the check lets them
-    pass only when Dependabot is the author. An open pull request on a name that
-    breaks the rule is moved to a valid name before its next push
-    (`git branch -m <name>`, push, open a new pull request, close the old one).
+    pass only when Dependabot is the author (the local `pre-push` hook passes
+    them without an author check, so agents can push fixes onto them). An open
+    pull request on a name that breaks the rule is moved to a valid name before
+    its next push (`git branch -m <name>`, push, open a new pull request, close
+    the old one).
   - **One concern per pull request**. Do not mix unrelated changes. A PR must be
     reviewable on its own.
   - **Pull request body**: Fill in the pull request template (plan, issue link,
@@ -488,11 +490,12 @@ because a change elsewhere can break them too:
     checks the pull request title (Commits below);
     `.github/scripts/check-branch-name.sh` holds the rule (the one regular
     expression, used by the `branch` job and the `pre-push` hook), and
-    `dependabot/` branches pass only when Dependabot is the author. Local hooks
-    give early feedback: Lefthook (pinned in `bun.lock`, configured in
-    `lefthook.yml`) refuses commits on `main`, formats staged HCL and Terraform
-    files, checks each commit message (`commit-msg`, Commits below) and checks
-    the branch name before a push (`pre-push`); install it once per clone with
+    `dependabot/` branches pass only when Dependabot is the author (the local
+    hook's `--local` mode has no author and passes them). Local hooks give early
+    feedback: Lefthook (pinned in `bun.lock`, configured in `lefthook.yml`)
+    refuses commits on `main`, formats staged HCL and Terraform files, checks
+    each commit message (`commit-msg`, Commits below) and checks the branch name
+    before a push (`pre-push`); install it once per clone with
     `bun --bun lefthook install` (`bun install --ignore-scripts` skips the
     install step Lefthook would otherwise run itself). All changes must be
     merged via pull requests or internal branch merges following a successful
