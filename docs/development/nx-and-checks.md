@@ -54,8 +54,11 @@ skips). `nrwl/nx-set-shas` supplies the base: the merge base with the target
 branch. Nx runs every task even after one fails, so a red `checks` job reports
 every failing target at once; the script lists the failed and stopped tasks
 (`home:lint`, `infra:tflint` and so on) in the job's step summary, and the step
-log has each task's output under its id. `tflint` gets the job token for its
-ruleset download. An advisory step then runs `nx affected -t links-external`: it
+log has each task's output under its id. The step sets the job token for
+`tflint`'s ruleset download, so every task of the one Nx call sees it, including
+the dependencies' code that `home:test` and `home:build` run; `checks` therefore
+keeps read-only permissions (`contents` and `actions` read) and never gets a
+write permission. An advisory step then runs `nx affected -t links-external`: it
 checks external links in the Markdown under `docs/` and the `home` sources,
 without a build, runs also when the checks failed, and never fails the job
 (`continue-on-error`). `image` (the container build and smoke test, the longest
