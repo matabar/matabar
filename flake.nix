@@ -27,6 +27,8 @@
               # The CI glue scripts under .github/scripts.
               gh
               jq
+              # Downloads the pinned provider zips (.github/scripts/provider-mirror.sh).
+              curl
             ];
             # sharp's prebuilt Linux binaries (apps/home, lib/photos) link
             # libstdc++, which Nix's loader does not find on the host. Only the

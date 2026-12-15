@@ -6,7 +6,10 @@
 #
 # Everything else is Terragrunt's own configuration, passed by the workflow as
 # environment variables: TG_FILTER (unit selection), TG_NON_INTERACTIVE,
-# TG_NO_COLOR, TF_INPUT, TF_CLI_ARGS_plan.
+# TG_NO_COLOR, TF_INPUT, TF_CLI_ARGS_plan. The one variable set here is
+# PROVIDER_MIRROR_DIR: the Git filter runs units in a temporary worktree of
+# HEAD, which has no copy of the gitignored mirror that infra:provider-mirror
+# filled in this checkout (#462).
 #
 # Why a log grep for `changes`: the run report has per-unit results but no
 # "plan has changes" field, and -detailed-exitcode cannot be used because the
@@ -37,11 +40,13 @@ render_markdown() {
 
 # Run Terragrunt for MODE, tee its log, and set the `changes` and `destroys`
 # outputs.
-# Globals: mode, repo_root, log, out, TG_FILTER, GITHUB_OUTPUT
+# Globals: mode, repo_root, log, out, TG_FILTER, GITHUB_OUTPUT; exports
+#   PROVIDER_MIRROR_DIR
 # Outputs: the Terragrunt log on stdout; changes=<bool> and destroys=<bool> to
 #   GITHUB_OUTPUT
 main() {
   local changes destroys
+  export PROVIDER_MIRROR_DIR="${repo_root}/infra/.provider-mirror"
   mkdir -p "${out}"
   : > "${log}"
   trap render_markdown EXIT

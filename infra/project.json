@@ -35,7 +35,8 @@
           "terragrunt run --all --non-interactive --no-auto-init -- validate -no-color"
         ],
         "parallel": false
-      }
+      },
+      "dependsOn": ["provider-mirror"]
     },
     "tflint": {
       "executor": "nx:run-commands",
@@ -55,6 +56,25 @@
       "options": {
         "cwd": "{workspaceRoot}",
         "command": "trivy config --config infra/trivy.yaml ."
+      }
+    },
+    "provider-mirror": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": ".github/scripts/provider-mirror.sh",
+        "forwardAllArgs": false
+      }
+    },
+    "provider-lock": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["provider-mirror"],
+      "options": {
+        "cwd": "{projectRoot}/modules/github/repos",
+        "command": "tofu providers lock -fs-mirror=../../../.provider-mirror -platform=linux_amd64 -platform=darwin_arm64 registry.opentofu.org/matabar/github",
+        "forwardAllArgs": false
       }
     },
     "plan": {
@@ -106,7 +126,8 @@
       "options": {
         "cwd": "{projectRoot}",
         "command": "../.github/scripts/terragrunt-local.sh"
-      }
+      },
+      "dependsOn": ["provider-mirror"]
     },
     "bootstrap-plan": {
       "executor": "nx:run-commands",
