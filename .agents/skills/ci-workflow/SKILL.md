@@ -46,8 +46,8 @@ in the same pull request.
 
 - A check that also runs locally: an Nx target in the project's `project.json`
   first, then the target added to the one Nx call of the `checks` job
-  (`AGENTS.md`, "Local checks", and the pull request checks in
-  `nx-and-checks.md`). The command lives in the target, not the workflow.
+  (`AGENTS.md`, "Local checks", and `nx-and-checks.md`, "A new check target").
+  The command lives in the target, not the workflow.
 - Glue that has no published action: a script under `.github/scripts/` or a
   composite action under `.github/actions/` (`nx-and-checks.md`, "No inline
   logic", "Local actions"). Prefer configuring an existing published action
@@ -76,11 +76,11 @@ Check each item against the rule it names; do not restate the rule in comments.
   (directly, or through `dev-shell-nx`), not a hand-written list
   (`nx-and-checks.md`, "Tools").
 - A new uncredentialed check target joins the one Nx call of the `checks` job
-  rather than a job of its own (`nx-and-checks.md`). Every new job goes in the
-  `needs` of the final `ci` job, and in its `allowed-skips` only if it may skip
-  (`nx-config` may not). `ci` stays the only required check; never add a job
-  name to the ruleset's `required_checks` (`AGENTS.md`, "Required check";
-  `nx-and-checks.md`).
+  rather than a job of its own (`nx-and-checks.md`, "A new check target"). Every
+  new job goes in the `needs` of the final `ci` job, and in its `allowed-skips`
+  only if it may skip (`nx-config` may not). `ci` stays the only required check;
+  never add a job name to the ruleset's `required_checks` (`AGENTS.md`,
+  "Required check"; `nx-and-checks.md`).
 - Only `plan-comment` writes to the pull request, and fork pull requests get no
   credentials (`nx-and-checks.md`).
 - Unit selection stays Terragrunt's Git filter; never add path filters or

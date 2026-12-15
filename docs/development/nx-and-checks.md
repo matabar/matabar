@@ -68,6 +68,15 @@ to cut shared work rather than fold jobs together); one job now pays the setup
 once instead of about a dozen times, and the checks no longer wait for
 `changes`.
 
+**A new check target.** An uncredentialed check target with a new name is added
+to the target list of the `checks` job's `nx-affected-checks.sh` call and to the
+local check commands under [Run the checks locally](#run-the-checks-locally)
+(and their short forms in the root `package.json`), never given a job of its
+own; a target with the name of one already listed runs for every project that
+has it with no workflow change. Only a target that needs what the `checks` job
+must not have gets its own job, as `image` (Docker, the longest check) and the
+credentialed `plan` do.
+
 The `changes` job runs `nx show projects --affected` (script
 `nx-affected-projects.sh`) and outputs the affected projects as JSON for the
 plan alone: `plan / terragrunt` runs only when `infra` is affected, and

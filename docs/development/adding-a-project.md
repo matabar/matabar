@@ -12,10 +12,11 @@
    scope (its directory name) to `AGENTS.md` and to the `scopes` input of the
    `title` job in `.github/workflows/pr-checks.yml`.
 3. If it adds a task that touches the repo's files (build, deploy, format), make
-   it a target too. If it adds a check target that no job runs, add a job to
-   `pr-checks.yml` that runs `nx affected -t <target>`, and list it in `ci`'s
-   `needs` and `allowed-skips`. Targets that already have a job (for example
-   `fmt`) run for the new project with no workflow change.
+   it a target too. A check target whose name the `checks` job already runs (for
+   example `fmt` or `lint`) runs for the new project with no workflow change. A
+   check target with a new name is added to that job's Nx call, not given a job
+   of its own ([Nx and pull request checks](nx-and-checks.md), "A new check
+   target").
 4. `nx show projects` should list it; `nx graph` should show it.
 
 Boundary rules: the `@nx/enforce-module-boundaries` ESLint rule in the root
