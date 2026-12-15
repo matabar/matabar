@@ -45,9 +45,9 @@ in the same pull request.
 ## 2. Decide what kind of change it is
 
 - A check that also runs locally: an Nx target in the project's `project.json`
-  first, then a thin job that calls it (`AGENTS.md`, "Local checks", and the
-  pull request checks in `nx-and-checks.md`). The command lives in the target,
-  not the workflow.
+  first, then the target added to the one Nx call of the `checks` job
+  (`AGENTS.md`, "Local checks", and the pull request checks in
+  `nx-and-checks.md`). The command lives in the target, not the workflow.
 - Glue that has no published action: a script under `.github/scripts/` or a
   composite action under `.github/actions/` (`nx-and-checks.md`, "No inline
   logic", "Local actions"). Prefer configuring an existing published action
