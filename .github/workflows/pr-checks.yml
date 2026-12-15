@@ -118,6 +118,10 @@ jobs:
           fetch-depth: 0
       - name: Set up dev shell and Nx
         uses: ./.github/actions/dev-shell-nx
+      # --parallel=8, measured on #463 with every project affected: Nx's
+      # default of 3 took 51s, 8 took 29s on the 4-core runner, because most
+      # infra tasks wait on the network or disk. `typecheck` and `build` keep
+      # their `parallelism: false`.
       - name: nx affected checks
         env:
           # tflint --init downloads the google ruleset from the GitHub API.

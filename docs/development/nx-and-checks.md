@@ -38,21 +38,23 @@ The uncredentialed checks run in one `checks` job: it sets up the dev shell and
 Nx once and runs
 `nx affected -t fmt validate tflint trivy lint typecheck test build` in one Nx
 call (script `nx-affected-checks.sh`), so Nx picks the affected projects and
-runs their tasks in parallel, and runs nothing when none is affected (the job
-then passes rather than skips). `nrwl/nx-set-shas` supplies the base: the merge
-base with the target branch. Nx runs every task even after one fails, so a red
-`checks` job reports every failing target at once; the script lists the failed
-and stopped tasks (`home:lint`, `infra:tflint` and so on) in the job's step
-summary, and the step log has each task's output under its id. `tflint` gets the
-job token for its ruleset download. An advisory step then runs
-`nx affected -t links-external`: it checks external links in the Markdown under
-`docs/` and the `home` sources, without a build, runs also when the checks
-failed, and never fails the job (`continue-on-error`). `image` (the container
-build and smoke test, the longest check, which needs Docker) keeps its own job
-beside `checks`, likewise with no `if`. Until #457 each target had its own job
-behind `changes` (the #168 choice to cut shared work rather than fold jobs
-together); one job now pays the setup once instead of about a dozen times, and
-the checks no longer wait for `changes`.
+runs their tasks in parallel (`--parallel=8`, measured in #463: most infra tasks
+wait on the network or disk, so eight beat Nx's default of three on the 4-core
+runner), and runs nothing when none is affected (the job then passes rather than
+skips). `nrwl/nx-set-shas` supplies the base: the merge base with the target
+branch. Nx runs every task even after one fails, so a red `checks` job reports
+every failing target at once; the script lists the failed and stopped tasks
+(`home:lint`, `infra:tflint` and so on) in the job's step summary, and the step
+log has each task's output under its id. `tflint` gets the job token for its
+ruleset download. An advisory step then runs `nx affected -t links-external`: it
+checks external links in the Markdown under `docs/` and the `home` sources,
+without a build, runs also when the checks failed, and never fails the job
+(`continue-on-error`). `image` (the container build and smoke test, the longest
+check, which needs Docker) keeps its own job beside `checks`, likewise with no
+`if`. Until #457 each target had its own job behind `changes` (the #168 choice
+to cut shared work rather than fold jobs together); one job now pays the setup
+once instead of about a dozen times, and the checks no longer wait for
+`changes`.
 
 The `changes` job runs `nx show projects --affected` (script
 `nx-affected-projects.sh`) and outputs the affected projects as JSON for the
