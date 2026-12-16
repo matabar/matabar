@@ -180,16 +180,16 @@ These hold for every workflow, job, composite action and CI script under
   directly (`conventions`, the `issue` job of `drift.yml`, the `report` job of
   `deploy.yml`, `cleanup` in `branch-cleanup.yml`, `warm` in
   `dev-shell-cache.yml`); the `.github/actions/dev-shell-nx` composite calls it,
-  then runs `bun install --frozen-lockfile --ignore-scripts` and, unless
-  `set_shas` is `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`.
-  There is no Nix store cache anywhere; the one cache is the dev shell's
-  environment file ([CI dev shell](#ci-dev-shell)). Nx always runs as
-  `bun --bun nx`, because the `#!/usr/bin/env node` shebang would otherwise pick
-  the `node` preinstalled on runners and developer machines; `--bun` works from
-  any directory (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in
-  `pr-checks.yml` is a safety net only. The `oven/bun` tag in
-  `apps/home/Dockerfile` follows the dev shell's Bun by hand
-  ([home docs](../apps/home.md#checks)).
+  then runs the `nx.json` check `check-nx-config.sh`, then
+  `bun install --frozen-lockfile --ignore-scripts` and, unless `set_shas` is
+  `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`. There is no Nix
+  store cache anywhere; the one cache is the dev shell's environment file
+  ([CI dev shell](#ci-dev-shell)). Nx always runs as `bun --bun nx`, because the
+  `#!/usr/bin/env node` shebang would otherwise pick the `node` preinstalled on
+  runners and developer machines; `--bun` works from any directory
+  (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in `pr-checks.yml` is a
+  safety net only. The `oven/bun` tag in `apps/home/Dockerfile` follows the dev
+  shell's Bun by hand ([home docs](../apps/home.md#checks)).
 
 ## Outside Nx
 
