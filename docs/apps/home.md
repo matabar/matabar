@@ -105,7 +105,7 @@ DNS records are managed under [`infra/`](../infrastructure/index.md).
 - `proxy.ts`: the Next.js proxy (formerly middleware); it sets the Content
   Security Policy with a fresh nonce on every request (see
   [Security headers](#security-headers)).
-- `Dockerfile`: two Bun stages (`oven/bun:1.4.4-slim`, the same Bun as the dev
+- `Dockerfile`: two Bun stages (`oven/bun:1.4.5-slim`, the same Bun as the dev
   shell, which `flake.lock` pins); the build context is the repository root. The
   image listens on `PORT` (8080) and runs as the non-root `bun` user.
 - `scripts/check-bun-tag.sh` and `scripts/image-smoke.sh`: what the `image`

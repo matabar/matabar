@@ -3,7 +3,7 @@
 # Bun runs both the build and the server; there is no Node in either stage.
 # The Bun tag equals the Bun of the dev shell (flake.lock); apps/home/scripts/check-bun-tag.sh
 # fails the `image` check on a difference, and Dependabot does not bump it.
-FROM oven/bun:1.4.4-slim AS build
+FROM oven/bun:1.4.5-slim AS build
 WORKDIR /app
 COPY package.json bun.lock tsconfig.common.json ./
 COPY apps/home/package.json apps/home/package.json
@@ -13,7 +13,7 @@ COPY apps/home apps/home
 COPY docs docs
 RUN cd apps/home && bun --bun run next build
 
-FROM oven/bun:1.4.4-slim
+FROM oven/bun:1.4.5-slim
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=8080 \
