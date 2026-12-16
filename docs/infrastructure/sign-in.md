@@ -247,7 +247,7 @@ calls use the runtime service account, which App Check does not affect.
    titled like `fix(infra): stop enforcing app check for sign-in`. It sets the
    input back to `UNENFORCED` and goes through the normal review and merge flow.
    Do not use GitHub's "Revert" button: its `revert-<n>-...` branch name and
-   `Revert "..."` title fail the `branch` and `title` jobs, so `ci` stays red.
+   `Revert "..."` title fail the `conventions` job, so `ci` stays red.
 2. Deploy applies it after the merge; nothing is changed by hand, in the console
    or with `gcloud`.
 3. Allow up to 15 minutes for the change to take effect, then sign in again.

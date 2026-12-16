@@ -10,13 +10,13 @@
 #     lowercase and does not end with a period.
 #   - Commit messages only: a body, when there is one, is separated from the
 #     first line by a blank line.
-# The types and scopes are read from the `title` job in
+# The types and scopes are read from the `conventions` job in
 # .github/workflows/pr-checks.yml, the one list, so the hook and the title
 # check cannot drift apart.
 #
 # Usage:
 #   check-commit-message.sh <message-file>   (Lefthook commit-msg hook)
-#   check-commit-message.sh --title <title>  (the `title` job)
+#   check-commit-message.sh --title <title>  (the `conventions` job)
 # In a commit message, Git's own subjects for merges, `git revert` and
 # autosquash (fixup!, squash!, amend!) pass, and an empty message is left to
 # Git: squash merges keep only the pull request title on main, and the title
@@ -94,7 +94,7 @@ check_subject() {
   types="$(read_list types)"
   scopes="$(read_list scopes)"
   if [[ -z "${types}" || -z "${scopes}" ]]; then
-    fail "Could not read the types and scopes from ${WORKFLOW} (title job)."
+    fail "Could not read the types and scopes from ${WORKFLOW} (conventions job)."
   fi
 
   pattern="^(${types})(\((${scopes})\))?!?: (.*)$"

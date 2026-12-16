@@ -254,8 +254,9 @@ site's deploy job holds credentials but runs no Nx; its rules are in
    ([CI dev shell](../development/nx-and-checks.md#ci-dev-shell)). `nx.json` has
    no `plugins`, `tasksRunnerOptions`, `nxCloudId`, `nxCloudAccessToken`,
    `nxCloudUrl`, `nxCloudEncryptionKey`, `extends`, `cacheDirectory` or `sync`
-   (the `nx-config` job enforces it with `check-nx-config.sh`, and the
-   credentialed `plan` job needs it).
+   (`check-nx-config.sh` enforces it in a step of `dev-shell-nx`, before Nx is
+   installed, in every job that runs Nx, this one included; in pull requests it
+   fails `changes`, so the credentialed `plan` never starts).
 6. Permissions stay `contents: read`, `id-token: write`; the step gets no token
    beyond the GitHub App token: the plan App for plan (its key a `github-plan`
    environment secret, so only `main` reads it; pull request plans get no GitHub

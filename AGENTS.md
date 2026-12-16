@@ -399,8 +399,8 @@ because a change elsewhere can break them too:
   the pages above and never restates them; if they disagree, the pages win.
   Change a rule in its page, not in the skill, and update the skill in the same
   pull request when a page or section it names moves. The `ci` jobs (including
-  `nx-config`) and review stay the backstop. Agents that do not load Claude Code
-  skills read it as a plain checklist.
+  the `nx.json` check in `changes`) and review stay the backstop. Agents that do
+  not load Claude Code skills read it as a plain checklist.
 
 ## Workflow & Git
 
@@ -491,21 +491,20 @@ because a change elsewhere can break them too:
   - **NO DIRECT COMMITS TO MAIN**: Committing directly to the `main` branch is
     strictly forbidden.
   - **Enforcement**: The `protect-main` ruleset requires pull requests. The
-    `branch` job in `pr-checks.yml` (part of `ci`, never skipped) fails a pull
-    request whose branch name breaks the convention above, and the `title` job
-    checks the pull request title (Commits below);
-    `.github/scripts/check-branch-name.sh` holds the rule (the one regular
-    expression, used by the `branch` job and the `pre-push` hook), and
-    `dependabot/` branches pass only when Dependabot is the author (the local
-    hook's `--local` mode has no author and passes them). Local hooks give early
-    feedback: Lefthook (pinned in `bun.lock`, configured in `lefthook.yml`)
-    refuses commits on `main`, formats staged HCL and Terraform files, checks
-    each commit message (`commit-msg`, Commits below) and checks the branch name
-    before a push (`pre-push`); install it once per clone with
-    `bun --bun lefthook install` (`bun install --ignore-scripts` skips the
-    install step Lefthook would otherwise run itself). All changes must be
-    merged via pull requests or internal branch merges following a successful
-    plan and validation.
+    `conventions` job in `pr-checks.yml` (part of `ci`, never skipped) fails a
+    pull request whose branch name breaks the convention above, and checks the
+    pull request title (Commits below); `.github/scripts/check-branch-name.sh`
+    holds the rule (the one regular expression, used by the `conventions` job
+    and the `pre-push` hook), and `dependabot/` branches pass only when
+    Dependabot is the author (the local hook's `--local` mode has no author and
+    passes them). Local hooks give early feedback: Lefthook (pinned in
+    `bun.lock`, configured in `lefthook.yml`) refuses commits on `main`, formats
+    staged HCL and Terraform files, checks each commit message (`commit-msg`,
+    Commits below) and checks the branch name before a push (`pre-push`);
+    install it once per clone with `bun --bun lefthook install`
+    (`bun install --ignore-scripts` skips the install step Lefthook would
+    otherwise run itself). All changes must be merged via pull requests or
+    internal branch merges following a successful plan and validation.
 - **Commits**: Strict **Conventional Commits** for the form and
   [Google's CL description practice](https://google.github.io/eng-practices/review/developer/cl-descriptions.html)
   for the content. Both apply to every commit message and to the pull request
@@ -524,11 +523,12 @@ because a change elsewhere can break them too:
     list of non-imperative first words) and, in a commit message, the blank line
     before the body. The Lefthook `commit-msg` hook runs it on every commit
     (Git's own merge, revert and `fixup!`/`squash!`/`amend!` subjects pass); the
-    `title` job runs it on the pull request title after
+    `conventions` job runs it on the pull request title after
     `amannn/action-semantic-pull-request`, except on Dependabot's titles. The
-    types and scopes are the `types` and `scopes` inputs of the `title` job in
-    `.github/workflows/pr-checks.yml`, the one list; the script reads them from
-    there. Whether the body explains the why is left to review (`REVIEW.md`).
+    types and scopes are the `types` and `scopes` inputs of the `conventions`
+    job in `.github/workflows/pr-checks.yml`, the one list; the script reads
+    them from there. Whether the body explains the why is left to review
+    (`REVIEW.md`).
 - **Commit scopes**: One stable scope per project, so history stays greppable as
   projects are added. Scope is optional, but if present it must be one of:
   - `infra`: everything under `infra/` (units, modules, state, DNS, GitHub
@@ -543,7 +543,7 @@ because a change elsewhere can break them too:
   - A new `apps/<name>` or `packages/<name>` uses its directory name as scope.
     Do not use sub-areas such as `github`, `dns`, or `hooks`; put those in the
     description.
-  - Enforced on the **pull request title** by the `title` job in
+  - Enforced on the **pull request title** by the `conventions` job in
     `.github/workflows/pr-checks.yml` (`amannn/action-semantic-pull-request`),
     which feeds `ci`. Its `scopes` input must match this list: adding an
     `apps/<name>` or `packages/<name>` project adds its scope there and here, in

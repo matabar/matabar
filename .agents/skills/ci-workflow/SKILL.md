@@ -78,16 +78,16 @@ Check each item against the rule it names; do not restate the rule in comments.
 - A new uncredentialed check target joins the one Nx call of the `checks` job
   rather than a job of its own (`nx-and-checks.md`, "A new check target"). Every
   new job goes in the `needs` of the final `ci` job, and in its `allowed-skips`
-  only if it may skip (`nx-config` may not). `ci` stays the only required check;
-  never add a job name to the ruleset's `required_checks` (`AGENTS.md`,
+  only if it may skip (`conventions` may not). `ci` stays the only required
+  check; never add a job name to the ruleset's `required_checks` (`AGENTS.md`,
   "Required check"; `nx-and-checks.md`).
 - Only `plan-comment` writes to the pull request, and fork pull requests get no
   credentials (`nx-and-checks.md`).
 - Unit selection stays Terragrunt's Git filter; never add path filters or
   hand-written selection (`plan-deploy-drift.md`, "Unit selection").
 - A new `apps/<name>` or `packages/<name>` project adds its scope to `AGENTS.md`
-  and to the `title` job's `scopes` together (`AGENTS.md`, "Commit scopes"); a
-  new tool pin follows `nx-and-checks.md`, "Tools".
+  and to the `conventions` job's `scopes` together (`AGENTS.md`, "Commit
+  scopes"); a new tool pin follows `nx-and-checks.md`, "Tools".
 
 ## 4. Document
 
@@ -109,8 +109,8 @@ bun run check
 ```
 
 `bun run check` runs the affected targets of every project; `check-nx-config.sh`
-is the `nx-config` job (it must not run Nx). Workflow syntax and job wiring are
-only exercised on the pull request: read every job of the `ci` run, not only the
-`ci` result, and confirm a new job ran or was skipped for the reason you expect.
-Fix a failing check in the change, not in the check. These checks and review are
-the backstop; this skill is advisory.
+is the `nx.json` check of the `dev-shell-nx` composite (it must not run Nx).
+Workflow syntax and job wiring are only exercised on the pull request: read
+every job of the `ci` run, not only the `ci` result, and confirm a new job ran
+or was skipped for the reason you expect. Fix a failing check in the change, not
+in the check. These checks and review are the backstop; this skill is advisory.
