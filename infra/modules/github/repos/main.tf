@@ -146,17 +146,6 @@ resource "github_repository_private_vulnerability_reporting" "this" {
   }
 }
 
-# The restapi_object that set it before (#202) leaves the state without a
-# DELETE, which would turn private vulnerability reporting off (#222). The
-# restapi provider stays until this is applied; #470 removes it.
-removed {
-  from = restapi_object.private_vulnerability_reporting
-
-  lifecycle {
-    destroy = false
-  }
-}
-
 resource "github_repository_ruleset" "main" {
   name        = "protect-main"
   repository  = github_repository.this.name

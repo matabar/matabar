@@ -2,22 +2,21 @@
 
 `infra/live/prod/github/repos` uses the GitHub provider built from the fork,
 `matabar/github` (installed from a checked mirror, see
-[Installing the fork's provider](#installing-the-forks-provider)), and still
-requires `Mastercard/restapi` until the switch below is applied. The token is
-the `GITHUB_TOKEN` environment variable. In CI it is an installation token of
-one of two GitHub Apps, minted for this repository only: the plan App for the
-drift and Deploy plans (pull request and branch plans get no GitHub token and
-leave this unit out), the apply App for the Deploy apply (see GitHub Apps in
-[Outside code](outside-code.md)). An App token cannot create a repository under
-a personal account; none is needed, since the unit imports the one that holds
-this code. The token is not a Terraform variable and is not written to state.
+[Installing the fork's provider](#installing-the-forks-provider)), the only
+provider the module requires. The token is the `GITHUB_TOKEN` environment
+variable. In CI it is an installation token of one of two GitHub Apps, minted
+for this repository only: the plan App for the drift and Deploy plans (pull
+request and branch plans get no GitHub token and leave this unit out), the apply
+App for the Deploy apply (see GitHub Apps in [Outside code](outside-code.md)).
+An App token cannot create a repository under a personal account; none is
+needed, since the unit imports the one that holds this code. The token is not a
+Terraform variable and is not written to state.
 
 The unit's `exclude` leaves it out of `plan` and `apply` only when
 `GITHUB_TOKEN` is empty. `init -backend=false` and `validate` need no token, so
 the `validate` check of the PR checks (`infra:validate`) covers the module, its
-providers (`matabar/github`, `integrations/github` as `github-upstream`, and
-`Mastercard/restapi`) and its `.terraform.lock.hcl` on every pull request that
-affects `infra`, without credentials
+provider (`matabar/github`) and its `.terraform.lock.hcl` on every pull request
+that affects `infra`, without credentials
 ([#233](https://github.com/matabar/matabar/issues/233)). The first plan of a
 GitHub change is still the Deploy plan on `main`.
 
@@ -64,11 +63,11 @@ Administration, which both Apps hold.
 Before [#222](https://github.com/matabar/matabar/issues/222) it was a
 `restapi_object` of the `Mastercard/restapi` provider (`PUT`
 `/repos/matabar/matabar/private-vulnerability-reporting`). A `removed` block
-with `destroy = false` takes that object out of state without its `DELETE`, so
-the switch never turns the setting off. The provider, its lock entry, its
-generated provider block and `REST_API_BEARER` stay until Deploy has applied
-that block, because the state names the provider until then; a later pull
-request removes them ([#470](https://github.com/matabar/matabar/issues/470)).
+with `destroy = false` took that object out of state without its `DELETE`, so
+the switch never turned the setting off. Deploy applied it, and
+[#470](https://github.com/matabar/matabar/issues/470) then removed the provider,
+its lock entry, its generated provider block, `REST_API_BEARER` and the
+`removed` block.
 
 Not managed by the provider (checked on `integrations/github` 6.13.0), so
 recorded here instead: secret scanning non-provider patterns (off; the argument
@@ -146,9 +145,7 @@ of `integrations/terraform-provider-github`
 `github_repository_private_vulnerability_reporting`, which no
 `integrations/github` release has yet: the resource is added and released on the
 fork, this repository installs that release, and the unit uses it
-([#222](https://github.com/matabar/matabar/issues/222)); the `restapi` provider
-above goes away once that is applied
-([#470](https://github.com/matabar/matabar/issues/470)). Once a release of
+([#222](https://github.com/matabar/matabar/issues/222)). Once a release of
 `integrations/github` ships the resource, this repository goes back to upstream
 and the fork goes away again
 ([#403](https://github.com/matabar/matabar/issues/403)).
@@ -264,24 +261,16 @@ registry. The fork module (`infra/modules/github/fork`) keeps
   platforms (Linux on ARM, Intel Macs) are not pinned: `init` there fails until
   a pull request adds their zips to the pin and the lock.
 
-The state of the unit still names `integrations/github` for its resources, and
-OpenTofu installs every provider the state names. So `versions.tf` keeps
-`integrations/github` 6.13.0 as a second required provider (`github-upstream`,
-which no resource or provider block uses) and the lock file keeps its hashes,
-and `init` in a plan installs exactly that release. A lock entry alone is not
-enough: `init -lockfile=readonly` in `infra:validate` refuses an entry the
-configuration does not require. The fork's release is built from upstream after
-6.13.0, so it is a newer provider, not only a new address: for the resources the
-unit uses, its schema differs from 6.13.0 only in descriptions and in `etag`
-becoming computed-only, with the same schema versions. Because Deploy applies
-changes without approval, the owner plans this unit with a new pin before its
-pull request merges (below) and the pull request shows the result
+The unit's state names only `matabar/github`: the apply of
+[#222](https://github.com/matabar/matabar/issues/222) rewrote the resources from
+`integrations/github`, and [#470](https://github.com/matabar/matabar/issues/470)
+removed the second required provider (`github-upstream`) and its lock entry. The
+fork's release is built from upstream after 6.13.0, so it is a newer provider,
+not only a new address. Because Deploy applies changes without approval, the
+owner plans this unit with a new pin before its pull request merges (below) and
+the pull request shows the result
 ([#446](https://github.com/matabar/matabar/pull/446) did this for
-`v6.14.0-pvr.2`). Deploy applies only a plan with changes, so the state keeps
-the old address until the first apply of the unit with a change (for example
-[#222](https://github.com/matabar/matabar/issues/222)) rewrites it to
-`matabar/github`; once the state no longer names `integrations/github`, a pull
-request removes `github-upstream` and its lock entry.
+`v6.14.0-pvr.2`).
 
 **Bumping the release** is one pull request: replace the lines in
 `infra/provider-mirror.sha256` with the new release's zips and their SHA-256
