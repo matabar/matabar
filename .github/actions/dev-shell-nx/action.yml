@@ -1,7 +1,8 @@
 name: Set up dev shell and Nx
 description: >-
   Loads the flake dev shell (flake.nix, flake.lock) through the dev-shell
-  composite, installs Nx from the lockfile and sets
+  composite, checks nx.json with check-nx-config.sh, installs Nx from the
+  lockfile and sets
   NX_BASE and NX_HEAD for `nx affected` (unless set_shas is false). Run
   actions/checkout with fetch-depth: 0 first. Callers that set shas need
   `actions: read`.
@@ -20,6 +21,13 @@ runs:
     # that uses a tool.
     - name: Load dev shell
       uses: ./.github/actions/dev-shell
+    # Guards Nx's own configuration before Nx is installed or called, in
+    # every job that runs Nx, the credentialed ones included
+    # (docs/infrastructure/plan-deploy-drift.md, "Nx in credentialed jobs").
+    # jq comes from the dev shell.
+    - name: Require a plugin-free nx.json
+      shell: bash
+      run: .github/scripts/check-nx-config.sh
     - name: Install Nx
       shell: bash
       run: bun install --frozen-lockfile --ignore-scripts

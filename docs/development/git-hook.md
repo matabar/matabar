@@ -3,14 +3,14 @@
 Five optional hooks, run by [Lefthook](https://lefthook.dev) (pinned in
 `package.json` and `bun.lock`, configured in `lefthook.yml`). `commit-msg`
 checks the commit message against the conventions
-(`.github/scripts/check-commit-message.sh`, the same script as the `title` job).
-It lets Git's own subjects through (`Merge ...`, `Revert "..."`, `fixup!`), so
-update a branch with `git merge --no-edit origin/main` and keep the subject Git
-writes; a hand-written `merge: ...` subject is rejected, since `merge` is not a
-Conventional Commits type. `pre-push` checks the branch name against
-[Conventional Branch](https://conventionalbranch.org/)
-(`.github/scripts/check-branch-name.sh`, the same script as the `branch` job; it
-has no author, so the hook passes `--local`, which lets `dependabot/...`
+(`.github/scripts/check-commit-message.sh`, the same script as the `conventions`
+job). It lets Git's own subjects through (`Merge ...`, `Revert "..."`,
+`fixup!`), so update a branch with `git merge --no-edit origin/main` and keep
+the subject Git writes; a hand-written `merge: ...` subject is rejected, since
+`merge` is not a Conventional Commits type. `pre-push` checks the branch name
+against [Conventional Branch](https://conventionalbranch.org/)
+(`.github/scripts/check-branch-name.sh`, the same script as the `conventions`
+job; it has no author, so the hook passes `--local`, which lets `dependabot/...`
 branches through so an agent can push a fix onto one; CI still passes them only
 when Dependabot is the author). Both are plain bash and need no dev shell.
 `pre-commit` refuses commits on `main` and formats (through
@@ -61,6 +61,6 @@ and the reflog recover it. Run it by hand any time:
 
 Claude Code sessions also run three hooks from `.claude/settings.json` (see
 [AI agent conventions](ai-agents.md)). Nothing else is enforced locally. The
-hooks are feedback; CI decides: the `title` job checks the pull request title
-(the commit subject on `main`), the `branch` job the branch name, and `validate`
-runs on every pull request.
+hooks are feedback; CI decides: the `conventions` job checks the pull request
+title (the commit subject on `main`) and the branch name, and `validate` runs on
+every pull request.

@@ -10,7 +10,7 @@
    (all tools are on the `PATH` for every project; `flake.lock` pins them).
    `check` and `check:all` need no change. Give it a README, and add a commit
    scope (its directory name) to `AGENTS.md` and to the `scopes` input of the
-   `title` job in `.github/workflows/pr-checks.yml`.
+   `conventions` job in `.github/workflows/pr-checks.yml`.
 3. If it adds a task that touches the repo's files (build, deploy, format), make
    it a target too. A check target whose name the `checks` job already runs (for
    example `fmt` or `lint`) runs for the new project with no workflow change. A

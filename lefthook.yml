@@ -4,8 +4,8 @@
 # shell (a GUI git client) still formats with the pinned tools.
 # doublestar: `**/` also matches no directory, so infra/root.hcl is formatted.
 # The branch and commit checks are the conventions in AGENTS.md (Workflow &
-# Git); CI checks the branch name (`branch` job) and the pull request title
-# (`title` job) again, so a skipped hook is caught there.
+# Git); CI checks the branch name and the pull request title again
+# (`conventions` job), so a skipped hook is caught there.
 glob_matcher: doublestar
 pre-commit:
   commands:

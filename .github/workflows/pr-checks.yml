@@ -36,7 +36,9 @@ jobs:
   # Asks Nx which projects the change affects, for the plan: its `projects`
   # output decides whether `plan` runs and whether `plan-comment` comments.
   # The checks do not wait for it. Affected detection and its inputs are in
-  # nx.json and each project.json.
+  # nx.json and each project.json. `dev-shell-nx` runs the nx.json check
+  # (`check-nx-config.sh`) before it installs Nx, so a failing check fails
+  # this job and `plan`, which needs it, never starts (#468).
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -56,46 +58,6 @@ jobs:
       - name: List affected projects
         id: affected
         run: .github/scripts/nx-affected-projects.sh
-
-  # Guards the Nx configuration itself, so it does not call Nx and runs on
-  # every change. jq comes from the dev shell, without Nx.
-  nx-config:
-    name: nx-config
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Load dev shell
-        uses: ./.github/actions/dev-shell
-      - name: Require a plugin-free nx.json
-        run: .github/scripts/check-nx-config.sh
-
-  # The Conventional Branch naming rule (AGENTS.md, Workflow & Git, "Branching").
-  # Runs on every pull request without Nx or the dev shell: the script needs
-  # only bash and git. The pull request author is passed so that only
-  # Dependabot may use dependabot/ branches.
-  branch:
-    name: branch
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: .github/scripts
-      - name: Check the branch name
-        run: .github/scripts/check-branch-name.sh "$BRANCH" "$AUTHOR"
-        env:
-          BRANCH: ${{ github.head_ref }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
 
   # Every uncredentialed check target except `image`, in one job and one Nx
   # call (#457): the dev shell is set up once, instead of once per target
@@ -167,8 +129,9 @@ jobs:
     # Starts beside the checks, not after them: the plan is read-only and the
     # infra checks guard quality, not credentials, while waiting for them would
     # put the whole `checks` job on its path. A failing check still fails `ci`.
-    needs: [changes, nx-config]
-    # nx-config gates this job: nx.json must be checked before Nx runs with credentials.
+    needs: [changes]
+    # `changes` gates this job: its nx.json check must pass before Nx runs
+    # with credentials.
     # The called workflow skips its job when infra is not affected, so the
     # "plan / terragrunt" check still reports.
     if: >-
@@ -226,17 +189,19 @@ jobs:
           header: terragrunt-plan
           message: Plan log was not produced.
 
-  # Conventional Commits on the pull request title. Squash merges (the only
-  # allowed method) use it as the commit subject on main. Runs on
-  # `pull_request`, so fork pull requests get a read-only token and no secrets;
-  # the action only reads the title and needs no write permission.
-  # A second step adds the rules the action has no inputs for (length,
+  # The naming conventions, without Nx: the branch name (AGENTS.md, Workflow
+  # & Git, "Branching") and Conventional Commits on the pull request title,
+  # which squash merges (the only allowed method) use as the commit subject
+  # on main. Runs on `pull_request`, so fork pull requests get a read-only
+  # token and no secrets; the title action only reads the title and needs no
+  # write permission. It runs on every pull request, Dependabot's included,
+  # and never skips (#468).
+  # The last step adds the title rules the action has no inputs for (length,
   # imperative lowercase description, no final period; AGENTS.md, Workflow &
   # Git, "Commits") with the script the commit-msg hook runs. Dependabot
   # writes its own titles, so only the action checks them.
-  title:
-    name: title
-    if: github.event_name == 'pull_request'
+  conventions:
+    name: conventions
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -246,11 +211,18 @@ jobs:
       # The dev shell loads before the title action uses the token. The last
       # step's script runs awk from it.
       - name: Checkout
-        if: github.event.pull_request.user.login != 'dependabot[bot]'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: .github
+      # Plain bash and git, so it runs before the dev shell and for
+      # Dependabot too. The pull request author is passed so that only
+      # Dependabot may use dependabot/ branches.
+      - name: Check the branch name
+        run: .github/scripts/check-branch-name.sh "$BRANCH" "$AUTHOR"
+        env:
+          BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
       - name: Load dev shell
         if: github.event.pull_request.user.login != 'dependabot[bot]'
         uses: ./.github/actions/dev-shell
@@ -289,17 +261,16 @@ jobs:
   # ran failed or was cancelled. Skipped jobs are fine. Add new jobs to needs.
   ci:
     name: ci
-    needs: [changes, title, branch, nx-config, checks, image, plan, plan-comment]
+    needs: [changes, conventions, checks, image, plan, plan-comment]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
       # Fails when a job failed or was cancelled. Only the listed jobs may be
-      # skipped; `changes`, `branch`, `nx-config`, `checks` and `image` must
-      # run.
+      # skipped; `changes`, `conventions`, `checks` and `image` must run.
       - name: Require every job that ran to pass
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: title, plan, plan-comment
+          allowed-skips: plan, plan-comment
