@@ -22,8 +22,9 @@ terraform {
       source  = "integrations/github"
       version = "6.13.0"
     }
-    # Only for private vulnerability reporting, which no integrations/github
-    # release manages yet (#202). Remove it when the official resource ships.
+    # Manages no resource any more. The state still holds the restapi_object of
+    # private vulnerability reporting (#202) until an apply of the removed
+    # block in main.tf forgets it (#222); remove it after that (#470).
     restapi = {
       source  = "Mastercard/restapi"
       version = "3.0.0"
