@@ -214,14 +214,14 @@ jobs:
       # cut at the size limit. The comment is updated in place by its header.
       - name: Comment on the pull request
         if: hashFiles('plan-log/plan.md') != ''
-        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+        uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c # v4.0.0
         with:
           header: terragrunt-plan
           path: plan-log/plan.md
 
       - name: Comment that no plan was produced
         if: hashFiles('plan-log/plan.md') == ''
-        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+        uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c # v4.0.0
         with:
           header: terragrunt-plan
           message: Plan log was not produced.
