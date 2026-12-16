@@ -2,12 +2,12 @@
 
 `infra/live/prod/github/repos` uses the GitHub provider built from the fork,
 `matabar/github` (installed from a checked mirror, see
-[Installing the fork's provider](#installing-the-forks-provider)), and
-`Mastercard/restapi` for one setting, below. The token is the `GITHUB_TOKEN`
-environment variable. In CI it is an installation token of one of two GitHub
-Apps, minted for this repository only: the plan App for the drift and Deploy
-plans (pull request and branch plans get no GitHub token and leave this unit
-out), the apply App for the Deploy apply (see GitHub Apps in
+[Installing the fork's provider](#installing-the-forks-provider)), and still
+requires `Mastercard/restapi` until the switch below is applied. The token is
+the `GITHUB_TOKEN` environment variable. In CI it is an installation token of
+one of two GitHub Apps, minted for this repository only: the plan App for the
+drift and Deploy plans (pull request and branch plans get no GitHub token and
+leave this unit out), the apply App for the Deploy apply (see GitHub Apps in
 [Outside code](outside-code.md)). An App token cannot create a repository under
 a personal account; none is needed, since the unit imports the one that holds
 this code. The token is not a Terraform variable and is not written to state.
@@ -53,21 +53,21 @@ Private vulnerability reporting is on
 the site's `security.txt`
 ([#194](https://github.com/matabar/matabar/issues/194)), which names no mailbox.
 No `integrations/github` release manages it (6.13.0 has no argument or resource
-for it), and the fork's release that the unit installs adds the resource but the
-module does not use it yet, so a `restapi_object` of the `Mastercard/restapi`
-provider (pinned to 3.0.0, used for nothing else) sets it through the REST API:
-`PUT` `/repos/matabar/matabar/private-vulnerability-reporting` turns it on,
-`GET` reads `{"enabled": ...}`, so the drift plan shows a change if it is turned
-off by hand, and `DELETE` turns it off on destroy. The unit's generated provider
-block points the provider at `https://api.github.com` only, and Terragrunt hands
-it the same `GITHUB_TOKEN` as `REST_API_BEARER`, for OpenTofu commands only, so
-the token is still not a Terraform variable and is not written to state or a
-plan. It needs no App permission beyond Administration, which both Apps hold.
-When a provider release ships
-`github_repository_private_vulnerability_reporting`
-([integrations/terraform-provider-github#2969](https://github.com/integrations/terraform-provider-github/pull/2969)),
-the setting moves to it and the `restapi` provider is removed
-([#222](https://github.com/matabar/matabar/issues/222)).
+for it), so the unit uses the fork's
+`github_repository_private_vulnerability_reporting` with `enabled = true`,
+adopted with an `import` block whose id is the repository name
+([#222](https://github.com/matabar/matabar/issues/222)). The drift plan shows a
+change if it is turned off by hand. `prevent_destroy` guards it, because
+destroying the resource turns the setting off. It needs no App permission beyond
+Administration, which both Apps hold.
+
+Until then it was a `restapi_object` of the `Mastercard/restapi` provider (`PUT`
+`/repos/matabar/matabar/private-vulnerability-reporting`). A `removed` block
+with `destroy = false` takes that object out of state without its `DELETE`, so
+the switch never turns the setting off. The provider, its lock entry, its
+generated provider block and `REST_API_BEARER` stay until Deploy has applied
+that block, because the state names the provider until then; a later pull
+request removes them ([#470](https://github.com/matabar/matabar/issues/470)).
 
 Not managed by the provider (checked on `integrations/github` 6.13.0), so
 recorded here instead: secret scanning non-provider patterns (off; the argument
@@ -144,10 +144,12 @@ of `integrations/terraform-provider-github`
 ([#399](https://github.com/matabar/matabar/issues/399)). It exists to carry
 `github_repository_private_vulnerability_reporting`, which no
 `integrations/github` release has yet: the resource is added and released on the
-fork, this repository installs that release, and the `restapi` provider above
-goes away ([#222](https://github.com/matabar/matabar/issues/222)). Once a
-release of `integrations/github` ships the resource, this repository goes back
-to upstream and the fork goes away again
+fork, this repository installs that release, and the unit uses it
+([#222](https://github.com/matabar/matabar/issues/222)); the `restapi` provider
+above goes away once that is applied
+([#470](https://github.com/matabar/matabar/issues/470)). Once a release of
+`integrations/github` ships the resource, this repository goes back to upstream
+and the fork goes away again
 ([#403](https://github.com/matabar/matabar/issues/403)).
 
 Nothing is sent to `integrations/terraform-provider-github`: no pull request,

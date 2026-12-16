@@ -47,9 +47,10 @@ generate "imports" {
 # Token comes from GITHUB_TOKEN in the environment (in CI a GitHub App
 # installation token; locally the owner's `gh auth token`). It is not a
 # Terraform variable, so it is not stored in state or in a plan. The restapi
-# provider (private vulnerability reporting only, #202) reads the same token
-# from REST_API_BEARER, set below for OpenTofu only, and talks to the GitHub
-# REST API alone.
+# provider reads the same token from REST_API_BEARER, set below for OpenTofu
+# only, and talks to the GitHub REST API alone. It manages nothing any more: it
+# stays until the removed block of its restapi_object (#222) is applied, then
+# #470 removes it with REST_API_BEARER.
 generate "github_provider" {
   path      = "provider.tf"
   if_exists = "overwrite_terragrunt"
