@@ -75,14 +75,17 @@ generate "github_provider" {
 # registry as before. The module's .terraform.lock.hcl holds the fork's h1:
 # hashes, so init refuses any other zip. No dev_overrides: they skip the lock
 # file. OpenTofu reads this file through TF_CLI_CONFIG_FILE, set below for the
-# commands that install providers.
+# commands that install providers. The mirror directory comes from
+# PROVIDER_MIRROR_DIR when it is set: a Git-filtered run executes the unit in a
+# temporary worktree of HEAD, where get_repo_root() has no mirror, so
+# terragrunt-ci.sh sets it to the checkout's mirror (#462).
 generate "cli_config" {
   path      = "provider-installation.tfrc"
   if_exists = "overwrite_terragrunt"
   contents  = <<-EOF
     provider_installation {
       filesystem_mirror {
-        path    = "${get_repo_root()}/infra/.provider-mirror"
+        path    = "${get_env("PROVIDER_MIRROR_DIR", "${get_repo_root()}/infra/.provider-mirror")}"
         include = ["registry.opentofu.org/matabar/github"]
       }
       direct {

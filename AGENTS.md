@@ -48,10 +48,11 @@ project and the rest of the commands are in
   download the `google` ruleset plugin from the GitHub API (403), so
   `infra:tflint` fails before linting (#251). It runs every other target
   locally, states in the Verification section which of the two was not run
-  locally and why, and links the green `image` or `tflint` job of the pull
-  request's `ci` run for the exact head instead. No CA is added to the
-  Dockerfile or the published image, and neither target is weakened or skipped
-  in CI; CI stays the arbiter. The exception covers `image` and `tflint` only.
+  locally and why, and links the green `image` job, or for `tflint` the green
+  `checks` job, of the pull request's `ci` run for the exact head instead. No CA
+  is added to the Dockerfile or the published image, and neither target is
+  weakened or skipped in CI; CI stays the arbiter. The exception covers `image`
+  and `tflint` only.
 - When a check or test fails, fix the code, not the test: never weaken, skip or
   delete a test, check or rule to make it pass. Change a test only when the
   intended behaviour changed, and say so in the plan.
@@ -101,6 +102,11 @@ mistake made twice is added here in the same pull request that fixes it):
 - Docs and comments said to run `infra:tg` "from `infra/`" or "from this
   directory" (#405): run it from the repository root like every Nx target; only
   its `--working-dir` path is relative to `infra/`.
+- A unit built a path to a gitignored file from `get_repo_root()`, and Deploy
+  failed (#462): Git-filtered runs execute units in a temporary worktree of
+  `HEAD` that has no gitignored files, so take such a path from an environment
+  variable that `terragrunt-ci.sh` sets to the checkout, as the provider mirror
+  does (`docs/infrastructure/github-repositories.md`).
 - `gh pr view`, `gh pr checks` and `gh issue` fail with GraphQL 403 in Claude
   Code sessions, so a subagent or session that reads a pull request with them
   stops early: read the pull request and its head through REST,
@@ -152,8 +158,8 @@ files are never read or committed, and what stays out of a public repository.
   `docs/development/adding-a-project.md`). Boundaries between tags are enforced
   by the `@nx/enforce-module-boundaries` ESLint rule in the root
   `eslint.config.mjs` (`@nx/eslint-plugin`, pinned in `bun.lock`; it needs no
-  `nx.json` plugin), so the existing `lint` targets and the `lint` job fail on a
-  violation: `type:app` may depend on `type:package`; `type:package` only on
+  `nx.json` plugin), so the existing `lint` targets and the `checks` job fail on
+  a violation: `type:app` may depend on `type:package`; `type:package` only on
   `type:package`; `type:infra` and `type:repo` on none. The rule covers JS/TS
   imports only (the licensed Conformance plugin is not used). Inside a project,
   import its own files relatively, never through its package name. Terragrunt
