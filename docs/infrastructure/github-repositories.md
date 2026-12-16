@@ -61,7 +61,8 @@ change if it is turned off by hand. `prevent_destroy` guards it, because
 destroying the resource turns the setting off. It needs no App permission beyond
 Administration, which both Apps hold.
 
-Until then it was a `restapi_object` of the `Mastercard/restapi` provider (`PUT`
+Before [#222](https://github.com/matabar/matabar/issues/222) it was a
+`restapi_object` of the `Mastercard/restapi` provider (`PUT`
 `/repos/matabar/matabar/private-vulnerability-reporting`). A `removed` block
 with `destroy = false` takes that object out of state without its `DELETE`, so
 the switch never turns the setting off. The provider, its lock entry, its

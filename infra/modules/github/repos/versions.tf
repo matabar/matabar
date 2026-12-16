@@ -22,7 +22,7 @@ terraform {
       source  = "integrations/github"
       version = "6.13.0"
     }
-    # Configures nothing in use. The state still holds the restapi_object of
+    # Manages no resource any more. The state still holds the restapi_object of
     # private vulnerability reporting (#202) until an apply of the removed
     # block in main.tf forgets it (#222); remove it after that (#470).
     restapi = {
