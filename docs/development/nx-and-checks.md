@@ -96,21 +96,25 @@ cancelled: a re-run keeps its run's old check suite, while `protect-main` reads
 `ci` from the newest suite on the head, so a re-run that cancelled a newer run
 would leave that run's failed `ci` in force however the re-run ended (#422). To
 clear a failed `ci` on a head, re-run the newest `PR checks` run for that head.
-`plan / terragrunt` starts once `changes` and `nx-config` pass, beside `checks`
-rather than after the infra checks, because it is read-only and on the critical
-path. A final `ci` job always runs (`re-actors/alls-green`). It fails when any
-job that ran failed or was cancelled, or when a job that is not in its
-`allowed-skips` was skipped, and passes when the listed jobs were skipped. Every
-job goes in the `needs` of `ci`, and in `allowed-skips` only if it may skip;
-`changes`, `branch`, `nx-config`, `checks` and `image` must run, so they are not
-there. `ci` is the only required status check of the `protect-main` ruleset
-(`required_checks`); never add an individual job name there. Two jobs check the
-conventions without Nx: `title` (the pull request title, see AGENTS.md,
-"Commits") and `branch` (the branch name, AGENTS.md, "Branching"). The
-`nx-config` job runs `check-nx-config.sh` (see
+`plan / terragrunt` starts once `changes` passes, beside `checks` rather than
+after the infra checks, because it is read-only and on the critical path. A
+final `ci` job always runs (`re-actors/alls-green`). It fails when any job that
+ran failed or was cancelled, or when a job that is not in its `allowed-skips`
+was skipped, and passes when the listed jobs were skipped. Every job goes in the
+`needs` of `ci`, and in `allowed-skips` only if it may skip; `changes`,
+`conventions`, `checks` and `image` must run, so they are not there. `ci` is the
+only required status check of the `protect-main` ruleset (`required_checks`);
+never add an individual job name there. The `conventions` job checks the naming
+conventions without Nx, on every pull request, Dependabot's included: the branch
+name (AGENTS.md, "Branching") and the pull request title (AGENTS.md, "Commits").
+The `dev-shell-nx` composite runs `check-nx-config.sh` before it installs Nx
+(see
 [Nx in credentialed jobs](../infrastructure/plan-deploy-drift.md#nx-in-credentialed-jobs),
-rule 5). Only `plan-comment` may write to the pull request, and fork pull
-requests get no cloud credentials (the `plan` job condition stays).
+rule 5), so in `changes` a failing check fails the job and keeps `plan` from
+starting. Both were jobs of their own until #468; they now ride on jobs that
+already load the dev shell, so a run has two jobs fewer. Only `plan-comment` may
+write to the pull request, and fork pull requests get no cloud credentials (the
+`plan` job condition stays).
 
 **Every task through Nx.** Checks, plan, apply, formatting, manual Terragrunt
 and the site build are Nx targets. Plan and apply run in jobs that hold cloud
@@ -118,9 +122,9 @@ credentials, so those jobs follow
 [Nx in credentialed jobs](../infrastructure/plan-deploy-drift.md#nx-in-credentialed-jobs):
 install Nx and fill the provider mirror (`nx run infra:provider-mirror`) before
 authentication, run one `nx run infra:<mode>` after it, no
-`affected`/`show`/`graph`, no Nx Cloud, daemon, cache or dotenv loading, and an
-`nx-config` job that rejects `plugins` in `nx.json`. The few tasks that stay
-outside Nx are listed under [Outside Nx](#outside-nx).
+`affected`/`show`/`graph`, no Nx Cloud, daemon, cache or dotenv loading, and the
+`check-nx-config.sh` step of `dev-shell-nx` that rejects `plugins` in `nx.json`.
+The few tasks that stay outside Nx are listed under [Outside Nx](#outside-nx).
 
 Adding or changing a workflow, job or CI script: the Claude Code skill
 [`ci-workflow`](../../.agents/skills/ci-workflow/SKILL.md) walks the rules under
@@ -165,26 +169,27 @@ These hold for every workflow, job, composite action and CI script under
   loads the dev shell: the only tools a job may take from the runner without it
   are bash, git and coreutils (what a host has without the dev shell, as
   locally). A job that only runs published actions (`plan-comment`, `ci`,
-  `deploy-home`) or plain bash and git (`branch`, and `base` in `deploy.yml`,
-  which also runs `deploy-changes.sh`) loads nothing. The
+  `deploy-home`) or plain bash and git (`base` in `deploy.yml`, which also runs
+  `deploy-changes.sh`) loads nothing; `conventions` runs the branch check before
+  it loads the dev shell, and loads none for Dependabot. The
   `.github/actions/dev-shell` composite is the one way to load it: it installs
   Nix, loads the dev shell from its environment file
   ([CI dev shell](#ci-dev-shell)) and drops the Nix access token. The job token
   reaches only the Nix installer, for Nix's own downloads, and is dropped before
   any repository step or credential uses a token. Jobs that need no Nx call it
-  directly (`nx-config`, `title`, the `issue` job of `drift.yml`, the `report`
-  job of `deploy.yml`, `cleanup` in `branch-cleanup.yml`, `warm` in
+  directly (`conventions`, the `issue` job of `drift.yml`, the `report` job of
+  `deploy.yml`, `cleanup` in `branch-cleanup.yml`, `warm` in
   `dev-shell-cache.yml`); the `.github/actions/dev-shell-nx` composite calls it,
-  then runs `bun install --frozen-lockfile --ignore-scripts` and, unless
-  `set_shas` is `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`.
-  There is no Nix store cache anywhere; the one cache is the dev shell's
-  environment file ([CI dev shell](#ci-dev-shell)). Nx always runs as
-  `bun --bun nx`, because the `#!/usr/bin/env node` shebang would otherwise pick
-  the `node` preinstalled on runners and developer machines; `--bun` works from
-  any directory (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in
-  `pr-checks.yml` is a safety net only. The `oven/bun` tag in
-  `apps/home/Dockerfile` follows the dev shell's Bun by hand
-  ([home docs](../apps/home.md#checks)).
+  then runs the `nx.json` check `check-nx-config.sh`, then
+  `bun install --frozen-lockfile --ignore-scripts` and, unless `set_shas` is
+  `"false"`, sets the Nx base and head with `nrwl/nx-set-shas`. There is no Nix
+  store cache anywhere; the one cache is the dev shell's environment file
+  ([CI dev shell](#ci-dev-shell)). Nx always runs as `bun --bun nx`, because the
+  `#!/usr/bin/env node` shebang would otherwise pick the `node` preinstalled on
+  runners and developer machines; `--bun` works from any directory
+  (`bunfig.toml` does not), and `BUN_OPTIONS: "--bun"` in `pr-checks.yml` is a
+  safety net only. The `oven/bun` tag in `apps/home/Dockerfile` follows the dev
+  shell's Bun by hand ([home docs](../apps/home.md#checks)).
 
 ## Outside Nx
 
@@ -192,8 +197,8 @@ Every task on the repository's own files is an Nx target, so CI and the local
 checks share one definition. This is the complete list of what stays outside Nx,
 with the reason for each; a new script or step outside Nx is added here.
 
-- Published actions, including `plan-comment`, the drift issue steps, `title`
-  and `ci`.
+- Published actions, including `plan-comment`, the drift issue steps, the title
+  action in `conventions` and `ci`.
 - Install and bootstrap of the toolchain (`cachix/install-nix-action`,
   `dev-shell-env.sh`, `load-dev-shell-env.sh`, `bun install`, the `dev-shell`
   and `dev-shell-nx` composites), since Nx is installed by it.
@@ -214,15 +219,16 @@ with the reason for each; a new script or step outside Nx is added here.
 - The glue script `nix-drop-access-token.sh`: it removes the job token that
   `cachix/install-nix-action` writes into the Nix configuration, once the dev
   shell is realised, and fails if the configuration is missing.
-- The `nx.json` config check `check-nx-config.sh` (the `nx-config` job): it
-  guards Nx's own configuration, so it must not run Nx.
+- The `nx.json` config check `check-nx-config.sh` (a step of the `dev-shell-nx`
+  composite, before Nx is installed): it guards Nx's own configuration, so it
+  must not run Nx.
 - The Lefthook hooks (`lefthook.yml`): in `pre-commit` the
   refuse-commits-on-`main` guard and `format-staged.sh`, which skips unsafe
   paths and then calls `infra:fmt-fix`; in `commit-msg`
   `check-commit-message.sh`; in `pre-push` `check-branch-name.sh`.
-- The convention scripts `check-branch-name.sh` (also the `branch` job) and
-  `check-commit-message.sh` (also the `title` job): plain bash, so they run
-  without Nx (the `title` job loads the dev shell for the text tools that
+- The convention scripts `check-branch-name.sh` and `check-commit-message.sh`
+  (also the `conventions` job): plain bash, so they run without Nx (the
+  `conventions` job loads the dev shell for the text tools that
   `check-commit-message.sh` runs).
 - The hook launcher `dev-shell.sh`: it runs the pre-commit formatter and the
   Claude Code hooks with the dev shell's tools when they start outside it,

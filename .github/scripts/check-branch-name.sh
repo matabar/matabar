@@ -22,7 +22,7 @@
 #   --local  the local pre-push hook: a `dependabot/...` branch passes.
 #   branch   defaults to the current branch; a detached HEAD passes.
 #   author   the pull request author (CI only).
-# Run by the `branch` job in pr-checks.yml and the Lefthook pre-push hook.
+# Run by the `conventions` job in pr-checks.yml and the Lefthook pre-push hook.
 
 set -euo pipefail
 # Keep `set -e` inside command substitutions (ShellCheck SC2311). These run from
