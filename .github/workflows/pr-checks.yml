@@ -195,7 +195,8 @@ jobs:
   # on main. Runs on `pull_request`, so fork pull requests get a read-only
   # token and no secrets; the title action only reads the title and needs no
   # write permission. It runs on every pull request, Dependabot's included,
-  # and never skips (#468).
+  # and never skips (#468). The title steps run after a failed branch check
+  # too (`!cancelled()`), so one run reports both, as the two jobs did.
   # The last step adds the title rules the action has no inputs for (length,
   # imperative lowercase description, no final period; AGENTS.md, Workflow &
   # Git, "Commits") with the script the commit-msg hook runs. Dependabot
@@ -224,9 +225,10 @@ jobs:
           BRANCH: ${{ github.head_ref }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
       - name: Load dev shell
-        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        if: ${{ !cancelled() && github.event.pull_request.user.login != 'dependabot[bot]' }}
         uses: ./.github/actions/dev-shell
       - name: Check the pull request title
+        if: ${{ !cancelled() }}
         uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -252,7 +254,7 @@ jobs:
             repo
           requireScope: false
       - name: Check the title's length and wording
-        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        if: ${{ !cancelled() && github.event.pull_request.user.login != 'dependabot[bot]' }}
         run: .github/scripts/check-commit-message.sh --title "$TITLE"
         env:
           TITLE: ${{ github.event.pull_request.title }}
