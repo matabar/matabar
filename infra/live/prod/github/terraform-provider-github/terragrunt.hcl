@@ -56,7 +56,7 @@ inputs = {
   # Check is the aggregate job of the fork's CI workflow: it needs
   # Continuous Integration, Documentation and Strict linting of new code, runs
   # with if: always() on every pull request, and fails when any of them failed
-  # or was cancelled. Requiring the three jobs by name too would add nothing,
-  # and Strict linting of new code is skipped outside pull requests (#486).
+  # or was cancelled, so requiring the three jobs by name too would add
+  # nothing (#486).
   required_checks = ["Check"]
 }
