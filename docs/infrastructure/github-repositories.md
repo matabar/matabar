@@ -167,6 +167,17 @@ What the unit sets on the fork:
 - A `protect-main` ruleset on the default branch: a pull request is required
   (merge or rebase), and the branch cannot be deleted or force-pushed. Bringing
   `main` up to date with upstream also goes through a pull request.
+- The same ruleset requires the `Check` status check with the strict policy
+  ([#486](https://github.com/matabar/matabar/issues/486)): a pull request merges
+  only when its branch is up to date with `main` and `Check` is green on its
+  head. `Check` is the aggregate job of the fork's CI workflow; it needs
+  `Continuous Integration`, `Documentation` and `Strict linting of new code`,
+  always runs, and fails when any of them failed or was cancelled, so it is the
+  one required check (the strict lint job is skipped outside pull requests,
+  which only `Check` accounts for). A fork pull request that falls behind `main`
+  is updated (GitHub's "Update branch", a merge commit) before it merges. If the
+  fork's CI workflow renames or drops `Check`, the unit's `required_checks`
+  changes in the same step, or no fork pull request can merge.
 - `prevent_destroy` on the repository, since it holds work that exists nowhere
   else until it is released.
 

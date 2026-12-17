@@ -23,3 +23,13 @@ variable "allowed_merge_methods" {
     error_message = "allowed_merge_methods must list merge, rebase or both; squash would rewrite the authors' commits."
   }
 }
+
+variable "required_checks" {
+  type        = list(string)
+  description = "Status check contexts required, on a branch up to date with the default branch, before a pull request merges. Example: Check, the aggregate job of the fork's CI workflow."
+
+  validation {
+    condition     = length(var.required_checks) > 0
+    error_message = "required_checks must name at least one check, or the strict policy has nothing to require."
+  }
+}
