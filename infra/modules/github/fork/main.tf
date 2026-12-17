@@ -77,5 +77,19 @@ resource "github_repository_ruleset" "main" {
       dismiss_stale_reviews_on_push   = true
       allowed_merge_methods           = var.allowed_merge_methods
     }
+
+    # Strict: a pull request whose branch is behind main cannot merge until it
+    # is updated, so the required checks ran on what would merge (#486).
+    required_status_checks {
+      strict_required_status_checks_policy = true
+      do_not_enforce_on_create             = true
+
+      dynamic "required_check" {
+        for_each = toset(var.required_checks)
+        content {
+          context = required_check.value
+        }
+      }
+    }
   }
 }

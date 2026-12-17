@@ -52,4 +52,11 @@ inputs = {
   source_owner = "integrations"
   source_repo  = "terraform-provider-github"
   description  = "Fork of integrations/terraform-provider-github for matabar/matabar, until a release ships private vulnerability reporting"
+
+  # Check is the aggregate job of the fork's CI workflow: it needs
+  # Continuous Integration, Documentation and Strict linting of new code, runs
+  # with if: always() on every pull request, and fails when any of them failed
+  # or was cancelled, so requiring the three jobs by name too would add
+  # nothing (#486).
+  required_checks = ["Check"]
 }
