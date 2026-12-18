@@ -287,22 +287,27 @@ the pull request shows the result
 
 **Bumping the release** is one pull request: replace the lines in
 `infra/provider-mirror.sha256` with the new release's zips and their SHA-256
-values, change the version in `versions.tf`, delete the module's
-`.terraform.lock.hcl` (`tofu providers lock` refuses a locked older version),
-run `bun --bun nx run infra:provider-lock`, and commit the new lock file. The
-pull request shows the `gh attestation verify` output of each new zip
+values, change the version in `versions.tf`, run
+`bun --bun nx run infra:provider-lock`, and commit the new lock file. The target
+(`.github/scripts/provider-lock.sh`) drops the provider's old entry from the
+module's `.terraform.lock.hcl` before it locks again, because
+`tofu providers lock` refuses a locked older version, and restores the file if
+locking fails ([#489](https://github.com/matabar/matabar/issues/489)). The pull
+request shows the `gh attestation verify` output of each new zip
 (`--repo matabar/terraform-provider-github`) and the `SHA256SUMS` check. A cloud
 session cannot run `gh attestation verify` (Sigstore's TUF hosts are not
 reachable), so the owner runs it. Dependabot ignores `matabar/github`.
 
 Before such a pull request merges, the owner plans the unit on its branch (from
 the repository root, with the owner's `gh` login and state access; a plan is not
-gated) and the pull request shows the result in its Proof. Delete the unit's
-`.terragrunt-cache` and its gitignored lock copy,
-`infra/live/prod/github/repos/.terraform.lock.hcl`, first: a copy left by an
-earlier run still pins the old version, and `init` reads it before the module's
-lock and fails. The same applies on any machine that ran the unit before the
-bump.
+gated) and the pull request shows the result in its Proof. Nothing needs
+deleting first: `infra:tg` depends on `infra:remove-unit-locks`, which deletes
+the gitignored lock copy an earlier run left in the unit directory
+(`infra/live/prod/github/repos/.terraform.lock.hcl`, which would pin the old
+version), and Terragrunt replaces the lock in the unit's `.terragrunt-cache`
+because the module changed
+([Nx and pull request checks](../development/nx-and-checks.md), "Provider lock
+files").
 
 ```bash
 GITHUB_TOKEN="$(gh auth token)" bun --bun nx run infra:tg -- --working-dir live/prod/github/repos plan

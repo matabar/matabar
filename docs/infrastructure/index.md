@@ -20,8 +20,10 @@ repositories, including the private archive, have been deleted.
 
 ## Directory structure
 
-- `infra/root.hcl`: Root configuration. Generates the remote state backend
-  (GCS).
+- `infra/root.hcl`: Root configuration. Generates the remote state backend (GCS)
+  and keeps Terragrunt from copying a module's lock file into the unit directory
+  ([Nx and pull request checks](../development/nx-and-checks.md), "Provider lock
+  files").
 - `infra/provider-mirror.sha256`: the SHA-256 pins of the fork's provider zips,
   installed from `infra/.provider-mirror/` (gitignored; see
   [GitHub repositories](github-repositories.md#installing-the-forks-provider)).
