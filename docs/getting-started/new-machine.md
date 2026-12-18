@@ -42,7 +42,8 @@ stale `core.hooksPath` in the clone's `.git/config`
 shell once on a clone that was set up before.
 
 The hooks keep their own copy of the shell's environment in `.dev-shell/`
-(gitignored, a Nix GC root, so `nix-collect-garbage` keeps it). After a fresh
-clone or a `flake.lock` bump, they build it in the background on their first
-call; until the first build ends, the approval gate blocks `Bash` calls with a
-message to retry ([Hooks](../development/ai-agents.md#hooks), "Launcher").
+(gitignored, a Nix GC root, so `nix-collect-garbage` keeps it), built in the
+background on their first call. Only the first build in a clone blocks: until it
+ends, the approval gate blocks `Bash` calls with a message to retry. After a
+`flake.lock` bump the hooks keep the previous tools until the rebuild ends
+([Hooks](../development/ai-agents.md#hooks), "Launcher").

@@ -19,8 +19,11 @@
 # longer than a Claude Code hook may run, and a hook that is killed mid-build
 # would abort it and start over on the next call, forever (#503). So the build
 # runs in the background, in its own process group with its output in
-# .dev-shell/build.log, and outlives the hook that started it; one build runs
-# at a time. While it runs, a call runs on the previous build if there is one
+# .dev-shell/build.log, and outlives the hook that started it. A lock keeps
+# it to one build at a time; two can still overlap when launchers clear a dead
+# build's lock together, and each build is written to be safe alongside
+# another (its own temporary file; only older profile generations are
+# dropped). While it runs, a call runs on the previous build if there is one
 # (stale tools for a few minutes after a flake.lock bump); with none, it waits
 # up to COLD_WAIT_TENTHS tenths of a second and then fails with a message to
 # retry: exit 1, or 2 with --block (a PreToolUse hook's blocking exit, so the
@@ -92,23 +95,32 @@ build_running() {
 
 # Builds the dev shell into the state directory and releases the lock. Runs
 # in the background, so it reports only to the build log (its stdout).
-# Globals: build_lock (set here: the EXIT trap runs after the locals are gone)
+# Globals: build_lock, build_env (set here: the EXIT trap runs after the
+#   locals are gone)
 # Arguments: the checkout root, the state directory, the fingerprint
 # Outputs: progress and errors on stdout and stderr
 build() {
-  local root="$1" state="$2" print="$3" current="" link=""
+  local root="$1" state="$2" print="$3" current="" number="" link=""
   build_lock="${state}/build.lock"
-  trap 'rm -rf -- "${build_lock}"' EXIT
+  build_env="$(mktemp "${state}/env.sh.XXXXXX")"
+  trap 'rm -rf -- "${build_lock}" "${build_env}"' EXIT
   echo "dev-shell: building the dev shell of ${root}"
-  nix print-dev-env --profile "${state}/profile" "${root}" > "${state}/env.sh.new"
+  nix print-dev-env --profile "${state}/profile" "${root}" > "${build_env}"
   nix build --inputs-from "${root}" --out-link "${state}/bash" "nixpkgs#bash^out"
-  mv -f "${state}/env.sh.new" "${state}/env.sh"
+  mv -f "${build_env}" "${state}/env.sh"
   printf '%s\n' "${print}" > "${state}/fingerprint"
-  # Drop older generations of the profile, so only the current build stays
-  # a GC root.
+  # Drop the profile's older generations, so only the current build stays a
+  # GC root. Only lower numbers go: a build running alongside may have made a
+  # newer one that the profile points to.
   current="$(readlink "${state}/profile")"
+  current="${current#profile-}"
+  current="${current%-link}"
   for link in "${state}"/profile-*-link; do
-    [[ "${link##*/}" == "${current}" ]] || rm -f -- "${link}"
+    number="${link##*/profile-}"
+    number="${number%-link}"
+    if [[ "${number}" =~ ^[0-9]+$ && "${current}" =~ ^[0-9]+$ ]] && ((number < current)); then
+      rm -f -- "${link}"
+    fi
   done
   echo "dev-shell: done"
 }
