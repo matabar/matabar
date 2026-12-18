@@ -41,5 +41,8 @@ stale `core.hooksPath` in the clone's `.git/config`
 ([Git hooks](../development/git-hook.md)); after `bun install`, re-enter the
 shell once on a clone that was set up before.
 
-After a `flake.lock` bump, run `nix develop` once so the hooks find the new
-shell already built.
+The hooks keep their own copy of the shell's environment in `.dev-shell/`
+(gitignored, a Nix GC root, so `nix-collect-garbage` keeps it). After a fresh
+clone or a `flake.lock` bump, they build it in the background on their first
+call; until the first build ends, the approval gate blocks `Bash` calls with a
+message to retry ([Hooks](../development/ai-agents.md#hooks), "Launcher").
