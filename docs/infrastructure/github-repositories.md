@@ -297,7 +297,12 @@ reachable), so the owner runs it. Dependabot ignores `matabar/github`.
 
 Before such a pull request merges, the owner plans the unit on its branch (from
 the repository root, with the owner's `gh` login and state access; a plan is not
-gated) and the pull request shows the result in its Proof:
+gated) and the pull request shows the result in its Proof. Delete the unit's
+`.terragrunt-cache` and its gitignored lock copy,
+`infra/live/prod/github/repos/.terraform.lock.hcl`, first: a copy left by an
+earlier run still pins the old version, and `init` reads it before the module's
+lock and fails. The same applies on any machine that ran the unit before the
+bump.
 
 ```bash
 GITHUB_TOKEN="$(gh auth token)" bun --bun nx run infra:tg -- --working-dir live/prod/github/repos plan
