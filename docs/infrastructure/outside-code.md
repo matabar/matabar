@@ -144,9 +144,10 @@ Rebuilding the project repeats them; the drift plan cannot see them.
 
 The owner's `gh` and `gcloud` ran the same read-only inventory again on
 2026-12-18, for both repositories and the project, with the Admin Activity audit
-log since 2026-12-03. Every resource and binding found is in code, a binding
-Google manages (service agents, the legacy bucket roles), or already listed on
-this page; no person changed anything outside OpenTofu in that time. Findings:
+log since 2026-12-03. Every resource and binding found is in code, a resource or
+binding Google manages (service agents, the system Workload Identity pools, the
+legacy bucket roles), or already listed on this page, except the label below;
+the audit log shows no change by a person outside OpenTofu. Findings:
 
 - The `docs-context` label on `matabar/matabar` had been made by hand; it is now
   in `issue_labels` (see [GitHub repositories](github-repositories.md)).
