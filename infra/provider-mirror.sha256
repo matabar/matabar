@@ -6,5 +6,5 @@
 # `bun --bun nx run infra:provider-mirror` downloads each zip and fails on any
 # mismatch. Bumping it is a pull request that shows `gh attestation verify`
 # for each zip of the new release.
-8fb4707707f57c295664539bef140f846da8660c75f9e7b4a049e6ad2f2a2242  terraform-provider-github_6.14.0-pvr.3_linux_amd64.zip
-87bf7fd647c0fe8590f54b0f75679b3f3a9c4f7afc40df54980fbca23478c2d9  terraform-provider-github_6.14.0-pvr.3_darwin_arm64.zip
+a656e415d29d70b829755e0c3d4491d9710cf6f156147da05616bc1540483fc1  terraform-provider-github_6.14.0-pvr.4_linux_amd64.zip
+6e922ff5f54878a9e7714c982752d8727ce67fdfaaf29ea119b31ff860553b9b  terraform-provider-github_6.14.0-pvr.4_darwin_arm64.zip
