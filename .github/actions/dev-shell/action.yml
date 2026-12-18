@@ -14,7 +14,7 @@ runs:
     # Upstream Nix, installer checked against a sha256 pinned in the action.
     # No Nix store cache: only the small environment file below is cached.
     - name: Install Nix
-      uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
     # The environment of this exact flake, saved by a run on main. A pull
     # request run can read main's entries but never saves, and a run on main
     # reads only main's own entries, so jobs with credentials load only what
