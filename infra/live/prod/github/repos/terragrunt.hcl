@@ -125,9 +125,12 @@ inputs = {
 
   # .github/dependabot.yml applies ci, dependencies, home and infra; Dependabot
   # cannot label a pull request with a label that does not exist.
+  # docs-context marks agent docs findings; it was made by hand and adopted by
+  # the #493 inventory.
   issue_labels = {
     ci           = { color = "ededed", description = "CI and workflows" }
     dependencies = { color = "0366d6", description = "Dependency updates" }
+    docs-context = { color = "0e8a16", description = "Agent docs: context engineering findings" }
     home         = { color = "0e8a16", description = "apps/home" }
     infra        = { color = "5319e7", description = "Infrastructure (OpenTofu/Terragrunt)" }
   }

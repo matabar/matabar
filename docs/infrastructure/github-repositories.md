@@ -44,8 +44,10 @@ blocks ([#100](https://github.com/matabar/matabar/issues/100)):
 - `squash_merge_commit_message` is `COMMIT_MESSAGES` (the default, now in code).
 - Labels `ci`, `dependencies`, `home` and `infra` (`issue_labels`,
   `github_issue_label`). Dependabot only applies labels that exist, and
-  `.github/dependabot.yml` uses all four. GitHub's default labels
-  (`accessibility`, `bug` and the rest) are left unmanaged.
+  `.github/dependabot.yml` uses all four. `docs-context` marks agent docs
+  findings; it was made by hand and adopted by the
+  [#493](https://github.com/matabar/matabar/issues/493) inventory. GitHub's
+  default labels (`accessibility`, `bug` and the rest) are left unmanaged.
 
 Private vulnerability reporting is on
 ([#202](https://github.com/matabar/matabar/issues/202)): it is the `Contact` of
