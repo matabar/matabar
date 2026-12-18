@@ -235,13 +235,14 @@ registry. The fork module (`infra/modules/github/fork`) keeps
 
 - **The pin.** `infra/provider-mirror.sha256` lists each platform zip of the
   release (`linux_amd64` for CI, `darwin_arm64` for the owner's Mac) with its
-  SHA-256, as in the release's `SHA256SUMS`. Today that is `v6.14.0-pvr.3`
-  ([#471](https://github.com/matabar/matabar/issues/471)), the first release
+  SHA-256, as in the release's `SHA256SUMS`. Today that is `v6.14.0-pvr.4`
+  ([#505](https://github.com/matabar/matabar/issues/505)), whose zips are
+  checked against `SHA256SUMS` and with `gh attestation verify` (the build
+  provenance of the fork's `release.yaml` at the tag, as for `v6.14.0-pvr.2` in
+  [#401](https://github.com/matabar/matabar/issues/401)). `v6.14.0-pvr.3`
+  ([#471](https://github.com/matabar/matabar/issues/471)) was the first release
   with the fix of [#438](https://github.com/matabar/matabar/issues/438) (one
-  action at plan and at apply for a repository created in the same apply), whose
-  zips the owner checked against `SHA256SUMS` and with `gh attestation verify`
-  (the build provenance of the fork's `release.yaml` at the tag, as for
-  `v6.14.0-pvr.2` in [#401](https://github.com/matabar/matabar/issues/401)).
+  action at plan and at apply for a repository created in the same apply).
   `v6.14.0-pvr.1` has no attestation and is never installed.
 - **The mirror.** `bun --bun nx run infra:provider-mirror`
   (`.github/scripts/provider-mirror.sh`) downloads each pinned zip from the

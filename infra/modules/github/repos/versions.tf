@@ -9,7 +9,7 @@ terraform {
     # those pins and this module's .terraform.lock.hcl.
     github = {
       source  = "matabar/github"
-      version = "6.14.0-pvr.3"
+      version = "6.14.0-pvr.4"
     }
   }
 }
