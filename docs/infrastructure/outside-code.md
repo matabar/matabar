@@ -54,6 +54,15 @@ Rebuilding the project repeats them; the drift plan cannot see them.
   `project-checks` drift check reports. The project unit records the deletion in
   code (`google_project_default_service_accounts`, see
   [Project identity](project-identity.md)).
+- **The Firebase service agent's edit of the Web OAuth client** (2026-12-07
+  21:03 UTC). Creating `google_firebase_web_app.home` through OpenTofu made
+  Firebase's service agent enable `fcmregistrations`, `firebaseappdistribution`
+  and `firebaseinstallations` (adopted into `project_services`,
+  [#434](https://github.com/matabar/matabar/pull/434)) and update the console
+  Web OAuth client (`UpdateClientWithMask`). No API reads that client, so the
+  change is not visible; the client stays the
+  [console exception](console-exception.md), and its settings are checked there
+  if Google sign-in breaks.
 - **The billing account** `01840C-61ACE5-5FE73D` was created by hand in the
   Google Cloud console, before this repository. The Cloud Billing API cannot
   create a billing account for a personal Google account (creating one is
@@ -130,6 +139,28 @@ Rebuilding the project repeats them; the drift plan cannot see them.
   The member is an email address, which this public repository does not hold. It
   is the break-glass access to everything else. Decided 2026-12-03: it stays the
   creator grant, outside code.
+
+## Re-check ([#493](https://github.com/matabar/matabar/issues/493))
+
+The owner's `gh` and `gcloud` ran the same read-only inventory again on
+2026-12-18, for both repositories and the project, with the Admin Activity audit
+log since 2026-12-03. Every resource and binding found is in code, a resource or
+binding Google manages (service agents, the system Workload Identity pools, the
+legacy bucket roles), or already listed on this page, except the label below;
+the audit log shows no change by a person outside OpenTofu. Findings:
+
+- The `docs-context` label on `matabar/matabar` had been made by hand; it is now
+  in `issue_labels` (see [GitHub repositories](github-repositories.md)).
+- The Firebase service agent's edit of the Web OAuth client (above).
+- `billingbudgets.googleapis.com` is in `project_services` but not yet enabled:
+  it waits for the owner's apply of the project unit
+  ([#494](https://github.com/matabar/matabar/pull/494)).
+- Identity Platform tenants could not be listed (the request returned 400), so
+  their absence is unconfirmed. Nothing here uses multi-tenancy: the code
+  creates no tenant, and sign-in uses the project-level configuration, so a
+  tenant would serve nothing. No decision is needed.
+
+The full results are on the issue.
 
 ## Decisions ([#100](https://github.com/matabar/matabar/issues/100))
 
