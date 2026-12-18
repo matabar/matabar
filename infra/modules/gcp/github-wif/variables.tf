@@ -260,3 +260,26 @@ variable "firebase_admin_sdk_service_account_id" {
   description = "Account id of the deleted Firebase Admin SDK service account that Firebase created, to keep its project roles (token creator, sdkAdminServiceAgent) removed. Null leaves them unmanaged."
   default     = null
 }
+
+variable "billing_account" {
+  type        = string
+  description = "Billing account (XXXXXX-XXXXXX-XXXXXX) on which the plan and apply service accounts get the billing roles below. Null grants none."
+  default     = null
+
+  validation {
+    condition     = var.billing_account == null || can(regex("^[A-Z0-9]{6}-[A-Z0-9]{6}-[A-Z0-9]{6}$", var.billing_account))
+    error_message = "billing_account must look like 012345-6789AB-CDEF01."
+  }
+}
+
+variable "plan_billing_account_roles" {
+  type        = list(string)
+  description = "Billing account roles granted to the plan service account. Keep this read-only."
+  default     = []
+}
+
+variable "apply_billing_account_roles" {
+  type        = list(string)
+  description = "Billing account roles granted to the apply service account."
+  default     = []
+}

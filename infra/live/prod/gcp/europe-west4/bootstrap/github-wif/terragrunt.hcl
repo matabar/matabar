@@ -92,6 +92,14 @@ inputs = {
     "roles/serviceusage.apiKeysAdmin",
   ]
 
+  # Billing budget unit (#491): the budget lives on the billing account. Plan
+  # reads budgets (and the account's cost data, which roles/billing.viewer
+  # also shows); apply manages budgets. Neither can link projects, change
+  # payment or set the account's IAM.
+  billing_account             = local.env.billing_account
+  plan_billing_account_roles  = ["roles/billing.viewer"]
+  apply_billing_account_roles = ["roles/billing.costsManager"]
+
   # Created by Firebase (#100), deleted (#95 3.1); its roles stay removed.
   firebase_admin_sdk_service_account_id = "firebase-adminsdk-fbsvc"
 }

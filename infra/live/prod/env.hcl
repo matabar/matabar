@@ -70,6 +70,9 @@ locals {
     "fcmregistrations.googleapis.com",
     "firebaseappdistribution.googleapis.com",
     "firebaseinstallations.googleapis.com",
+    # Billing budgets (#491): the CI identities of this project call the
+    # Budgets API for the billing-budget unit, so it is enabled here.
+    "billingbudgets.googleapis.com",
   ]
 
   # The state bucket, created by europe-west4/bootstrap/tfstate. root.hcl
