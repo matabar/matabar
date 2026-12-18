@@ -31,8 +31,10 @@ If the account is inside Cloud Identity or Workspace and the organization
 forbids parentless projects, set exactly one of `org_id` or `folder_id`. Inside
 an organization the identity also needs `roles/resourcemanager.projectCreator`.
 Linking billing needs `roles/billing.user` on `01840C-61ACE5-5FE73D`. Billing
-Account Administrator is not required. If Google says `matabar-online-prod` is
-taken, change `project_id` in `env.hcl` only.
+Account Administrator is not required for the link, but `bootstrap/github-wif`
+needs it to grant the CI identities their billing roles (see
+[GitHub Actions identity](github-actions-identity.md#billing-roles)). If Google
+says `matabar-online-prod` is taken, change `project_id` in `env.hcl` only.
 
 Manual Terragrunt commands run through Nx: `infra:bootstrap-plan` and
 `infra:bootstrap-apply` run the bootstrap units in order, and `infra:tg` passes

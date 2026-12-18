@@ -10,15 +10,6 @@ locals {
   project_number  = "482460546203"
   billing_account = "01840C-61ACE5-5FE73D"
 
-  # Monthly budget on the billing account for this project (#491), in the
-  # account's own currency, with alerts at these fractions of actual and
-  # forecast spend. The project unit applies it.
-  budget = {
-    monthly_amount            = 10
-    actual_spend_thresholds   = [0.5, 0.9, 1.0]
-    forecast_spend_thresholds = [1.0]
-  }
-
   # Leave both null to create the project with no organization parent.
   # A personal Google account usually has to do that. If the account is in
   # Cloud Identity or Workspace, set exactly one of these (the other stays null).
@@ -79,8 +70,8 @@ locals {
     "fcmregistrations.googleapis.com",
     "firebaseappdistribution.googleapis.com",
     "firebaseinstallations.googleapis.com",
-    # The project unit's billing budget (#491). The owner's user credentials
-    # call it with this project as the quota project, so it is enabled here.
+    # Billing budgets (#491): the CI identities of this project call the
+    # Budgets API for the billing-budget unit, so it is enabled here.
     "billingbudgets.googleapis.com",
   ]
 

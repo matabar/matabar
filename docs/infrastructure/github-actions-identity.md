@@ -41,6 +41,53 @@ It also keeps the project roles of the deleted `firebase-adminsdk-fbsvc@`
 removed (see
 [Firebase service account and Hosting permissions](firebase-service-account.md)).
 
+## Billing roles
+
+A billing budget lives on the billing account, not on the project, so the
+CI-applied billing budget of
+[#491](https://github.com/matabar/matabar/issues/491) needs the CI identities to
+hold roles on billing account `01840C-61ACE5-5FE73D` (`billing_account` in
+`env.hcl`). The unit grants them with `google_billing_account_iam_member`
+(`plan_billing_account_roles`, `apply_billing_account_roles`):
+
+- `github-tf-plan` gets `roles/billing.viewer`, to read budgets in plans. It
+  also shows the account's spend, cost data and IAM policy, so a pull-request
+  branch in this repository could print them through a modified plan (fork pull
+  requests get no credentials). That is accepted: it is the narrowest role that
+  reads budgets.
+- `github-tf-apply` gets `roles/billing.costsManager`, to create, change and
+  delete budgets (it also views costs and manages cost exports).
+- Neither can link or unlink projects, change payment settings or the account's
+  IAM. A billing account outside an organization takes no custom roles, so these
+  are the narrowest predefined roles.
+
+The CI identities call the Budgets API with this project as the consumer, so
+`billingbudgets.googleapis.com` is in `project_services`.
+
+Applying the grants needs the owner's Billing Account Administrator role on the
+account (the creator holds it). Owner steps after the pull request merges, on
+the machine that holds the bootstrap state, with the dev shell and both `gcloud`
+logins (see [Bootstrap and cutover](bootstrap.md)):
+
+1. `git switch main && git pull`.
+2. `bun --bun nx run infra:bootstrap-plan` and read the plans:
+   - `project`: 1 to add (`billingbudgets.googleapis.com`).
+   - `tfstate`: no changes.
+   - `github-wif`: 2 to add, 0 to change, 0 to destroy
+     (`google_billing_account_iam_member.plan["roles/billing.viewer"]` and
+     `google_billing_account_iam_member.apply["roles/billing.costsManager"]`).
+3. `bun --bun nx run infra:bootstrap-apply`, answering `yes` for each unit.
+4. Check which APIs are now enabled (read-only):
+   `gcloud services list --enabled --project=matabar-online-prod`, and report
+   any that is not in `project_services`.
+
+From the merge until that apply, `project-checks` reports
+`billingbudgets.googleapis.com` as missing, so the daily drift plan opens or
+updates its issue; the apply clears it. The billing budget unit comes in a later
+pull request; its plan fails with 403 until this is applied.
+
+## State and keys
+
 CI never plans or applies this unit. There are no JSON service-account keys. The
 GitHub repository variables that point CI at these identities (`WIF_PLAN_*`,
 `WIF_APPLY_*`, `WIF_DEPLOY_*`) are managed by the GitHub unit from `env.hcl`

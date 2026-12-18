@@ -58,26 +58,3 @@ variable "delete_default_service_accounts" {
   description = "Delete the project's default service accounts (Compute Engine, App Engine) when they exist. Acts on create only."
   default     = false
 }
-
-variable "budget" {
-  type = object({
-    # Whole units of the billing account's own currency; the module sets no
-    # currency code, so the budget always matches the account.
-    monthly_amount = number
-    # 1.0-based fractions of the amount, for example 0.5 for 50%.
-    actual_spend_thresholds   = list(number)
-    forecast_spend_thresholds = list(number)
-  })
-  description = "Monthly budget on the billing account, scoped to this project, with threshold alerts to the billing account's administrators and users. Null creates no budget."
-  default     = null
-
-  validation {
-    condition     = var.budget == null || try(var.budget.monthly_amount > 0 && floor(var.budget.monthly_amount) == var.budget.monthly_amount, false)
-    error_message = "budget.monthly_amount must be a whole number above zero."
-  }
-
-  validation {
-    condition     = var.budget == null || try(alltrue([for t in concat(var.budget.actual_spend_thresholds, var.budget.forecast_spend_thresholds) : t > 0]), false)
-    error_message = "Budget thresholds are 1.0-based fractions above zero (0.5 is 50%)."
-  }
-}

@@ -32,6 +32,26 @@ resource "google_project_iam_member" "apply" {
   member  = "serviceAccount:${google_service_account.apply.email}"
 }
 
+# Billing budgets (#491) live on the billing account, not the project, so the
+# CI identities that plan and apply the billing-budget unit need roles there.
+# Billing accounts take no project custom roles, so these are predefined ones
+# (see variables). Only the owner, who administers the account, applies this.
+resource "google_billing_account_iam_member" "plan" {
+  for_each = var.billing_account == null ? toset([]) : toset(var.plan_billing_account_roles)
+
+  billing_account_id = var.billing_account
+  role               = each.value
+  member             = "serviceAccount:${google_service_account.plan.email}"
+}
+
+resource "google_billing_account_iam_member" "apply" {
+  for_each = var.billing_account == null ? toset([]) : toset(var.apply_billing_account_roles)
+
+  billing_account_id = var.billing_account
+  role               = each.value
+  member             = "serviceAccount:${google_service_account.apply.email}"
+}
+
 # Plan refreshes state but does not lock it, so object view is enough (plus
 # the seeding grants below for a unit with no state yet).
 resource "google_storage_bucket_iam_member" "plan_state" {

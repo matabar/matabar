@@ -62,9 +62,6 @@ inputs = {
   # The default Compute Engine account was deleted with gcloud (#95); keep it
   # deleted in code (#100).
   delete_default_service_accounts = true
-
-  # Monthly billing budget with threshold alerts (#491), set in env.hcl.
-  budget = local.env.budget
 }
 
 # Adopt what exists already (#100): the dependency APIs (with the three
