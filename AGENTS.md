@@ -87,6 +87,11 @@ mistake made twice is added here in the same pull request that fixes it):
 - A stale Terragrunt-generated file in `.terragrunt-cache` broke a plan: delete
   the unit's `.terragrunt-cache` and run again; never edit generated files
   there.
+- A gitignored `.terraform.lock.hcl` copy in a unit directory pinned old
+  providers and broke `init` after a provider change (#234, #489): the module's
+  lock is the only lock; keep `copy_terraform_lock_file = false` in
+  `infra/root.hcl` and let `infra:remove-unit-locks` delete old copies, never
+  delete lock files by hand in a documented step.
 - Bucket IAM bindings were applied before new custom roles had propagated
   (#121): make a binding on a new custom role wait for it (`time_sleep` on the
   role ids, as in `infra/modules/gcp/github-wif`); do not just re-apply until it

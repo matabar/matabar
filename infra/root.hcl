@@ -17,3 +17,13 @@ remote_state {
     if_exists = "overwrite_terragrunt"
   }
 }
+
+# The committed lock of each module under infra/modules/ is the only lock.
+# Terragrunt would copy it back to the unit directory after init, and on every
+# later run copy that unit copy over the module's lock in the cache, so after a
+# provider bump the copy pins the old versions and init fails (#489). The copy
+# is off; infra:remove-unit-locks deletes copies left by earlier runs. Units
+# merge this block with their own terraform block.
+terraform {
+  copy_terraform_lock_file = false
+}

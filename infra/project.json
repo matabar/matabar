@@ -36,7 +36,7 @@
         ],
         "parallel": false
       },
-      "dependsOn": ["provider-mirror"]
+      "dependsOn": ["provider-mirror", "remove-unit-locks"]
     },
     "tflint": {
       "executor": "nx:run-commands",
@@ -72,8 +72,17 @@
       "cache": false,
       "dependsOn": ["provider-mirror"],
       "options": {
-        "cwd": "{projectRoot}/modules/github/repos",
-        "command": "tofu providers lock -fs-mirror=../../../.provider-mirror -platform=linux_amd64 -platform=darwin_arm64 registry.opentofu.org/matabar/github",
+        "cwd": "{workspaceRoot}",
+        "command": ".github/scripts/provider-lock.sh",
+        "forwardAllArgs": false
+      }
+    },
+    "remove-unit-locks": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": ".github/scripts/remove-unit-lock-copies.sh",
         "forwardAllArgs": false
       }
     },
@@ -127,7 +136,7 @@
         "cwd": "{projectRoot}",
         "command": "../.github/scripts/terragrunt-local.sh"
       },
-      "dependsOn": ["provider-mirror"]
+      "dependsOn": ["provider-mirror", "remove-unit-locks"]
     },
     "bootstrap-plan": {
       "executor": "nx:run-commands",
@@ -135,7 +144,8 @@
       "options": {
         "cwd": "{projectRoot}",
         "command": "../.github/scripts/terragrunt-bootstrap.sh plan"
-      }
+      },
+      "dependsOn": ["remove-unit-locks"]
     },
     "bootstrap-apply": {
       "executor": "nx:run-commands",
@@ -143,7 +153,8 @@
       "options": {
         "cwd": "{projectRoot}",
         "command": "../.github/scripts/terragrunt-bootstrap.sh apply"
-      }
+      },
+      "dependsOn": ["remove-unit-locks"]
     }
   }
 }

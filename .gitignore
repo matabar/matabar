@@ -3,7 +3,8 @@
 .terraform.*
 # Provider lock files are .terraform.lock.hcl and must be committed.
 !.terraform.lock.hcl
-# Units under infra/live/ copy the module lock on init; only the module copy is kept.
+# Only the module lock is kept; unit copies under infra/live/ (no longer written,
+# see infra/root.hcl) are deleted by infra:remove-unit-locks.
 infra/live/**/.terraform.lock.hcl
 *.tfstate
 *.tfstate.backup

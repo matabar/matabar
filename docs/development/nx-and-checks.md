@@ -7,11 +7,11 @@ inputs; `nx.json` holds the shared named inputs (`flake.nix` and `flake.lock`,
 CI config, `nx.json`). Nx Cloud is never connected (`neverConnectToCloud`);
 caching is local only (`.nx/`, gitignored).
 
-| Project                      | Targets                                                                                                                                                                                                                                                                                          | Tags                           |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
-| `infra`                      | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only, refuses `CI=true`); `bootstrap-plan`, `bootstrap-apply` (the bootstrap units in apply order, local only, refuse `CI=true`); `provider-mirror`, `provider-lock` (below) | `type:infra`, `scope:platform` |
-| `home`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network), `shadcn-refresh` (re-adds the shadcn components and records their hashes, needs the registry)                         | `type:app`, `scope:home`       |
-| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2, and the guard that fails on a `README.md` at the root, under `.github/` or under `docs/`); `fmt-fix` (all in place)         | `type:repo`, `scope:repo`      |
+| Project                      | Targets                                                                                                                                                                                                                                                                                                               | Tags                           |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `infra`                      | `fmt`, `validate`, `tflint`, `trivy` (checks); `plan`, `apply` (CI only); `fmt-fix`; `tg` (manual Terragrunt, local only, refuses `CI=true`); `bootstrap-plan`, `bootstrap-apply` (the bootstrap units in apply order, local only, refuse `CI=true`); `provider-mirror`, `provider-lock`, `remove-unit-locks` (below) | `type:infra`, `scope:platform` |
+| `home`                       | `fmt` (Prettier), `fmt-fix`, `lint`, `typecheck`, `test`, `build`, `image` (container build and smoke test, needs Docker), `links-external` (advisory, needs the network), `shadcn-refresh` (re-adds the shadcn components and records their hashes, needs the registry)                                              | `type:app`, `scope:home`       |
+| `repo` (root `project.json`) | `fmt` (shfmt on every tracked `*.sh`, Prettier on `.claude/hooks/*.ts`, the root `*.mjs`, every `*.md` and `docs/**/*.json`), `lint` (ShellCheck, markdownlint-cli2, and the guard that fails on a `README.md` at the root, under `.github/` or under `docs/`); `fmt-fix` (all in place)                              | `type:repo`, `scope:repo`      |
 
 **Every check target declares `inputs`.** `nx affected -t <target>` selects a
 project only when a changed file is one of the target's inputs, and a target
@@ -27,8 +27,9 @@ with the fork's provider zips pinned in `infra/provider-mirror.sha256` and fails
 on any SHA-256 mismatch; `infra:validate` and `infra:tg` depend on it, and
 `terragrunt-run.yml` runs it before authentication. `infra:provider-lock`
 records the mirrored zips' hashes in the GitHub module's `.terraform.lock.hcl`
-when the pin changes. Both need the network and are never cached. How the
-provider is installed and bumped is in
+when the pin changes, replacing the provider's old entry itself
+(`.github/scripts/provider-lock.sh`). Both need the network and are never
+cached. How the provider is installed and bumped is in
 [GitHub repositories](../infrastructure/github-repositories.md#installing-the-forks-provider).
 
 **Affected detection.** A project is affected when a changed file is in its
@@ -305,13 +306,16 @@ them. Node is still used only by GitHub's runtime for JavaScript actions (see
 `AGENTS.md`, Agent tooling).
 
 Provider lock files: the tracked `.terraform.lock.hcl` is the one in the module
-(for example `infra/modules/github/repos/`). Terragrunt copies the unit's
-directory over the module in its cache, so a unit-level copy under `infra/live/`
-wins; those copies are gitignored. A copy left in a clone from before a provider
-was added lists only the old providers, so `init` stops with "Provider
-dependency changes detected" even after a fresh `.terragrunt-cache`. Delete the
-stale unit-level `.terraform.lock.hcl` (and the unit's `.terragrunt-cache`) and
-run again; never edit it.
+(for example `infra/modules/github/repos/`), the only lock. Terragrunt copies
+the unit's directory over the module in its cache, so a unit-level copy under
+`infra/live/` would win; `infra/root.hcl` sets
+`copy_terraform_lock_file = false` so Terragrunt no longer writes one, and
+`infra:remove-unit-locks` (`.github/scripts/remove-unit-lock-copies.sh`) deletes
+the gitignored copies that earlier runs left (#234, #489). `infra:validate`,
+`infra:tg` and `infra:bootstrap-*` depend on it, so a copy that lists old
+providers or versions never reaches `init`. The lock inside a unit's
+`.terragrunt-cache` needs nothing: Terragrunt replaces it with the module's
+whenever the module's files change.
 
 ## CI dev shell
 
