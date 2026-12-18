@@ -31,6 +31,11 @@ when the pin changes, replacing the provider's old entry itself
 (`.github/scripts/provider-lock.sh`). Both need the network and are never
 cached. How the provider is installed and bumped is in
 [GitHub repositories](../infrastructure/github-repositories.md#installing-the-forks-provider).
+`infra:remove-unit-locks` deletes the gitignored lock copies that older
+Terragrunt runs left in unit directories; it needs no network, is never cached,
+and `infra:validate`, `infra:tg` and `infra:bootstrap-*` depend on it (the
+"Provider lock files" paragraph under
+[Run the checks locally](#run-the-checks-locally)).
 
 **Affected detection.** A project is affected when a changed file is in its
 root, or is a shared input: `flake.nix`, `flake.lock`, `.github/workflows`,
