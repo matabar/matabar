@@ -138,16 +138,20 @@ adds none for gated commands and the owner should not either.
 **Fails safe.** The settings entry has `"onFailure": "block"` (Claude Code
 2.1.295 or later): if the hook crashes, times out (10 seconds) or cannot start
 (no Bun and no Nix, or Nix with flakes turned off), the `Bash` call is blocked.
-The hook starts through `.github/scripts/dev-shell.sh`: inside the dev shell it
-runs Bun directly; outside it, it enters `nix develop` first, which adds about
-0.2 s (about 1 s on the first call after tracked files change). After a fresh
-clone or a `flake.lock` bump, building the shell can outlast the timeout and
-block that call, so run `nix develop` once first. Unreadable input blocks; an
-error in the hook's own analysis blocks a command that mentions a gated tool and
-lets others through. The hook acts only in a session whose project or working
-directory is a checkout of this repository; the hook script itself uses no
-network and answers in about 10 ms (the launcher's `nix develop` may download
-the shell on a cold call, as above).
+The hook starts through `.github/scripts/dev-shell.sh --block`: inside the dev
+shell it runs Bun directly; outside it, it runs Bun in the dev shell's saved
+environment, which adds about 0.1 s. While the launcher builds that environment
+for the first time (a fresh clone), it blocks the call with exit 2 and a message
+to retry; the build runs in the background, outlives the hook, and the gate
+works again once it ends, so a cold or garbage-collected Nix store no longer
+blocks every call ([Hooks](../development/ai-agents.md#hooks), "Launcher"). The
+launcher never runs a command without the gate: it runs the gate on the previous
+build or not at all. Unreadable input blocks; an error in the hook's own
+analysis blocks a command that mentions a gated tool and lets others through.
+The hook acts only in a session whose project or working directory is a checkout
+of this repository; the hook script itself uses no network and answers in about
+10 ms (the launcher may download the shell in the background on a cold call, as
+above).
 
 ## Known bypasses
 
@@ -179,6 +183,9 @@ not a sandbox. It does not see:
 - a `gcloud`, `gsutil` or `bq` verb missing from its lists, when the command
   also holds a read-only verb (such as a resource named `list`);
 - changes made through an API with another client (`curl` with a token);
+- edits to what runs the gate itself: `.claude/settings.json`, `.claude/hooks/`,
+  `.github/scripts/dev-shell.sh` and the environment it loads from `.dev-shell/`
+  (gitignored, so such an edit shows in no diff);
 - for the reviewer's issue filing, the host and token `gh` takes from outside
   the line (`GH_HOST` or `GH_ENTERPRISE_TOKEN` in the session's environment, the
   `gh` configuration) and a `gh` earlier on the `PATH` than the real one; and
