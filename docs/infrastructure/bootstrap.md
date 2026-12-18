@@ -206,6 +206,7 @@ same value, so the plan shows only the sleep to add.
 ## What cannot be done in this repository
 
 - `gcloud auth login` and Application Default Credentials
+- Creating the billing account (see [Outside code](outside-code.md))
 - Granting `roles/billing.user` on the billing account
 - Choosing an organization or folder parent, if the Google account requires one
 - Creating the two GitHub Apps and storing their keys (see GitHub Apps in

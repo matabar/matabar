@@ -55,6 +55,16 @@ Rebuilding the project repeats them; the drift plan cannot see them.
   code (`google_project_default_service_accounts`, see
   [Project identity](project-identity.md)).
 
+- **The billing account** `01840C-61ACE5-5FE73D` was created by hand in the
+  Google Cloud console, before this repository. The Cloud Billing API cannot
+  create a billing account for a personal Google account (creating one is
+  limited to reseller subaccounts), so there is nothing to adopt. The project
+  unit links the project to it and holds its budget (see
+  [Project identity](project-identity.md#billing-budget),
+  [#491](https://github.com/matabar/matabar/issues/491)); the billing role that
+  linking needs is in [Bootstrap and cutover](bootstrap.md) ("What cannot be
+  done in this repository").
+
 ## Not in code (no API, or kept out by decision)
 
 - **Google Auth Platform and the OAuth client**: see

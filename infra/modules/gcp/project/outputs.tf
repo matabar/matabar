@@ -12,3 +12,8 @@ output "name" {
   description = "Display name of the project."
   value       = google_project.project.name
 }
+
+output "budget_id" {
+  description = "Id of the billing budget (billingAccounts/<account>/budgets/<id>), or null when no budget is set."
+  value       = one(google_billing_budget.this[*].id)
+}
