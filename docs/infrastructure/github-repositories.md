@@ -238,12 +238,11 @@ registry. The fork module (`infra/modules/github/fork`) keeps
   SHA-256, as in the release's `SHA256SUMS`. Today that is `v6.14.0-pvr.3`
   ([#471](https://github.com/matabar/matabar/issues/471)), the first release
   with the fix of [#438](https://github.com/matabar/matabar/issues/438) (one
-  action at plan and at apply for a repository created in the same apply),
-  whose zips the owner checked against `SHA256SUMS` and with
-  `gh attestation verify` (the build provenance of the fork's `release.yaml` at
-  the tag, as for `v6.14.0-pvr.2` in
-  [#401](https://github.com/matabar/matabar/issues/401)). `v6.14.0-pvr.1` has
-  no attestation and is never installed.
+  action at plan and at apply for a repository created in the same apply), whose
+  zips the owner checked against `SHA256SUMS` and with `gh attestation verify`
+  (the build provenance of the fork's `release.yaml` at the tag, as for
+  `v6.14.0-pvr.2` in [#401](https://github.com/matabar/matabar/issues/401)).
+  `v6.14.0-pvr.1` has no attestation and is never installed.
 - **The mirror.** `bun --bun nx run infra:provider-mirror`
   (`.github/scripts/provider-mirror.sh`) downloads each pinned zip from the
   fork's release into `infra/.provider-mirror/` (gitignored), in OpenTofu's
@@ -288,9 +287,10 @@ the pull request shows the result
 
 **Bumping the release** is one pull request: replace the lines in
 `infra/provider-mirror.sha256` with the new release's zips and their SHA-256
-values, change the version in `versions.tf`, run
-`bun --bun nx run infra:provider-lock`, and commit the lock file. The pull
-request shows the `gh attestation verify` output of each new zip
+values, change the version in `versions.tf`, delete the module's
+`.terraform.lock.hcl` (`tofu providers lock` refuses a locked older version),
+run `bun --bun nx run infra:provider-lock`, and commit the new lock file. The
+pull request shows the `gh attestation verify` output of each new zip
 (`--repo matabar/terraform-provider-github`) and the `SHA256SUMS` check. A cloud
 session cannot run `gh attestation verify` (Sigstore's TUF hosts are not
 reachable), so the owner runs it. Dependabot ignores `matabar/github`.
