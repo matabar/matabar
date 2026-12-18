@@ -27,15 +27,16 @@ main() {
     echo "remove-unit-lock-copies: takes no arguments" >&2
     return 1
   fi
-  while IFS= read -r -d '' file; do
+  # `**` skips hidden directories, so nothing inside `.terragrunt-cache`.
+  shopt -s globstar nullglob
+  for file in "${live_dir}"/**/.terraform.lock.hcl; do
     if git -C "${repo_root}" ls-files --error-unmatch -- "${file}" > /dev/null 2>&1; then
       echo "remove-unit-lock-copies: ${file#"${repo_root}/"} is tracked; only module locks are committed" >&2
       return 1
     fi
     rm -f -- "${file}"
     echo "remove-unit-lock-copies: removed ${file#"${repo_root}/"}"
-  done < <(find "${live_dir}" -name .terragrunt-cache -prune -o \
-    -type f -name .terraform.lock.hcl -print0)
+  done
 }
 
 main "$@"
