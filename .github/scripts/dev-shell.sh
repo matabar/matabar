@@ -81,7 +81,7 @@ build_running() {
   fi
   if [[ -f "${lock}/pid" ]]; then
     pid="$(cat "${lock}/pid")"
-    if ! kill -0 "${pid}" 2> /dev/null; then
+    if [[ -n "${pid}" ]] && ! kill -0 "${pid}" 2> /dev/null; then
       rm -rf -- "${lock}"
       return 1
     fi
@@ -130,7 +130,9 @@ start_build() {
   set -m
   build "${root}" "${state}" "${print}" < /dev/null > "${state}/build.log" 2>&1 &
   set +m
-  printf '%s\n' "$!" > "${lock}/pid" 2> /dev/null || true
+  # Written whole and then renamed, so no launcher reads a half-written pid.
+  printf '%s\n' "$!" > "${lock}/pid.new" 2> /dev/null || true
+  mv -f "${lock}/pid.new" "${lock}/pid" 2> /dev/null || true
 }
 
 # Runs the command in the built environment; does not return.

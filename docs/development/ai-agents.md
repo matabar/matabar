@@ -122,18 +122,19 @@ Node and never inline shell in the settings.
   with no Nix evaluation (about 0.1 s), so a session started outside the dev
   shell needs no global Bun and gets the pinned tools. `.dev-shell/profile` is a
   Nix GC root, so a garbage collection keeps the tools. When `.dev-shell/` is
-  missing (a fresh clone) or older than `flake.nix` and `flake.lock`, the
-  launcher builds it in the background, in its own process group, logging to
-  `.dev-shell/build.log`, one build at a time: the build outlives the hook that
-  started it, so a build longer than a hook's 10 s timeout no longer starts over
-  on every call (#503). Meanwhile a call runs on the previous build if there is
-  one; with none, it waits up to 5 s and then fails with a message to retry (the
-  approval gate blocks the call, `--block` makes it exit 2 so Claude reads the
-  message; the other hooks fail open). The first call after the build ends runs
-  normally, so nothing needs a terminal. Nix with flakes turned off makes the
-  build fail; the message then points to the log. With no `nix` either, it falls
-  back to whatever `bun` the PATH has, and without one every edit shows a hook
-  error and the hooks are off (the approval gate then blocks every `Bash` call).
+  missing (a fresh clone) or was built from a different `flake.nix` or
+  `flake.lock`, the launcher builds it in the background, in its own process
+  group, logging to `.dev-shell/build.log`, one build at a time: the build
+  outlives the hook that started it, so a build longer than a hook's 10 s
+  timeout no longer starts over on every call (#503). Meanwhile a call runs on
+  the previous build if there is one; with none, it waits up to 5 s and then
+  fails with a message to retry (the approval gate blocks the call, `--block`
+  makes it exit 2 so Claude reads the message; the other hooks fail open). The
+  first call after the build ends runs normally, so nothing needs a terminal.
+  Nix with flakes turned off makes the build fail; the message then points to
+  the log. With no `nix` either, it falls back to whatever `bun` the PATH has,
+  and without one every edit shows a hook error and the hooks are off (the
+  approval gate then blocks every `Bash` call).
 - **Scope**: a checkout is recognised by `nx.json`, `AGENTS.md` and
   `infra/root.hcl` together, so other repositories on disk are not affected.
 - **`protect-files.ts`** (`PreToolUse` on `Edit`, `MultiEdit`, `Write`,
