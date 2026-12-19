@@ -3,8 +3,10 @@
 // explicit approval (AGENTS.md, "Approval gate"; the gated set is listed in
 // docs/infrastructure/approval-gate.md, "Approval gate"). For such a command it answers "ask", so
 // Claude Code shows its normal permission prompt with the reason; in the
-// modes where no prompt can be shown (bypassPermissions, dontAsk) it answers
-// "deny" with the same reason. One exact command, the reviewer's issue filing
+// modes where no prompt can be shown (bypassPermissions, dontAsk), and in
+// sessions where the prompt may be answered without the owner seeing it
+// (Remote Control, the desktop app, an unknown entry point; see
+// unseenPrompt), it answers "deny" with the same reason. One exact command, the reviewer's issue filing
 // (isIssueFiling), gets "allow" in every mode when the reviewer subagent runs
 // it (`agent_type` in the hook input). Every other command gets no
 // answer, so the normal permission flow applies unchanged.
@@ -2173,6 +2175,37 @@ const ROUTE =
 
 type Decision = 'allow' | 'ask' | 'deny';
 
+// The entry points (CLAUDE_CODE_ENTRYPOINT) whose permission prompt shows on
+// the owner's own screen: `claude` started in a terminal, and the VS Code
+// extension. Only there does a gated command get `ask`.
+export const PROMPTING_ENTRYPOINTS = ['cli', 'claude-vscode'];
+
+// Why the owner may not see this session's permission prompt, or null when
+// the prompt shows on the owner's own screen
+// (docs/infrastructure/approval-gate.md, "Under Remote Control", #524). A
+// session the Remote Control bridge drives (a CLAUDE_CODE_BRIDGE_* variable),
+// a desktop app session (the app hosts Remote Control, and on 2026-12-19 a
+// prompt it raised was answered off the Mac), and a session whose entry point
+// is missing or unknown all count: when in doubt, refuse. A cloud session
+// (CLAUDE_CODE_REMOTE=true) runs off the owner's machine without the owner's
+// credentials and is left as it was (null). Globals: none. Arguments: env,
+// the hook's environment. Returns the clause for the reason, or null.
+export function unseenPrompt(
+  env: Record<string, string | undefined>,
+): string | null {
+  if (Object.keys(env).some(k => k.startsWith('CLAUDE_CODE_BRIDGE_')))
+    return 'is driven over Remote Control';
+  if (env.CLAUDE_CODE_REMOTE === 'true') return null;
+  const entry = env.CLAUDE_CODE_ENTRYPOINT ?? '';
+  if (entry === 'claude-desktop')
+    return 'runs in the Claude desktop app, which also serves Remote Control';
+  if (!PROMPTING_ENTRYPOINTS.includes(entry))
+    return entry === ''
+      ? 'has no CLAUDE_CODE_ENTRYPOINT'
+      : `runs from the entry point ${JSON.stringify(entry)}`;
+  return null;
+}
+
 function decide(decision: Decision, reason: string): void {
   process.stdout.write(
     JSON.stringify({
@@ -2203,6 +2236,9 @@ export const LOG_ENV = [
   'CLAUDE_CODE_REMOTE',
   'CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE',
   'CLAUDE_CODE_CCR_SURFACE',
+  'CLAUDE_CODE_BRIDGE_CHILD_HELD_TO_AUTO',
+  'CLAUDE_CODE_DESKTOP_APP_VERSION',
+  'CLAUDE_AGENT_SDK_VERSION',
   'CLAUDE_CODE_HOSTED_DESKTOP',
   'CLAUDE_CODE_PROJECTS_SESSION',
   'CLAUDE_PROJECT_DIR',
@@ -2331,11 +2367,19 @@ if (import.meta.main) {
       if (reason !== null) {
         const mode =
           (input as {permission_mode?: string}).permission_mode ?? 'default';
+        const unseen = unseenPrompt(process.env);
         if (mode === 'bypassPermissions' || mode === 'dontAsk') {
           answer(
             'deny',
             `${reason} This session runs in ${mode} mode, where no approval prompt is shown, so the hook refuses it: ` +
               'ask the owner to run the command, or to switch the session to a mode that prompts (default, acceptEdits, plan or auto) and approve it there.',
+            kind,
+          );
+        } else if (unseen !== null) {
+          answer(
+            'deny',
+            `${reason} This session ${unseen}, where the permission prompt can be answered without the owner seeing it, so the hook refuses it: ` +
+              'the owner runs the command in a terminal (for example `bun --bun nx run infra:bootstrap-apply` from the repository root), or in a `claude` session started in a terminal, and approves the prompt there.',
             kind,
           );
         } else {

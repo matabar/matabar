@@ -46,7 +46,7 @@ function run(
   command: string,
   mode = 'default',
   agent: string | null = null,
-  env: Record<string, string> = {},
+  env: Record<string, string | undefined> = {},
 ) {
   const input = JSON.stringify({
     session_id: 's1',
@@ -61,8 +61,34 @@ function run(
   });
   return Bun.spawnSync(['bun', HOOK], {
     stdin: Buffer.from(input),
-    env: {...process.env, CLAUDE_PROJECT_DIR: root, ...env},
+    env: Object.fromEntries(
+      Object.entries({...baseEnv(), CLAUDE_PROJECT_DIR: root, ...env}).filter(
+        ([, v]) => v !== undefined,
+      ),
+    ) as Record<string, string>,
   });
+}
+
+// The test runner's environment without the variables that tell the hook how
+// a session was started (a test run inside a Claude Code session has them),
+// as a session started with `claude` in a terminal: the hook asks there.
+function baseEnv(): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(process.env))
+    if (!k.startsWith('CLAUDE_CODE_')) env[k] = v;
+  return {...env, CLAUDE_CODE_ENTRYPOINT: 'cli'};
+}
+
+function decideIn(
+  env: Record<string, string>,
+  command: string,
+  mode = 'default',
+  agent: string | null = null,
+): string {
+  const out = run(ROOT, command, mode, agent, env).stdout.toString();
+  return out === ''
+    ? 'none'
+    : JSON.parse(out).hookSpecificOutput.permissionDecision;
 }
 
 function decide(
@@ -70,11 +96,7 @@ function decide(
   mode = 'default',
   agent: string | null = null,
 ): string {
-  const p = run(ROOT, command, mode, agent);
-  const out = p.stdout.toString();
-  return out === ''
-    ? 'none'
-    : JSON.parse(out).hookSpecificOutput.permissionDecision;
+  return decideIn({}, command, mode, agent);
 }
 
 const cases: Array<[string, string]> = [
@@ -743,6 +765,62 @@ describe('approval gate', () => {
       'ask',
     );
   });
+  // #524: on 2026-12-19 a Remote Control session's prompt (entry point
+  // claude-desktop, CLAUDE_CODE_BRIDGE_CHILD_HELD_TO_AUTO=1, auto mode) was
+  // answered off the Mac while the owner saw none.
+  test('refuses where the prompt may not reach the owner', () => {
+    const gated = 'terragrunt --working-dir /nonexistent apply';
+    const remoteControl = {
+      CLAUDE_CODE_ENTRYPOINT: 'claude-desktop',
+      CLAUDE_CODE_BRIDGE_CHILD_HELD_TO_AUTO: '1',
+      CLAUDE_CODE_CHILD_SESSION: '1',
+    };
+    for (const mode of ['default', 'acceptEdits', 'plan', 'auto'])
+      expect(decideIn(remoteControl, gated, mode)).toBe('deny');
+    for (const env of [
+      {CLAUDE_CODE_ENTRYPOINT: 'claude-desktop'},
+      {CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_BRIDGE_SESSION: '1'},
+      {CLAUDE_CODE_ENTRYPOINT: ''},
+      {CLAUDE_CODE_ENTRYPOINT: 'sdk-ts'},
+      {CLAUDE_CODE_ENTRYPOINT: 'CLI'},
+    ])
+      expect(decideIn(env, gated, 'auto')).toBe('deny');
+    // No entry point at all.
+    const none = run(ROOT, gated, 'default', null, {
+      CLAUDE_CODE_ENTRYPOINT: undefined,
+    });
+    expect(
+      JSON.parse(none.stdout.toString()).hookSpecificOutput.permissionDecision,
+    ).toBe('deny');
+    const reason = JSON.parse(
+      run(ROOT, gated, 'auto', null, remoteControl).stdout.toString(),
+    ).hookSpecificOutput.permissionDecisionReason;
+    expect(reason).toContain('Remote Control');
+    expect(reason).toContain('in a terminal');
+    // Where the prompt shows on the owner's screen, it still asks.
+    for (const entry of ['cli', 'claude-vscode'])
+      expect(decideIn({CLAUDE_CODE_ENTRYPOINT: entry}, gated, 'auto')).toBe(
+        'ask',
+      );
+    // A cloud session is left as it was.
+    expect(
+      decideIn(
+        {CLAUDE_CODE_ENTRYPOINT: 'remote_projects', CLAUDE_CODE_REMOTE: 'true'},
+        gated,
+      ),
+    ).toBe('ask');
+    // Commands it does not gate, and the reviewer's issue filing, are not
+    // affected.
+    expect(decideIn(remoteControl, 'git status')).toBe('none');
+    expect(
+      decideIn(
+        remoteControl,
+        "gh api -X POST repos/matabar/matabar/issues -f title=x -f body='y'",
+        'auto',
+        'reviewer',
+      ),
+    ).toBe('allow');
+  });
   test('allows the issue filing in every mode', () => {
     const issue =
       "gh api -X POST repos/matabar/matabar/issues -f title=x -f body='y'";
@@ -777,15 +855,16 @@ describe('decision log', () => {
     const p = run(root, 'terragrunt apply', 'auto', null, {
       CLAUDE_CODE_ENTRYPOINT: 'remote-control',
       CLAUDE_CODE_REMOTE: 'true',
+      CLAUDE_CODE_BRIDGE_CHILD_HELD_TO_AUTO: '1',
       GH_TOKEN: 'not-logged',
     });
     expect(
       JSON.parse(p.stdout.toString()).hookSpecificOutput.permissionDecision,
-    ).toBe('ask');
+    ).toBe('deny');
     const lines = logLines(root);
     expect(lines.length).toBe(1);
     const [l] = lines;
-    expect(l.decision).toBe('ask');
+    expect(l.decision).toBe('deny');
     expect(l.reason).toBe('gated');
     expect(Number.isNaN(Date.parse(l.time))).toBe(false);
     expect(l.command).toBeUndefined();
@@ -804,6 +883,7 @@ describe('decision log', () => {
     });
     expect(l.env.CLAUDE_CODE_ENTRYPOINT).toBe('remote-control');
     expect(l.env.CLAUDE_CODE_REMOTE).toBe('true');
+    expect(l.env.CLAUDE_CODE_BRIDGE_CHILD_HELD_TO_AUTO).toBe('1');
     expect(l.env.CLAUDE_PROJECT_DIR).toBe(root);
     expect(l.env.GH_TOKEN).toBeUndefined();
     expect(JSON.stringify(l)).not.toContain('not-logged');

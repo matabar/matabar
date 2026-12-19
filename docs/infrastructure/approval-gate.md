@@ -9,32 +9,52 @@ once its reviewed pull request merges, and Deploy refuses a plan that destroys
 or replaces anything unless the owner runs it with `allow_destroy` (see
 [Plan, deploy and drift](plan-deploy-drift.md)).
 
-**Approval route.** The hook pauses the command and Claude Code shows its
-permission prompt (marked `[settings]`) with the reason. The owner reads the
-command and approves it once, or says no. Approve only a command you mean to run
-now; do not add an allow rule for a gated command. Where no prompt can be shown,
-the hook refuses the command with the same reason: run it yourself in a terminal
-(for example `bun --bun nx run infra:bootstrap-apply` from the repository root,
-like every Nx target), or switch the session to a mode that prompts and let the
-agent retry.
+**Approval route.** The owner runs a gated command from a terminal: either
+directly (for example `bun --bun nx run infra:bootstrap-apply` from the
+repository root, like every Nx target), or in a `claude` session started in that
+terminal, where the hook pauses the command and Claude Code shows its permission
+prompt (marked `[settings]`) with the reason. The owner reads the command and
+approves it once, or says no. Approve only a command you mean to run now; do not
+add an allow rule for a gated command. Wherever the prompt cannot be shown, or
+may be answered without the owner seeing it, the hook refuses the command with
+the same reason and this route (see the table below). A gated command is never
+approved through Remote Control, the Claude desktop app or the phone.
 
-**Under Remote Control.** The gate is not known to stop a gated command in a
-session driven over Remote Control. On 2026-12-19 a gated command
+**Under Remote Control.** The hook refuses a gated command in a session driven
+over Remote Control, and in every Claude desktop app session, which is what
+hosts Remote Control (#524). On 2026-12-19 a gated command
 (`terragrunt --working-dir /nonexistent apply`) ran in such a session while the
-owner saw no permission prompt at all, in the remote client or on the Mac. The
-hook answers `ask` for that command in the modes that prompt, so the gap is not
-in its analysis: a pending `ask` was resolved as "allow" by something other than
-the owner, or never reached the owner. The cause is open (#523, #524). Until it
-is fixed:
+owner saw no permission prompt at all. The records on the Mac (the session
+transcript and the desktop app's log) show what happened:
 
-- The owner runs gated commands in a terminal (for example
-  `bun --bun nx run infra:bootstrap-apply` from the repository root), not
-  through a Remote Control session, and agents do not start one for them.
-- An agent whose gated command ran without a refusal reports "it ran", which may
-  be a gate gap, and asks the owner whether they saw and answered a prompt. It
-  does not report that the gate approved or held the command, and does not
-  report "the gate did not block" as a finding either, because it cannot see the
-  prompt or its answer.
+- The session ran in `auto` mode, started by the desktop app
+  (`CLAUDE_CODE_ENTRYPOINT=claude-desktop`, `CLAUDE_CODE_CHILD_SESSION=1`,
+  `CLAUDE_CODE_BRIDGE_CHILD_HELD_TO_AUTO=1`, Claude Code 2.1.353).
+- The hook answered `ask` in 372 ms, and the app emitted a permission request
+  for the `Bash` call.
+- Two minutes later the app logged that request as aborted, not answered on the
+  Mac (an answer there logs `respondToToolPermission`), and the transcript
+  records the command as accepted once with `source: user_temporary`: the prompt
+  was answered from the Remote Control side, by something other than the owner.
+- No allow rule in the user, local or managed settings matches the command, and
+  the decision's source is a user answer, not the auto-mode classifier. So of
+  the three causes #524 listed, the remote answer is the one the records show;
+  an allow rule and the classifier are ruled out.
+
+The hook cannot tell who answers a prompt, so it decides by where the session
+runs instead (`unseenPrompt` in the hook): it asks only when
+`CLAUDE_CODE_ENTRYPOINT` is `cli` (`claude` started in a terminal) or
+`claude-vscode` (the VS Code extension) and no `CLAUDE_CODE_BRIDGE_*` variable
+is set. A Remote Control bridge variable, the desktop app's `claude-desktop`, a
+missing or any other entry point (an SDK, an unknown one) get `deny`, so a new
+or renamed signal errs to refusing. A cloud session (`CLAUDE_CODE_REMOTE=true`)
+runs off the owner's machine without the owner's credentials and keeps the
+behaviour per mode (Known bypasses).
+
+An agent whose gated command ran without a refusal reports "it ran", which may
+be a gate gap, and asks the owner whether they saw and answered a prompt. It
+does not report that the gate approved or held the command, because it cannot
+see the prompt or its answer.
 
 ## Gated commands
 
@@ -140,6 +160,10 @@ hook ask, never let another command through. The cases are in the test file (the
 
 ## Behaviour per permission mode
 
+In a session where the prompt may not reach the owner (Remote Control, the
+desktop app, an unknown entry point; see "Under Remote Control"), the hook
+answers `deny` in every mode. Elsewhere:
+
 | Mode                             | What happens to a gated command                                                                                                                                                                                         |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `default`, `acceptEdits`, `plan` | The hook answers `ask`: the permission prompt shows the reason and the owner decides.                                                                                                                                   |
@@ -238,9 +262,11 @@ not a sandbox. It does not see:
   example written to a file first and then run);
 - commands run outside the `Bash` tool: the owner's own terminal, the desktop
   app's terminal panel, MCP tools, a cloud session;
-- a session driven over Remote Control: a gated command ran there with no prompt
-  shown to the owner (2026-12-19, #523, #524; "Approval route", "Under Remote
-  Control");
+- a `claude` session the owner started in a terminal and then opened to Remote
+  Control (`/remote-control`), if Claude Code sets no `CLAUDE_CODE_BRIDGE_*`
+  variable there: its entry point is `cli`, so the hook asks, and the prompt
+  could be answered remotely. Do not open a terminal session to Remote Control
+  while it may run a gated command;
 - input fed to a shell through another file descriptor (`exec 3< <(...)` then
   `bash <&3`);
 - a wrapper the hook does not know (a tool manager's `exec`, a task runner): it
@@ -290,9 +316,11 @@ twice:
   approval of the gate's ordinary prompt, and #522 wrote that into these pages.
   The #509 check disproved it: the command ran and no prompt was shown to the
   owner. An agent never sees a prompt or its answer, so it cannot tell from the
-  outcome that the gate held. Report "it ran" as a possible gate gap, ask the
-  owner whether a prompt was shown and answered, and do not run gated commands
-  through Remote Control until #523 and #524 are fixed.
+  outcome that the gate held. Report "it ran" as a possible gate gap and ask the
+  owner whether a prompt was shown and answered. The records on the Mac showed
+  the prompt answered from the Remote Control side (#524), so the hook now
+  refuses gated commands there; a hook's `ask` is only as good as the place its
+  prompt is answered.
 
 ## Testing the hook
 
