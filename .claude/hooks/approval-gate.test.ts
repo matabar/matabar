@@ -823,7 +823,7 @@ describe('decision log', () => {
   test('keeps no clear secret anywhere in the line', () => {
     const root = fakeCheckout();
     const token = `ghp_${'c'.repeat(36)}`;
-    run(root, "tofu apply -var 'db_password=hunter2'");
+    run(root, "tofu apply -var 'db_password=hunter2 correct horse'");
     run(
       root,
       `gh api -X POST -H 'Authorization: token ${token}' repos/matabar/matabar/actions/runs/1/rerun`,
@@ -831,8 +831,8 @@ describe('decision log', () => {
     const lines = logLines(root);
     expect(lines.map(l => l.decision)).toEqual(['ask', 'ask']);
     for (const l of lines) {
-      expect(l.reason).toContain('[redacted]');
-      expect(JSON.stringify(l)).not.toContain('hunter2');
+      expect(l.reason).toContain('`[command]`');
+      expect(JSON.stringify(l)).not.toMatch(/hunter2|horse/);
       expect(JSON.stringify(l)).not.toContain(token);
     }
   });
@@ -890,6 +890,13 @@ describe('decision log', () => {
       ),
     ).toBe(
       `curl -H 'X-Goog-Api-Key: [redacted]' -H "Private-Token: [redacted]" -u [redacted] --user=[redacted] https://x?key=[redacted]`,
+    );
+    expect(
+      redact(
+        `tofu apply -var 'db_password=a b c' -f "secret=d e" --password 'f g' -H 'X-Api-Key: h i' && echo 'TOKEN=j'k`,
+      ),
+    ).toBe(
+      `tofu apply -var 'db_password=[redacted]' -f "secret=[redacted]" --password [redacted] -H 'X-Api-Key: [redacted]' && echo 'TOKEN=[redacted]'k`,
     );
     expect(redact('sort -u file && set -u')).toBe('sort -u file && set -u');
     expect(redact('terragrunt apply')).toBe('terragrunt apply');

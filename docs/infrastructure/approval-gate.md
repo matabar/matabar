@@ -198,12 +198,15 @@ writes nothing.
   `CLAUDE_CODE_SESSION_ID`, `CLAUDE_PROJECT_DIR`, `TERM_PROGRAM` and the like),
   never the whole environment.
 - **No secrets**: no variable outside the allowlist is read into the log, and
-  none on it holds a token. Token-shaped text in the command and in the reason
-  (which quotes the command) is replaced with `[redacted]`: values of `*TOKEN*`,
-  `*SECRET*`, `*KEY*`, `*PASSWORD*`, `*CREDENTIAL*` or `*AUTH*` assignments,
-  options and headers, `Authorization:` headers, `user:pass` after `-u` or
-  `--user`, GitHub tokens, Google OAuth tokens and Google API keys. A command
-  over 8,000 characters is cut.
+  none on it holds a token. Token-shaped text in the command is replaced with
+  `[redacted]`: values of `*TOKEN*`, `*SECRET*`, `*KEY*`, `*PASSWORD*`,
+  `*CREDENTIAL*` or `*AUTH*` assignments, options and headers (to the closing
+  quote when the name is inside one, so a value with spaces goes whole),
+  `Authorization:` headers, `user:pass` after `-u` or `--user`, GitHub tokens,
+  Google OAuth tokens and Google API keys. The reason quotes the command's words
+  without their quotes, so in the log each quote becomes `` `[command]` `` (the
+  `command` field holds the redacted command) and the rest is redacted the same
+  way. A command over 8,000 characters is cut.
 - **Never changes a decision**: a failure to build or write the line (a
   read-only checkout, a full disk) is reported on the hook's stderr and the
   answer stands; a command the hook does not gate is never affected.

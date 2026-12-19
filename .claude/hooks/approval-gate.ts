@@ -2225,30 +2225,44 @@ export function redact(command: string): string {
       : command;
   const secretName =
     '[A-Za-z0-9_-]*(?:token|secret|passw(?:or)?d|key|credentials?|auth)[A-Za-z0-9_-]*';
-  return cut
-    .replace(
-      new RegExp(
-        `(\\b${secretName}=|--${secretName}[= ])("[^"]*"|'[^']*'|\\S+)`,
-        'gi',
-      ),
-      '$1[redacted]',
-    )
-    .replace(
-      /(authorization:\s*)(?:(?:bearer|token|basic)\s+)?[^'"\s]+/gi,
-      '$1[redacted]',
-    )
-    .replace(
-      new RegExp(`(\\b${secretName}:\\s*)([^'"\\s]+)`, 'gi'),
-      '$1[redacted]',
-    )
-    .replace(
-      /((?:^|\s)(?:-u\s*|--user[= ]))('[^']*:[^']*'|"[^"]*:[^"]*"|[^\s'"]*:\S*)/g,
-      '$1[redacted]',
-    )
-    .replace(
-      /\b(?:gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|ya29\.[A-Za-z0-9._-]+|AIza[0-9A-Za-z_-]{35})/g,
-      '[redacted]',
-    );
+  return (
+    cut
+      // A quote opened before the name (`'db_password=a b'`): the value
+      // runs to the closing quote, spaces included. Quoted strings are
+      // matched from the left, so each match starts at an opening quote.
+      .replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, quoted =>
+        quoted.replace(
+          new RegExp(
+            `^(.(?:.*?\\b${secretName}(?:=|:\\s*)|.*?--${secretName}[= ]))(?!\\[redacted\\]).+(.)$`,
+            'is',
+          ),
+          '$1[redacted]$2',
+        ),
+      )
+      .replace(
+        new RegExp(
+          `(\\b${secretName}=|--${secretName}[= ])("[^"]*"|'[^']*'|[^\\s'"]+)`,
+          'gi',
+        ),
+        '$1[redacted]',
+      )
+      .replace(
+        /(authorization:\s*)(?:(?:bearer|token|basic)\s+)?[^'"\s]+/gi,
+        '$1[redacted]',
+      )
+      .replace(
+        new RegExp(`(\\b${secretName}:\\s*)([^'"\\s]+)`, 'gi'),
+        '$1[redacted]',
+      )
+      .replace(
+        /((?:^|\s)(?:-u\s*|--user[= ]))('[^']*:[^']*'|"[^"]*:[^"]*"|[^\s'"]*:[^\s'"]*)/g,
+        '$1[redacted]',
+      )
+      .replace(
+        /\b(?:gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|ya29\.[A-Za-z0-9._-]+|AIza[0-9A-Za-z_-]{35})/g,
+        '[redacted]',
+      )
+  );
 }
 
 // One log line: the time, the decision (`block` for an exit 2), the reason,
@@ -2271,7 +2285,9 @@ export function logLine(
   return `${JSON.stringify({
     time: new Date().toISOString(),
     decision,
-    reason: redact(reason),
+    // The findings quote the command's words with their quotes removed, so
+    // a value's end is lost: the `command` field holds them, redacted.
+    reason: redact(reason.replace(/`[^`]*`/g, '`[command]`')),
     input: input === null ? null : rest,
     command: redact(command),
     env: vars,
