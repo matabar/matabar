@@ -64,3 +64,7 @@ next-env.d.ts
 # Fumadocs MDX output, generated from apps/home/source.config.ts
 .source/
 *.tsbuildinfo
+
+# The dev shell's environment and Nix GC root, written by
+# .github/scripts/dev-shell.sh for hooks started outside the shell.
+.dev-shell/
