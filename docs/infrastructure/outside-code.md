@@ -11,11 +11,9 @@ Apps instead of a personal access token), the repository variables CI reads
 permissions and labels. Also in code since then: the default Compute service
 account's deletion, the seeding of a new CI unit's state (no hand `init`), and
 Nx targets for the bootstrap units. What remains outside code is below, each
-with the owner's decision, except the third-party GitHub Apps below, whose
-decisions are open ([#492](https://github.com/matabar/matabar/issues/492)).
-These items change only by their documented steps. Anything new that is made by
-hand is brought into code (with an `import` block where something exists), never
-left as it is.
+with the owner's decision; no decision is open. These items change only by their
+documented steps. Anything new that is made by hand is brought into code (with
+an `import` block where something exists), never left as it is.
 
 ## One-time facts (nothing to adopt)
 
@@ -179,25 +177,26 @@ selected, so they reach `matabar/matabar` and
 this repository owns are on `matabar/matabar` only (above), and Scalr is on
 `matabar/yapi` only.
 
-| App                 | Installed  | Repositories     | Permissions                                                                                                                                                                                | Why it is there                          | Decision                                               |
-| ------------------- | ---------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | ------------------------------------------------------ |
-| Claude              | 2026-11-16 | All repositories | Read: Dependabot alerts, administration, commit statuses, merge queues, metadata. Write: actions, checks, code, discussions, issues, pull requests, repository creation, hooks, workflows. | Claude Code sessions and project threads | Kept: the agents open the pull requests through it     |
-| Cursor              | 2025-07-09 | All repositories | Read: actions, commit statuses, deployments, metadata, packages, pages. Write: checks, code, discussions, issues, pull requests, workflows. A permission update is waiting for review.     | Cursor background agents                 | Open                                                   |
-| GitHub Learning Lab | 2021-05-08 | All repositories | Read: checks, metadata, hooks. Write: administration, code, commit statuses, deployments, issues, pages, pull requests, repository projects, workflows.                                    | Courses of the retired Learning Lab      | Open: probably unused, with write access to everything |
-| Linear              | 2026-04-05 | All repositories | Read: checks, metadata. Write: issues, pull requests.                                                                                                                                      | Linear's issue and pull request links    | Open                                                   |
-| Scalr               | 2024-06-26 | `matabar/yapi`   | Read: code, metadata. Write: commit statuses, pull requests, hooks. A permission update is waiting for review.                                                                             | A different repository                   | Out of scope: neither repository here is selected      |
+| App                 | Installed  | Repositories     | Permissions                                                                                                                                                                                | Why it is there                          | Decision                                           |
+| ------------------- | ---------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | -------------------------------------------------- |
+| Claude              | 2026-11-16 | All repositories | Read: Dependabot alerts, administration, commit statuses, merge queues, metadata. Write: actions, checks, code, discussions, issues, pull requests, repository creation, hooks, workflows. | Claude Code sessions and project threads | Kept: the agents open the pull requests through it |
+| Cursor              | 2025-07-09 | All repositories | Read: actions, commit statuses, deployments, metadata, packages, pages. Write: checks, code, discussions, issues, pull requests, workflows. A permission update is waiting for review.     | Cursor background agents                 | Kept (decided 2026-12-19)                          |
+| GitHub Learning Lab | 2021-05-08 | All repositories | Read: checks, metadata, hooks. Write: administration, code, commit statuses, deployments, issues, pages, pull requests, repository projects, workflows.                                    | Courses of the retired Learning Lab      | Uninstall (decided 2026-12-19)                     |
+| Linear              | 2026-04-05 | All repositories | Read: checks, metadata. Write: issues, pull requests.                                                                                                                                      | Linear's issue and pull request links    | Kept (decided 2026-12-19)                          |
+| Scalr               | 2024-06-26 | `matabar/yapi`   | Read: code, metadata. Write: commit statuses, pull requests, hooks. A permission update is waiting for review.                                                                             | A different repository                   | Out of scope: neither repository here is selected  |
 
-"Open" means the owner has not recorded a decision; the answer goes on
-[#492](https://github.com/matabar/matabar/issues/492) and then here. Narrowing a
+The owner decided on 2026-12-19 to uninstall GitHub Learning Lab and keep the
+others. The owner uninstalls it on GitHub, and its row is removed from this
+table once it no longer appears on the installed Apps page. Narrowing a
 selection or uninstalling an App is done on the App's page under
 `https://github.com/settings/installations` ("Configure"); it is not code.
 
 To check the list again, open that page and compare each App's repository
 selection and permissions with the table. A new installation, a widened
 selection or an accepted permission update is added here in the same change that
-needs it. Whether a scheduled job should compare the installations with this
-list is open on the issue: it would need a user token issued through a GitHub
-App, which no workflow holds today.
+needs it. No scheduled job compares the installations with this list: it would
+need a user token issued through a GitHub App, which no workflow holds today, so
+the check stays manual.
 
 ## Decisions ([#100](https://github.com/matabar/matabar/issues/100))
 
