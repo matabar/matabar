@@ -69,8 +69,9 @@ Rebuilding the project repeats them; the drift plan cannot see them.
   Google Cloud console, before this repository. The Cloud Billing API cannot
   create a billing account for a personal Google account (creating one is
   limited to reseller subaccounts), so there is nothing to adopt. The project
-  unit links the project to it, and `bootstrap/github-wif` grants the CI
-  identities their roles on it (see
+  unit links the project to it, `bootstrap/github-wif` grants the CI identities
+  their roles on it, and the [`billing-budget`](billing-budget.md) unit keeps a
+  budget on it (see
   [GitHub Actions identity](github-actions-identity.md#billing-roles),
   [#491](https://github.com/matabar/matabar/issues/491)); the role that linking
   needs is in [Bootstrap and cutover](bootstrap.md) ("What cannot be done in
@@ -154,9 +155,10 @@ the audit log shows no change by a person outside OpenTofu. Findings:
 - The `docs-context` label on `matabar/matabar` had been made by hand; it is now
   in `issue_labels` (see [GitHub repositories](github-repositories.md)).
 - The Firebase service agent's edit of the Web OAuth client (above).
-- `billingbudgets.googleapis.com` is in `project_services` but not yet enabled:
-  it waits for the owner's apply of the project unit
-  ([#494](https://github.com/matabar/matabar/pull/494)).
+- `billingbudgets.googleapis.com` was in `project_services` but not yet enabled;
+  the owner's apply of the project unit after
+  [#494](https://github.com/matabar/matabar/pull/494) enabled it, for the
+  [Billing budget](billing-budget.md) unit.
 - Identity Platform tenants could not be listed (the request returned 400), so
   their absence is unconfirmed. Nothing here uses multi-tenancy: the code
   creates no tenant, and sign-in uses the project-level configuration, so a
