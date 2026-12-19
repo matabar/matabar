@@ -19,7 +19,7 @@ import {
 } from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {LOG_PATH, redact} from './approval-gate';
+import {LOG_PATH} from './approval-gate';
 
 const HOOK = join(import.meta.dir, 'approval-gate.ts');
 
@@ -786,7 +786,7 @@ describe('decision log', () => {
     expect(lines.length).toBe(1);
     const [l] = lines;
     expect(l.decision).toBe('ask');
-    expect(l.reason).toStartWith('Approval gate: this runs');
+    expect(l.reason).toBe('gated');
     expect(Number.isNaN(Date.parse(l.time))).toBe(false);
     expect(l.command).toBeUndefined();
     expect(l.command_sha256).toBe(
@@ -821,6 +821,7 @@ describe('decision log', () => {
     const lines = logLines(root);
     expect(lines.map(l => l.decision)).toEqual(['deny', 'allow']);
     expect(lines[0].input.permission_mode).toBe('dontAsk');
+    expect(lines.map(l => l.reason)).toEqual(['gated', 'reviewer-issue']);
     expect(lines[1].input.agent_type).toBe('reviewer');
     expect(lines[1].input.agent_id).toBe('a1');
   });
@@ -834,13 +835,15 @@ describe('decision log', () => {
       'gh secret set DB_PASSWORD -b hunter2',
       "printf 'hunter2' | gcloud secrets versions add db-password --data-file=-",
       'gcloud storage cp a https://me:hunter2@example.com/b',
+      "gh secret set DB_PASSWORD -b 'ab`hunter2 cd'",
+      'git push --force https://me:hunter2@github.com/o/r main',
     ];
     for (const c of commands) run(root, c);
     const lines = logLines(root);
     expect(lines.length).toBe(commands.length);
     for (const l of lines) {
       expect(l.decision).toBe('ask');
-      expect(l.reason).toContain('`[command]`');
+      expect(l.reason).toBe('gated');
       expect(JSON.stringify(l)).not.toMatch(/hunter2|horse/);
       expect(JSON.stringify(l)).not.toContain(token);
     }
@@ -880,35 +883,7 @@ describe('decision log', () => {
     expect(p.exitCode).toBe(2);
     const [l] = logLines(root);
     expect(l.decision).toBe('block');
+    expect(l.reason).toBe('unreadable-input');
     expect(l.input).toBeNull();
-  });
-  test('redacts secrets in the logged reason', () => {
-    expect(
-      redact(
-        "GH_TOKEN=ghp_abc GOOGLE_OAUTH_ACCESS_TOKEN='x y' gh api --token=t1 -H 'Authorization: Bearer abc.def' x",
-      ),
-    ).toBe(
-      "GH_TOKEN=[redacted] GOOGLE_OAUTH_ACCESS_TOKEN=[redacted] gh api --token=[redacted] -H 'Authorization: [redacted]' x",
-    );
-    expect(redact(`echo ghp_${'a'.repeat(36)} ya29.abc-def`)).toBe(
-      'echo [redacted] [redacted]',
-    );
-    expect(
-      redact(
-        `curl -H 'X-Goog-Api-Key: k1' -H "Private-Token: p1" -u me:pw1 --user='a:b' https://x?key=AIza${'B'.repeat(35)}`,
-      ),
-    ).toBe(
-      `curl -H 'X-Goog-Api-Key: [redacted]' -H "Private-Token: [redacted]" -u [redacted] --user=[redacted] https://x?key=[redacted]`,
-    );
-    expect(
-      redact(
-        `tofu apply -var 'db_password=a b c' -f "secret=d e" --password 'f g' -H 'X-Api-Key: h i' && echo 'TOKEN=j'k`,
-      ),
-    ).toBe(
-      `tofu apply -var 'db_password=[redacted]' -f "secret=[redacted]" --password [redacted] -H 'X-Api-Key: [redacted]' && echo 'TOKEN=[redacted]'k`,
-    );
-    expect(redact('sort -u file && set -u')).toBe('sort -u file && set -u');
-    expect(redact('terragrunt apply')).toBe('terragrunt apply');
-    expect(redact('x'.repeat(9000))).toEndWith('[cut 1000 characters]');
   });
 });

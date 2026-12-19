@@ -2210,71 +2210,26 @@ export const LOG_ENV = [
   'TERM_PROGRAM',
 ];
 
-// The longest reason kept in the log; a longer one is cut.
-const LOG_TEXT_MAX = 8000;
+// Why the hook decided, as logged: a fixed word, never the reason text,
+// which quotes the command (and an error message may too).
+export type LogReason =
+  | 'gated' // the command runs a gated tool
+  | 'unparsed' // part could not be parsed and it mentions a gated tool
+  | 'reviewer-issue' // the reviewer subagent's issue filing
+  | 'unreadable-input' // the hook input could not be read
+  | 'analysis-error'; // the analysis failed on a command naming a gated tool
 
-// Text with token-shaped parts replaced, so the logged reason holds no
-// secret (the command itself is never logged): values assigned to or passed as a
-// token, secret, password, key, credential or auth variable, option or
-// header (`X-Goog-Api-Key: ...`, `Authorization: Bearer ...`), `user:pass`
-// after curl's `-u`/`--user`, GitHub tokens, Google OAuth tokens and Google
-// API keys.
-export function redact(text: string): string {
-  const cut =
-    text.length > LOG_TEXT_MAX
-      ? `${text.slice(0, LOG_TEXT_MAX)}[cut ${text.length - LOG_TEXT_MAX} characters]`
-      : text;
-  const secretName =
-    '[A-Za-z0-9_-]*(?:token|secret|passw(?:or)?d|key|credentials?|auth)[A-Za-z0-9_-]*';
-  return (
-    cut
-      // A quote opened before the name (`'db_password=a b'`): the value
-      // runs to the closing quote, spaces included. Quoted strings are
-      // matched from the left, so each match starts at an opening quote.
-      .replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, quoted =>
-        quoted.replace(
-          new RegExp(
-            `^(.(?:.*?\\b${secretName}(?:=|:\\s*)|.*?--${secretName}[= ]))(?!\\[redacted\\]).+(.)$`,
-            'is',
-          ),
-          '$1[redacted]$2',
-        ),
-      )
-      .replace(
-        new RegExp(
-          `(\\b${secretName}=|--${secretName}[= ])("[^"]*"|'[^']*'|[^\\s'"]+)`,
-          'gi',
-        ),
-        '$1[redacted]',
-      )
-      .replace(
-        /(authorization:\s*)(?:(?:bearer|token|basic)\s+)?[^'"\s]+/gi,
-        '$1[redacted]',
-      )
-      .replace(
-        new RegExp(`(\\b${secretName}:\\s*)([^'"\\s]+)`, 'gi'),
-        '$1[redacted]',
-      )
-      .replace(
-        /((?:^|\s)(?:-u\s*|--user[= ]))('[^']*:[^']*'|"[^"]*:[^"]*"|[^\s'"]*:[^\s'"]*)/g,
-        '$1[redacted]',
-      )
-      .replace(
-        /\b(?:gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|ya29\.[A-Za-z0-9._-]+|AIza[0-9A-Za-z_-]{35})/g,
-        '[redacted]',
-      )
-  );
-}
-
-// One log line: the time, the decision (`block` for an exit 2), the reason,
-// every field of the hook input except the tool input, the command's SHA-256
-// and length, and the allowlisted environment. The command itself is not
-// logged: no pattern finds every secret a command can carry (`gh secret set
-// X -b value`, a URL with a password), and the session transcript at
-// `transcript_path` already records it under `tool_use_id`.
+// One log line: the time, the decision (`block` for an exit 2), the kind of
+// reason, every field of the hook input except the tool input, the
+// command's SHA-256 and length, and the allowlisted environment. Neither the
+// command nor any text quoting it (the reason, an error) is logged: no
+// pattern finds every secret a command can carry (`gh secret set X -b
+// value`, a URL with a password), and the session transcript at
+// `transcript_path` already records the command and the reason under
+// `tool_use_id`.
 export function logLine(
   decision: Decision | 'block',
-  reason: string,
+  reason: LogReason,
   input: Record<string, unknown> | null,
   command: string,
   env: Record<string, string | undefined>,
@@ -2289,9 +2244,7 @@ export function logLine(
   return `${JSON.stringify({
     time: new Date().toISOString(),
     decision,
-    // The findings quote the command's words: keep only what they say about
-    // them, and redact what else the reason holds (an error message).
-    reason: redact(reason.replace(/`[^`]*`/g, '`[command]`')),
+    reason,
     input: input === null ? null : rest,
     command_sha256: createHash('sha256').update(command).digest('hex'),
     command_length: command.length,
@@ -2334,7 +2287,7 @@ if (import.meta.main) {
     // Without its input the hook cannot tell what runs: block.
     const reason = `approval-gate hook could not read its input, so the command is blocked: ${err}`;
     writeLog(checkout(process.cwd()), () =>
-      logLine('block', reason, null, '', process.env),
+      logLine('block', 'unreadable-input', null, '', process.env),
     );
     process.stderr.write(`${reason}\n`);
     process.exit(2);
@@ -2345,11 +2298,13 @@ if (import.meta.main) {
     const ti = input.tool_input ?? {};
     command = typeof ti.command === 'string' ? ti.command : '';
     root = checkout(input.cwd ?? process.cwd());
-    const answer = (decision: Decision, reason: string): void => {
+    const answer = (
+      decision: Decision,
+      reason: string,
+      kind: LogReason,
+    ): void => {
       decide(decision, reason);
-      writeLog(root, () =>
-        logLine(decision, reason, raw, command, process.env),
-      );
+      writeLog(root, () => logLine(decision, kind, raw, command, process.env));
     };
     // Only the checked-in reviewer subagent files issues; the main session
     // and every other agent still get the prompt for the same line.
@@ -2361,13 +2316,16 @@ if (import.meta.main) {
       answer(
         'allow',
         "Approval gate: the reviewer's issue filing in this repository (a plain gh api POST to repos/matabar/matabar/issues with title and body fields) needs no approval; see docs/infrastructure/approval-gate.md.",
+        'reviewer-issue',
       );
     } else if (root !== null && command !== '') {
       const {findings, unsure} = analyse(command);
       let reason: string | null = null;
+      let kind: LogReason = 'gated';
       if (findings.length > 0) {
         reason = `Approval gate: this runs ${findings.join('; ')}. ${ROUTE}`;
       } else if (unsure && GATED_NAME.test(command)) {
+        kind = 'unparsed';
         reason = `Approval gate: part of this command could not be parsed and it mentions a gated tool, so it is treated as gated. ${ROUTE}`;
       }
       if (reason !== null) {
@@ -2378,16 +2336,19 @@ if (import.meta.main) {
             'deny',
             `${reason} This session runs in ${mode} mode, where no approval prompt is shown, so the hook refuses it: ` +
               'ask the owner to run the command, or to switch the session to a mode that prompts (default, acceptEdits, plan or auto) and approve it there.',
+            kind,
           );
         } else {
-          answer('ask', reason);
+          answer('ask', reason, kind);
         }
       }
     }
   } catch (err) {
     if (GATED_NAME.test(command)) {
       const reason = `approval-gate hook error on a command that mentions a gated tool, so it is blocked: ${err}`;
-      writeLog(root, () => logLine('block', reason, raw, command, process.env));
+      writeLog(root, () =>
+        logLine('block', 'analysis-error', raw, command, process.env),
+      );
       process.stderr.write(`${reason}\n`);
       process.exit(2);
     }

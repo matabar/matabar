@@ -188,8 +188,10 @@ writes nothing.
   `0700`), grows by one short line per gated command, and is never rotated or
   sent anywhere; delete it whenever you like.
 - **What a line holds**: `time` (UTC, ISO 8601), `decision` (`ask`, `deny`,
-  `allow` or `block`), the `reason` the hook gave, `input` (every field of the
-  hook input except `tool_input`: `session_id`, `transcript_path`, `cwd`,
+  `allow` or `block`), `reason` (a fixed word for why: `gated`, `unparsed`,
+  `reviewer-issue`, `unreadable-input` or `analysis-error`; not the reason text
+  the hook gave, which quotes the command), `input` (every field of the hook
+  input except `tool_input`: `session_id`, `transcript_path`, `cwd`,
   `permission_mode`, `hook_event_name`, `tool_name`, `tool_use_id`, and
   `agent_id` and `agent_type` inside a subagent; `null` when the input could not
   be read), `command_sha256` and `command_length` (the SHA-256 and length of the
@@ -198,18 +200,14 @@ writes nothing.
   (`LOG_ENV` in the hook: `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_REMOTE`,
   `CLAUDE_CODE_SESSION_ID`, `CLAUDE_PROJECT_DIR`, `TERM_PROGRAM` and the like),
   never the whole environment.
-- **No secrets**: the command itself is never logged, because a gated command
-  can carry a secret in more shapes than any pattern catches
+- **No secrets**: neither the command nor any text that quotes it (the reason
+  shown in the prompt, an error message) is logged, because a gated command can
+  carry a secret in more shapes than any pattern catches
   (`gh secret set X -b <value>`, a value piped into `gcloud secrets`, a URL with
-  a password). The session transcript (`input.transcript_path`) already holds it
-  under `input.tool_use_id`, and `command_sha256` ties the line to it. The
-  reason the hook gave quotes the command, so in the log each quote becomes
-  `` `[command]` `` and only what it says about the command stays, and
-  token-shaped text in the rest (values of `*TOKEN*`, `*SECRET*`, `*KEY*`,
-  `*PASSWORD*`, `*CREDENTIAL*` or `*AUTH*` assignments, options and headers,
-  `user:pass` after `-u` or `--user`, GitHub and Google tokens and API keys) is
-  replaced with `[redacted]`. No environment variable outside the allowlist is
-  read into the log, and none on it holds a token.
+  a password). The session transcript (`input.transcript_path`) already holds
+  the command and the reason under `input.tool_use_id`, and `command_sha256`
+  ties the line to it. No environment variable outside the allowlist is read
+  into the log, and none on it holds a token.
 - **Never changes a decision**: a failure to build or write the line (a
   read-only checkout, a full disk) is reported on the hook's stderr and the
   answer stands; a command the hook does not gate is never affected.
