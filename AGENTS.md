@@ -72,11 +72,11 @@ project and the rest of the commands are in
 **Things agents get wrong** (each seen in this repo, in work or in review; a
 mistake made twice is added here in the same pull request that fixes it):
 
-- A session reported "the gate did not block" an apply because it saw no
-  dedicated dialog (#509): the approval gate's prompt is Claude Code's ordinary
-  permission prompt, which under Remote Control also appears in the remote
-  client, and an agent never sees the reason of an approved `ask`, so an
-  answered prompt is the gate's approval
+- A gated command was run through Remote Control and a session took the gate to
+  have approved it (#509, #525): a gated command ran there with no prompt shown
+  to the owner, so the gate is not known to hold under Remote Control (#523,
+  #524). Do not start a Remote Control session for a gated command; report "it
+  ran" as a possible gate gap and ask the owner whether a prompt was shown
   (`docs/infrastructure/approval-gate.md`, "Approval route").
 - A `--project` flag held in an unquoted shell variable was dropped by zsh, and
   changing `gcloud` commands ran against the wrong project: write
