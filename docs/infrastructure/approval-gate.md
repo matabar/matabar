@@ -200,9 +200,9 @@ writes nothing.
 - **No secrets**: no variable outside the allowlist is read into the log, and
   none on it holds a token. Token-shaped text in the command (values of
   `*TOKEN*`, `*SECRET*`, `*KEY*`, `*PASSWORD*`, `*CREDENTIAL*` or `*AUTH*`
-  assignments and options, `Authorization:` headers, GitHub and Google OAuth
-  tokens) is replaced with `[redacted]`, and a command over 8,000 characters is
-  cut.
+  assignments, options and headers, `Authorization:` headers, `user:pass` after
+  `-u` or `--user`, GitHub tokens, Google OAuth tokens and Google API keys) is
+  replaced with `[redacted]`, and a command over 8,000 characters is cut.
 - **Never changes a decision**: a failure to build or write the line (a
   read-only checkout, a full disk) is reported on the hook's stderr and the
   answer stands; a command the hook does not gate is never affected.
@@ -300,7 +300,7 @@ bun test ./.claude/hooks/approval-gate.test.ts
 ```
 
 The tests run the hook in throwaway checkouts under the system temporary
-directory, so they never write to your own decision log.
+directory, deleted afterwards, so they never write to your own decision log.
 
 One command by hand (no output means "no decision"):
 

@@ -2214,8 +2214,10 @@ const LOG_COMMAND_MAX = 8000;
 
 // A command line with token-shaped text replaced, so the log holds no
 // secret a command carried inline: values assigned to or passed as a
-// token, secret, password, key, credential or auth variable or option,
-// Authorization headers, and GitHub and Google OAuth tokens.
+// token, secret, password, key, credential or auth variable, option or
+// header (`X-Goog-Api-Key: ...`, `Authorization: Bearer ...`), `user:pass`
+// after curl's `-u`/`--user`, GitHub tokens, Google OAuth tokens and Google
+// API keys.
 export function redact(command: string): string {
   const cut =
     command.length > LOG_COMMAND_MAX
@@ -2236,7 +2238,15 @@ export function redact(command: string): string {
       '$1[redacted]',
     )
     .replace(
-      /\b(?:gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|ya29\.[A-Za-z0-9._-]+)/g,
+      new RegExp(`(\\b${secretName}:\\s*)([^'"\\s]+)`, 'gi'),
+      '$1[redacted]',
+    )
+    .replace(
+      /((?:^|\s)(?:-u\s*|--user[= ]))('[^']*:[^']*'|"[^"]*:[^"]*"|[^\s'"]*:\S*)/g,
+      '$1[redacted]',
+    )
+    .replace(
+      /\b(?:gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|ya29\.[A-Za-z0-9._-]+|AIza[0-9A-Za-z_-]{35})/g,
       '[redacted]',
     );
 }

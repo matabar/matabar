@@ -7,12 +7,13 @@
 // Nothing here runs the commands themselves. The hook runs in a throwaway
 // checkout (the three marker files repoRoot looks for) under the system
 // temporary directory, so its decision log is written there, not here.
-import {describe, expect, test} from 'bun:test';
+import {afterAll, describe, expect, test} from 'bun:test';
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -22,9 +23,16 @@ import {LOG_PATH, redact} from './approval-gate';
 
 const HOOK = join(import.meta.dir, 'approval-gate.ts');
 
+// Every throwaway checkout, deleted after the tests.
+const checkouts: string[] = [];
+afterAll(() => {
+  for (const dir of checkouts) rmSync(dir, {recursive: true, force: true});
+});
+
 // A new empty checkout of this repository, as far as the hook can tell.
 function fakeCheckout(): string {
   const dir = mkdtempSync(join(tmpdir(), 'approval-gate-'));
+  checkouts.push(dir);
   mkdirSync(join(dir, 'infra'));
   for (const f of ['nx.json', 'AGENTS.md', join('infra', 'root.hcl')])
     writeFileSync(join(dir, f), '');
@@ -860,6 +868,14 @@ describe('decision log', () => {
     expect(redact(`echo ghp_${'a'.repeat(36)} ya29.abc-def`)).toBe(
       'echo [redacted] [redacted]',
     );
+    expect(
+      redact(
+        `curl -H 'X-Goog-Api-Key: k1' -H "Private-Token: p1" -u me:pw1 --user='a:b' https://x?key=AIza${'B'.repeat(35)}`,
+      ),
+    ).toBe(
+      `curl -H 'X-Goog-Api-Key: [redacted]' -H "Private-Token: [redacted]" -u [redacted] --user=[redacted] https://x?key=[redacted]`,
+    );
+    expect(redact('sort -u file && set -u')).toBe('sort -u file && set -u');
     expect(redact('terragrunt apply')).toBe('terragrunt apply');
     expect(redact('x'.repeat(9000))).toEndWith('[cut 1000 characters]');
   });
