@@ -1,23 +1,12 @@
-import {defineConfig, defineDocs} from 'fumadocs-mdx/config';
-import {pageSchema} from 'fumadocs-core/source/schema';
+import {defineConfig} from 'fumadocs-mdx/config';
 
-import {remarkRepoDocs, titleOf} from './lib/docs-markdown';
+import {remarkRepoDocs} from './lib/docs-markdown';
 
-// The repository's docs/ folder is the one source: the same Markdown files are
-// read on GitHub and rendered at /docs. They are plain .md with no frontmatter
-// (markdownlint and Prettier check them), so the title comes from the first
-// heading and relative links are rewritten for the site; see
-// lib/docs-markdown.ts.
-export const docs = defineDocs({
-  dir: '../../docs',
-  docs: {
-    schema: ({source}) =>
-      pageSchema.extend({
-        title: pageSchema.shape.title.default(titleOf(source) ?? ''),
-      }),
-  },
-});
-
+// The global options of Fumadocs MDX; the docs collection itself is declared
+// with the macro API in lib/docs-source.ts. The docs/ Markdown is plain .md
+// with no frontmatter (markdownlint and Prettier check it, and GitHub reads
+// it), so remarkRepoDocs takes the title from the first heading and rewrites
+// relative links for the site; see lib/docs-markdown.ts.
 export default defineConfig({
   mdxOptions: {
     remarkPlugins: [remarkRepoDocs],

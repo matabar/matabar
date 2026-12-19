@@ -61,7 +61,7 @@ GEMINI.md
 # Next.js
 .next/
 next-env.d.ts
-# Fumadocs MDX output, generated from apps/home/source.config.ts
+# Fumadocs MDX's temporary evaluation bundles under Bun (apps/home/.source/)
 .source/
 *.tsbuildinfo
 

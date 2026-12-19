@@ -77,12 +77,27 @@ export function rewriteHref(href: string, from: string): string {
 }
 
 /**
- * A remark plugin for the docs/ Markdown: the first `#` heading is removed
- * from the body (Fumadocs renders the title, from titleOf, itself) and
- * relative links are rewritten by rewriteHref.
+ * The parts of the VFile that remarkRepoDocs reads and writes. `data` is the
+ * VFile's data map, where Fumadocs MDX keeps the frontmatter it exports; vfile
+ * is not a dependency of the app, so its type is not named here.
+ */
+type DocsFile = {path?: string; value?: unknown; data?: object};
+type DocsData = {frontmatter?: Record<string, unknown>};
+
+/**
+ * A remark plugin for the docs/ Markdown: the page title comes from titleOf
+ * (set as the frontmatter `title`, which Fumadocs MDX exports and renders
+ * itself), the first `#` heading is removed from the body, and relative links
+ * are rewritten by rewriteHref.
  */
 export function remarkRepoDocs() {
-  return (tree: Root, file: {path?: string}) => {
+  return (tree: Root, file: DocsFile) => {
+    if (file.data) {
+      const data = file.data as DocsData;
+      const frontmatter = (data.frontmatter ??= {});
+      const title = titleOf(String(file.value ?? ''));
+      if (title && frontmatter.title === undefined) frontmatter.title = title;
+    }
     const index = tree.children.findIndex(
       node => node.type === 'heading' && node.depth === 1,
     );
