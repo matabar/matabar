@@ -83,8 +83,9 @@ logins (see [Bootstrap and cutover](bootstrap.md)):
 
 From the merge until that apply, `project-checks` reports
 `billingbudgets.googleapis.com` as missing, so the daily drift plan opens or
-updates its issue; the apply clears it. The billing budget unit comes in a later
-pull request; its plan fails with 403 until this is applied.
+updates its issue; the apply clears it. The budget itself is the
+[Billing budget](billing-budget.md) unit; its plan fails with 403 until this is
+applied.
 
 ## State and keys
 
