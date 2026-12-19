@@ -24,12 +24,19 @@
 // functions or programs the command runs (see "Known bypasses" in
 // docs/infrastructure/approval-gate.md).
 //
+// Every answer, and every block (exit 2), is appended as one JSON line to a
+// local, gitignored decision log in the checkout (LOG_PATH; what it holds is
+// in docs/infrastructure/approval-gate.md, "Decision log"). A failure to
+// write it never changes the decision.
+//
 // Fail safe: unreadable input blocks (exit 2); an error inside the analysis
 // blocks (exit 2) when the command mentions a gated tool and lets it through
 // otherwise, so a parser bug never stops plain commands; a crash or timeout of
 // the hook process itself (Bun missing, for example) blocks the call through
 // `"onFailure": "block"` in the settings entry.
-import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {appendFileSync, mkdirSync} from 'node:fs';
+import {dirname, join} from 'node:path';
 import {readInput, repoRoot} from './lib';
 
 type Word = {text: string; dynamic: boolean; quoted: boolean};
@@ -2164,7 +2171,9 @@ const ROUTE =
   'the list and the runbook are in docs/infrastructure/approval-gate.md, Approval gate). ' +
   'Only the owner approves this prompt; an agent never approves it for them.';
 
-function decide(decision: 'allow' | 'ask' | 'deny', reason: string): void {
+type Decision = 'allow' | 'ask' | 'deny';
+
+function decide(decision: Decision, reason: string): void {
   process.stdout.write(
     JSON.stringify({
       hookSpecificOutput: {
@@ -2176,6 +2185,99 @@ function decide(decision: 'allow' | 'ask' | 'deny', reason: string): void {
   );
 }
 
+// ------------------------------------------------------- decision log
+
+// The decision log (docs/infrastructure/approval-gate.md, "Decision log"):
+// one JSON line per decision in this file under the checkout, gitignored.
+export const LOG_PATH = join('.claude', 'logs', 'approval-gate.jsonl');
+
+// Environment variables that tell how the session was started. Only these
+// names are logged, never the whole environment: none of them holds a token.
+export const LOG_ENV = [
+  'CLAUDECODE',
+  'CLAUDE_CODE_ENTRYPOINT',
+  'CLAUDE_CODE_VERSION',
+  'CLAUDE_CODE_SESSION_ID',
+  'CLAUDE_CODE_CHILD_SESSION',
+  'CLAUDE_CODE_SESSION_ATTENDED',
+  'CLAUDE_CODE_REMOTE',
+  'CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE',
+  'CLAUDE_CODE_CCR_SURFACE',
+  'CLAUDE_CODE_HOSTED_DESKTOP',
+  'CLAUDE_CODE_PROJECTS_SESSION',
+  'CLAUDE_PROJECT_DIR',
+  'MATABAR_DEV_SHELL',
+  'TERM_PROGRAM',
+];
+
+// Why the hook decided, as logged: a fixed word, never the reason text,
+// which quotes the command (and an error message may too).
+export type LogReason =
+  | 'gated' // the command runs a gated tool
+  | 'unparsed' // part could not be parsed and it mentions a gated tool
+  | 'reviewer-issue' // the reviewer subagent's issue filing
+  | 'unreadable-input' // the hook input could not be read
+  | 'analysis-error'; // the analysis failed on a command naming a gated tool
+
+// One log line: the time, the decision (`block` for an exit 2), the kind of
+// reason, every field of the hook input except the tool input, the
+// command's SHA-256 and length, and the allowlisted environment. Neither the
+// command nor any text quoting it (the reason, an error) is logged: no
+// pattern finds every secret a command can carry (`gh secret set X -b
+// value`, a URL with a password), and the session transcript at
+// `transcript_path` already records the command and the reason under
+// `tool_use_id`.
+export function logLine(
+  decision: Decision | 'block',
+  reason: LogReason,
+  input: Record<string, unknown> | null,
+  command: string,
+  env: Record<string, string | undefined>,
+): string {
+  const rest: Record<string, unknown> = {...(input ?? {})};
+  delete rest.tool_input;
+  const vars: Record<string, string> = {};
+  for (const name of LOG_ENV) {
+    const value = env[name];
+    if (value !== undefined) vars[name] = value;
+  }
+  return `${JSON.stringify({
+    time: new Date().toISOString(),
+    decision,
+    reason,
+    input: input === null ? null : rest,
+    command_sha256: createHash('sha256').update(command).digest('hex'),
+    command_length: command.length,
+    env: vars,
+  })}\n`;
+}
+
+// Appends the line the function builds to the checkout's log (owner-only
+// file). A failure, in building the line or in writing it, is reported on
+// stderr and never changes the decision.
+function writeLog(root: string | null, line: () => string): void {
+  if (root === null) return;
+  try {
+    const path = join(root, LOG_PATH);
+    mkdirSync(dirname(path), {recursive: true, mode: 0o700});
+    appendFileSync(path, line(), {mode: 0o600});
+  } catch (err) {
+    process.stderr.write(
+      `approval-gate hook could not write its decision log (the decision stands): ${err}\n`,
+    );
+  }
+}
+
+// The checkout of this repository the session works in: the project
+// directory's, else the working directory's. Null outside one.
+function checkout(cwd: string): string | null {
+  const project = process.env.CLAUDE_PROJECT_DIR ?? '';
+  return (
+    (project !== '' ? repoRoot(join(project, 'x')) : null) ??
+    repoRoot(join(cwd, 'x'))
+  );
+}
+
 if (import.meta.main) {
   let command = '';
   let input: Awaited<ReturnType<typeof readInput>>;
@@ -2183,53 +2285,71 @@ if (import.meta.main) {
     input = await readInput();
   } catch (err) {
     // Without its input the hook cannot tell what runs: block.
-    process.stderr.write(
-      `approval-gate hook could not read its input, so the command is blocked: ${err}\n`,
+    const reason = `approval-gate hook could not read its input, so the command is blocked: ${err}`;
+    writeLog(checkout(process.cwd()), () =>
+      logLine('block', 'unreadable-input', null, '', process.env),
     );
+    process.stderr.write(`${reason}\n`);
     process.exit(2);
   }
+  const raw = input as Record<string, unknown>;
+  let root: string | null = null;
   try {
     const ti = input.tool_input ?? {};
     command = typeof ti.command === 'string' ? ti.command : '';
-    const project = process.env.CLAUDE_PROJECT_DIR ?? '';
-    const cwd = input.cwd ?? process.cwd();
-    const inRepo =
-      (project !== '' && repoRoot(join(project, 'x')) !== null) ||
-      repoRoot(join(cwd, 'x')) !== null;
+    root = checkout(input.cwd ?? process.cwd());
+    const answer = (
+      decision: Decision,
+      reason: string,
+      kind: LogReason,
+    ): void => {
+      decide(decision, reason);
+      writeLog(root, () => logLine(decision, kind, raw, command, process.env));
+    };
     // Only the checked-in reviewer subagent files issues; the main session
     // and every other agent still get the prompt for the same line.
-    if (inRepo && input.agent_type === 'reviewer' && isIssueFiling(command)) {
-      decide(
+    if (
+      root !== null &&
+      input.agent_type === 'reviewer' &&
+      isIssueFiling(command)
+    ) {
+      answer(
         'allow',
         "Approval gate: the reviewer's issue filing in this repository (a plain gh api POST to repos/matabar/matabar/issues with title and body fields) needs no approval; see docs/infrastructure/approval-gate.md.",
+        'reviewer-issue',
       );
-    } else if (inRepo && command !== '') {
+    } else if (root !== null && command !== '') {
       const {findings, unsure} = analyse(command);
       let reason: string | null = null;
+      let kind: LogReason = 'gated';
       if (findings.length > 0) {
         reason = `Approval gate: this runs ${findings.join('; ')}. ${ROUTE}`;
       } else if (unsure && GATED_NAME.test(command)) {
+        kind = 'unparsed';
         reason = `Approval gate: part of this command could not be parsed and it mentions a gated tool, so it is treated as gated. ${ROUTE}`;
       }
       if (reason !== null) {
         const mode =
           (input as {permission_mode?: string}).permission_mode ?? 'default';
         if (mode === 'bypassPermissions' || mode === 'dontAsk') {
-          decide(
+          answer(
             'deny',
             `${reason} This session runs in ${mode} mode, where no approval prompt is shown, so the hook refuses it: ` +
               'ask the owner to run the command, or to switch the session to a mode that prompts (default, acceptEdits, plan or auto) and approve it there.',
+            kind,
           );
         } else {
-          decide('ask', reason);
+          answer('ask', reason, kind);
         }
       }
     }
   } catch (err) {
     if (GATED_NAME.test(command)) {
-      process.stderr.write(
-        `approval-gate hook error on a command that mentions a gated tool, so it is blocked: ${err}\n`,
+      const reason = `approval-gate hook error on a command that mentions a gated tool, so it is blocked: ${err}`;
+      writeLog(root, () =>
+        logLine('block', 'analysis-error', raw, command, process.env),
       );
+      process.stderr.write(`${reason}\n`);
       process.exit(2);
     }
     process.stderr.write(

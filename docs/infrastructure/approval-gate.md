@@ -171,6 +171,59 @@ of this repository; the hook script itself uses no network and answers in about
 10 ms (the launcher may download the shell in the background on a cold call, as
 above).
 
+## Decision log
+
+The hook keeps a local record of what it decided, so a run can be checked
+afterwards from the repository side: whether the gate ran, what it answered, in
+which permission mode, and how the session was started (#523). Every `ask`,
+`deny` and `allow` it answers, and every call it blocks with exit 2 (`block`:
+unreadable input, or an error in its analysis of a command that mentions a gated
+tool), appends one JSON line to `.claude/logs/approval-gate.jsonl` in the
+checkout the session works in (the project directory's checkout, else the
+working directory's; a worktree has its own). A command the hook does not gate
+writes nothing.
+
+- **Local and gitignored**: `.gitignore` lists `.claude/logs/`, so the log is
+  never committed. The file is created owner-only (`0600`, its directory
+  `0700`), grows by one short line per gated command, and is never rotated or
+  sent anywhere; delete it whenever you like.
+- **What a line holds**: `time` (UTC, ISO 8601), `decision` (`ask`, `deny`,
+  `allow` or `block`), `reason` (a fixed word for why: `gated`, `unparsed`,
+  `reviewer-issue`, `unreadable-input` or `analysis-error`; not the reason text
+  the hook gave, which quotes the command), `input` (every field of the hook
+  input except `tool_input`: `session_id`, `transcript_path`, `cwd`,
+  `permission_mode`, `hook_event_name`, `tool_name`, `tool_use_id`, and
+  `agent_id` and `agent_type` inside a subagent; `null` when the input could not
+  be read), `command_sha256` and `command_length` (the SHA-256 and length of the
+  Bash command, not the command itself), and `env`, the values of an explicit
+  allowlist of environment variables that tell how the session was started
+  (`LOG_ENV` in the hook: `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_REMOTE`,
+  `CLAUDE_CODE_SESSION_ID`, `CLAUDE_PROJECT_DIR`, `TERM_PROGRAM` and the like),
+  never the whole environment.
+- **No secrets**: neither the command nor any text that quotes it (the reason
+  shown in the prompt, an error message) is logged, because a gated command can
+  carry a secret in more shapes than any pattern catches
+  (`gh secret set X -b <value>`, a value piped into `gcloud secrets`, a URL with
+  a password). The session transcript (`input.transcript_path`) already holds
+  the command and the reason under `input.tool_use_id`, and `command_sha256`
+  ties the line to it. No environment variable outside the allowlist is read
+  into the log, and none on it holds a token.
+- **Never changes a decision**: a failure to build or write the line (a
+  read-only checkout, a full disk) is reported on the hook's stderr and the
+  answer stands; a command the hook does not gate is never affected.
+
+To read it after a run, from the checkout's root:
+
+```bash
+tail -n 5 .claude/logs/approval-gate.jsonl | jq '{time, decision, mode: .input.permission_mode, entry: .env.CLAUDE_CODE_ENTRYPOINT, tool_use_id: .input.tool_use_id}'
+```
+
+A line shows what the hook answered, not what happened next: an `ask` line
+followed by the command running means the permission prompt was answered or
+resolved by something; the session's transcript (`input.transcript_path`)
+records the command and that permission decision under the line's
+`input.tool_use_id`.
+
 ## Known bypasses
 
 The gate is a guardrail against an agent running a changing command by mistake,
@@ -251,6 +304,9 @@ dot-directories unless given the path):
 ```bash
 bun test ./.claude/hooks/approval-gate.test.ts
 ```
+
+The tests run the hook in throwaway checkouts under the system temporary
+directory, deleted afterwards, so they never write to your own decision log.
 
 One command by hand (no output means "no decision"):
 

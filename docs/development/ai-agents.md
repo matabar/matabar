@@ -112,7 +112,10 @@ Node and never inline shell in the settings.
   exception is the approval gate, which fails safe: its settings entry has
   `"onFailure": "block"`, so a crash, a timeout or a missing Bun blocks the
   `Bash` call, and an error in its own analysis blocks a command that mentions a
-  gated tool.
+  gated tool. The approval gate is also the one hook that writes a file of its
+  own: a local, gitignored decision log (`.claude/logs/approval-gate.jsonl`) of
+  every answer it gives, which never changes a decision
+  ([Approval gate](../infrastructure/approval-gate.md#decision-log)).
 - **Launcher**: the settings start each hook as
   `.github/scripts/dev-shell.sh bun <script>` (the approval gate with
   `--block`). Inside the dev shell (`MATABAR_DEV_SHELL`, set by `flake.nix`,
