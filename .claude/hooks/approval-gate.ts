@@ -34,6 +34,7 @@
 // otherwise, so a parser bug never stops plain commands; a crash or timeout of
 // the hook process itself (Bun missing, for example) blocks the call through
 // `"onFailure": "block"` in the settings entry.
+import {createHash} from 'node:crypto';
 import {appendFileSync, mkdirSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {readInput, repoRoot} from './lib';
@@ -2209,20 +2210,20 @@ export const LOG_ENV = [
   'TERM_PROGRAM',
 ];
 
-// The longest command kept in the log; a longer one is cut.
-const LOG_COMMAND_MAX = 8000;
+// The longest reason kept in the log; a longer one is cut.
+const LOG_TEXT_MAX = 8000;
 
-// A command line with token-shaped text replaced, so the log holds no
-// secret a command carried inline: values assigned to or passed as a
+// Text with token-shaped parts replaced, so the logged reason holds no
+// secret (the command itself is never logged): values assigned to or passed as a
 // token, secret, password, key, credential or auth variable, option or
 // header (`X-Goog-Api-Key: ...`, `Authorization: Bearer ...`), `user:pass`
 // after curl's `-u`/`--user`, GitHub tokens, Google OAuth tokens and Google
 // API keys.
-export function redact(command: string): string {
+export function redact(text: string): string {
   const cut =
-    command.length > LOG_COMMAND_MAX
-      ? `${command.slice(0, LOG_COMMAND_MAX)}[cut ${command.length - LOG_COMMAND_MAX} characters]`
-      : command;
+    text.length > LOG_TEXT_MAX
+      ? `${text.slice(0, LOG_TEXT_MAX)}[cut ${text.length - LOG_TEXT_MAX} characters]`
+      : text;
   const secretName =
     '[A-Za-z0-9_-]*(?:token|secret|passw(?:or)?d|key|credentials?|auth)[A-Za-z0-9_-]*';
   return (
@@ -2266,8 +2267,11 @@ export function redact(command: string): string {
 }
 
 // One log line: the time, the decision (`block` for an exit 2), the reason,
-// every field of the hook input except the tool input, the command and the
-// allowlisted environment.
+// every field of the hook input except the tool input, the command's SHA-256
+// and length, and the allowlisted environment. The command itself is not
+// logged: no pattern finds every secret a command can carry (`gh secret set
+// X -b value`, a URL with a password), and the session transcript at
+// `transcript_path` already records it under `tool_use_id`.
 export function logLine(
   decision: Decision | 'block',
   reason: string,
@@ -2285,11 +2289,12 @@ export function logLine(
   return `${JSON.stringify({
     time: new Date().toISOString(),
     decision,
-    // The findings quote the command's words with their quotes removed, so
-    // a value's end is lost: the `command` field holds them, redacted.
+    // The findings quote the command's words: keep only what they say about
+    // them, and redact what else the reason holds (an error message).
     reason: redact(reason.replace(/`[^`]*`/g, '`[command]`')),
     input: input === null ? null : rest,
-    command: redact(command),
+    command_sha256: createHash('sha256').update(command).digest('hex'),
+    command_length: command.length,
     env: vars,
   })}\n`;
 }

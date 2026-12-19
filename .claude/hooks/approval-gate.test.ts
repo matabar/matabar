@@ -788,7 +788,11 @@ describe('decision log', () => {
     expect(l.decision).toBe('ask');
     expect(l.reason).toStartWith('Approval gate: this runs');
     expect(Number.isNaN(Date.parse(l.time))).toBe(false);
-    expect(l.command).toBe('terragrunt apply');
+    expect(l.command).toBeUndefined();
+    expect(l.command_sha256).toBe(
+      new Bun.CryptoHasher('sha256').update('terragrunt apply').digest('hex'),
+    );
+    expect(l.command_length).toBe('terragrunt apply'.length);
     expect(l.input).toEqual({
       session_id: 's1',
       transcript_path: join(root, 't.jsonl'),
@@ -823,14 +827,19 @@ describe('decision log', () => {
   test('keeps no clear secret anywhere in the line', () => {
     const root = fakeCheckout();
     const token = `ghp_${'c'.repeat(36)}`;
-    run(root, "tofu apply -var 'db_password=hunter2 correct horse'");
-    run(
-      root,
+    const commands = [
+      "tofu apply -var 'db_password=hunter2 correct horse'",
       `gh api -X POST -H 'Authorization: token ${token}' repos/matabar/matabar/actions/runs/1/rerun`,
-    );
+      "gh secret set DB_PASSWORD --body 'hunter2 x'",
+      'gh secret set DB_PASSWORD -b hunter2',
+      "printf 'hunter2' | gcloud secrets versions add db-password --data-file=-",
+      'gcloud storage cp a https://me:hunter2@example.com/b',
+    ];
+    for (const c of commands) run(root, c);
     const lines = logLines(root);
-    expect(lines.map(l => l.decision)).toEqual(['ask', 'ask']);
+    expect(lines.length).toBe(commands.length);
     for (const l of lines) {
+      expect(l.decision).toBe('ask');
       expect(l.reason).toContain('`[command]`');
       expect(JSON.stringify(l)).not.toMatch(/hunter2|horse/);
       expect(JSON.stringify(l)).not.toContain(token);
@@ -873,7 +882,7 @@ describe('decision log', () => {
     expect(l.decision).toBe('block');
     expect(l.input).toBeNull();
   });
-  test('redacts secrets carried in the command', () => {
+  test('redacts secrets in the logged reason', () => {
     expect(
       redact(
         "GH_TOKEN=ghp_abc GOOGLE_OAUTH_ACCESS_TOKEN='x y' gh api --token=t1 -H 'Authorization: Bearer abc.def' x",

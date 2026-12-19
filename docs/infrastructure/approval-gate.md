@@ -192,21 +192,24 @@ writes nothing.
   hook input except `tool_input`: `session_id`, `transcript_path`, `cwd`,
   `permission_mode`, `hook_event_name`, `tool_name`, `tool_use_id`, and
   `agent_id` and `agent_type` inside a subagent; `null` when the input could not
-  be read), `command` (the Bash command), and `env`, the values of an explicit
+  be read), `command_sha256` and `command_length` (the SHA-256 and length of the
+  Bash command, not the command itself), and `env`, the values of an explicit
   allowlist of environment variables that tell how the session was started
   (`LOG_ENV` in the hook: `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_REMOTE`,
   `CLAUDE_CODE_SESSION_ID`, `CLAUDE_PROJECT_DIR`, `TERM_PROGRAM` and the like),
   never the whole environment.
-- **No secrets**: no variable outside the allowlist is read into the log, and
-  none on it holds a token. Token-shaped text in the command is replaced with
-  `[redacted]`: values of `*TOKEN*`, `*SECRET*`, `*KEY*`, `*PASSWORD*`,
-  `*CREDENTIAL*` or `*AUTH*` assignments, options and headers (to the closing
-  quote when the name is inside one, so a value with spaces goes whole),
-  `Authorization:` headers, `user:pass` after `-u` or `--user`, GitHub tokens,
-  Google OAuth tokens and Google API keys. The reason quotes the command's words
-  without their quotes, so in the log each quote becomes `` `[command]` `` (the
-  `command` field holds the redacted command) and the rest is redacted the same
-  way. A command over 8,000 characters is cut.
+- **No secrets**: the command itself is never logged, because a gated command
+  can carry a secret in more shapes than any pattern catches
+  (`gh secret set X -b <value>`, a value piped into `gcloud secrets`, a URL with
+  a password). The session transcript (`input.transcript_path`) already holds it
+  under `input.tool_use_id`, and `command_sha256` ties the line to it. The
+  reason the hook gave quotes the command, so in the log each quote becomes
+  `` `[command]` `` and only what it says about the command stays, and
+  token-shaped text in the rest (values of `*TOKEN*`, `*SECRET*`, `*KEY*`,
+  `*PASSWORD*`, `*CREDENTIAL*` or `*AUTH*` assignments, options and headers,
+  `user:pass` after `-u` or `--user`, GitHub and Google tokens and API keys) is
+  replaced with `[redacted]`. No environment variable outside the allowlist is
+  read into the log, and none on it holds a token.
 - **Never changes a decision**: a failure to build or write the line (a
   read-only checkout, a full disk) is reported on the hook's stderr and the
   answer stands; a command the hook does not gate is never affected.
@@ -214,13 +217,14 @@ writes nothing.
 To read it after a run, from the checkout's root:
 
 ```bash
-tail -n 5 .claude/logs/approval-gate.jsonl | jq '{time, decision, mode: .input.permission_mode, entry: .env.CLAUDE_CODE_ENTRYPOINT, command}'
+tail -n 5 .claude/logs/approval-gate.jsonl | jq '{time, decision, mode: .input.permission_mode, entry: .env.CLAUDE_CODE_ENTRYPOINT, tool_use_id: .input.tool_use_id}'
 ```
 
 A line shows what the hook answered, not what happened next: an `ask` line
 followed by the command running means the permission prompt was answered or
 resolved by something; the session's transcript (`input.transcript_path`)
-records that permission decision.
+records the command and that permission decision under the line's
+`input.tool_use_id`.
 
 ## Known bypasses
 
