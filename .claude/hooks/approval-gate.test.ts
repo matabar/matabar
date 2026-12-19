@@ -771,7 +771,9 @@ describe('decision log', () => {
       CLAUDE_CODE_REMOTE: 'true',
       GH_TOKEN: 'not-logged',
     });
-    expect(JSON.parse(p.stdout.toString()).hookSpecificOutput.permissionDecision).toBe('ask');
+    expect(
+      JSON.parse(p.stdout.toString()).hookSpecificOutput.permissionDecision,
+    ).toBe('ask');
     const lines = logLines(root);
     expect(lines.length).toBe(1);
     const [l] = lines;
@@ -826,7 +828,9 @@ describe('decision log', () => {
     ]) {
       const p = run(root, 'terragrunt apply', mode);
       expect(p.exitCode).toBe(0);
-      expect(JSON.parse(p.stdout.toString()).hookSpecificOutput.permissionDecision).toBe(want);
+      expect(
+        JSON.parse(p.stdout.toString()).hookSpecificOutput.permissionDecision,
+      ).toBe(want);
       expect(p.stderr.toString()).toContain('could not write its decision log');
     }
     const plain = run(root, 'git status');

@@ -2225,10 +2225,16 @@ export function redact(command: string): string {
     '[A-Za-z0-9_-]*(?:token|secret|passw(?:or)?d|key|credentials?|auth)[A-Za-z0-9_-]*';
   return cut
     .replace(
-      new RegExp(`(\\b${secretName}=|--${secretName}[= ])("[^"]*"|'[^']*'|\\S+)`, 'gi'),
+      new RegExp(
+        `(\\b${secretName}=|--${secretName}[= ])("[^"]*"|'[^']*'|\\S+)`,
+        'gi',
+      ),
       '$1[redacted]',
     )
-    .replace(/(authorization:\s*)(?:(?:bearer|token|basic)\s+)?[^'"\s]+/gi, '$1[redacted]')
+    .replace(
+      /(authorization:\s*)(?:(?:bearer|token|basic)\s+)?[^'"\s]+/gi,
+      '$1[redacted]',
+    )
     .replace(
       /\b(?:gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|ya29\.[A-Za-z0-9._-]+)/g,
       '[redacted]',
@@ -2296,9 +2302,8 @@ if (import.meta.main) {
   } catch (err) {
     // Without its input the hook cannot tell what runs: block.
     const reason = `approval-gate hook could not read its input, so the command is blocked: ${err}`;
-    writeLog(
-      checkout(process.cwd()),
-      () => logLine('block', reason, null, '', process.env),
+    writeLog(checkout(process.cwd()), () =>
+      logLine('block', reason, null, '', process.env),
     );
     process.stderr.write(`${reason}\n`);
     process.exit(2);
@@ -2351,9 +2356,7 @@ if (import.meta.main) {
   } catch (err) {
     if (GATED_NAME.test(command)) {
       const reason = `approval-gate hook error on a command that mentions a gated tool, so it is blocked: ${err}`;
-      writeLog(root, () =>
-        logLine('block', reason, raw, command, process.env),
-      );
+      writeLog(root, () => logLine('block', reason, raw, command, process.env));
       process.stderr.write(`${reason}\n`);
       process.exit(2);
     }
