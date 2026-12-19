@@ -19,10 +19,12 @@ re-stages staged HCL and Terraform files; a path with characters outside
 `[A-Za-z0-9._/-]` is skipped with a warning. The formatter runs through
 `.github/scripts/dev-shell.sh`, so a commit made outside the dev shell (a GUI
 git client, an IDE) still formats with the pinned tools: when the shell is not
-loaded and `nix` is on the `PATH`, it enters `nix develop` first. That needs
-flakes turned on (see [New machine](../getting-started/new-machine.md)); with
-them off, the hook fails. `bun install --ignore-scripts` skips Lefthook's own
-install step, so install the hooks once per clone, after
+loaded and `nix` is on the `PATH`, it runs in the dev shell's saved environment
+([Hooks](ai-agents.md#hooks), "Launcher"), and fails with a message to retry
+while that is built for the first time. That needs flakes turned on (see
+[New machine](../getting-started/new-machine.md)); with them off, the hook
+fails. `bun install --ignore-scripts` skips Lefthook's own install step, so
+install the hooks once per clone, after
 `bun install --frozen-lockfile --ignore-scripts` (it is written to
 `.git/hooks`). The `main` guard compares the current branch name with `main`, so
 a commit on a detached HEAD is not blocked:
