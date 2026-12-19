@@ -9,7 +9,7 @@ COPY package.json bun.lock tsconfig.common.json ./
 COPY apps/home/package.json apps/home/package.json
 RUN bun install --frozen-lockfile --ignore-scripts --filter home
 COPY apps/home apps/home
-# The Markdown that /docs renders (apps/home/source.config.ts reads ../../docs).
+# The Markdown that /docs renders (apps/home/lib/docs-source.ts reads ../../docs).
 COPY docs docs
 RUN cd apps/home && bun --bun run next build
 
