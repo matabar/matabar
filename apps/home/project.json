@@ -54,7 +54,7 @@
       ],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "bun --bun run fumadocs-mdx && bun --bun run next typegen && bun --bun run tsc --noEmit"
+        "command": "bun --bun run next typegen && bun --bun run tsc --noEmit"
       }
     },
     "test": {

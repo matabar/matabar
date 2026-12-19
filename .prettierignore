@@ -1,7 +1,6 @@
 # Generated or vendored files that Prettier must not rewrite.
 **/node_modules/
 **/.next/
-**/.source/
 **/dist/
 .agents/skills/link-workspace-packages/
 .agents/skills/nx-workspace/

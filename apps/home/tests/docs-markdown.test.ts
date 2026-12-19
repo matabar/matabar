@@ -100,4 +100,15 @@ describe('remarkRepoDocs', () => {
       'https://github.com/matabar/matabar/blob/main/AGENTS.md',
     );
   });
+
+  test('sets the frontmatter title from the first heading', () => {
+    const tree: Root = {type: 'root', children: []};
+    const data: {frontmatter?: Record<string, unknown>} = {};
+    remarkRepoDocs()(tree, {
+      path: doc('infrastructure/dns.md'),
+      value: '# DNS (`dns-zone`)\n\nText.\n',
+      data,
+    });
+    expect(data.frontmatter).toEqual({title: 'DNS (dns-zone)'});
+  });
 });

@@ -66,8 +66,9 @@ const nextConfig: NextConfig = {
   rewrites: async () => firebaseRewrites,
 };
 
-// Fumadocs MDX compiles the docs/ Markdown for the /docs pages (see
-// source.config.ts) and writes its generated index to .source/.
+// Fumadocs MDX compiles the docs/ Markdown for the /docs pages: the bundler
+// expands the defineDocs macro in lib/docs-source.ts, with the global options
+// of source.config.ts. Nothing is generated outside .next/.
 const withMDX = createMDX();
 
 export default withMDX(nextConfig);
