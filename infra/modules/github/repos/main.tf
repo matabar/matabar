@@ -95,7 +95,8 @@ resource "github_workflow_repository_permissions" "this" {
 }
 
 # Labels this repository relies on (Dependabot only applies labels that
-# exist). GitHub's default labels stay unmanaged. Adopted (#100).
+# exist; docs-context marks agent docs findings). GitHub's default labels stay
+# unmanaged. Adopted (#100, #493).
 import {
   for_each = var.issue_labels
   to       = github_issue_label.this[each.key]
