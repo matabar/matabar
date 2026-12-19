@@ -8,11 +8,11 @@ paths below that start with `infra/` are relative to the repository root.
 
 This directory creates the GCP project, the remote state bucket, Cloud DNS for
 `matabar.online`, the Cloud Run service and domain mappings, sign-in (Identity
-Platform), the Firestore database, and the GitHub settings of this very
-repository (branch rules, the `production` environment). It does not run a
-virtual machine. It replaces the former `matabar/personal-infra` and
-`matabar/matabar.online` repositories. The site lives in
-[`apps/home`](../apps/home.md), a Next.js app that runs on Cloud Run.
+Platform), the Firestore database, the project's monthly billing budget, and the
+GitHub settings of this very repository (branch rules, the `production`
+environment). It does not run a virtual machine. It replaces the former
+`matabar/personal-infra` and `matabar/matabar.online` repositories. The site
+lives in [`apps/home`](../apps/home.md), a Next.js app that runs on Cloud Run.
 
 This repository is public. Its history was rewritten on 2026-11-27 to drop
 author email addresses and the retired VM stack's SSH allowlist IPs. The former

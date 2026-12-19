@@ -45,6 +45,12 @@ every plan.
 
 ## Undo
 
-Delete the unit in a pull request. Deploy refuses a plan that destroys anything
-unless the owner runs it with `allow_destroy`
-([Plan, deploy and drift](plan-deploy-drift.md)).
+Deleting the unit alone leaves the budget live: CI never plans or applies a unit
+deleted in the range ([Plan, deploy and drift](plan-deploy-drift.md), "Unit
+selection"). Undo it in two pull requests instead:
+
+1. Remove the `google_billing_budget` resource from the module and keep the
+   unit. Deploy then plans 1 to destroy and refuses it, so the owner runs Deploy
+   by hand with `allow_destroy`
+   ([Plan, deploy and drift](plan-deploy-drift.md)).
+2. Once that apply has run, delete the unit and the module.
