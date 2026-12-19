@@ -54,12 +54,22 @@ Rebuilding the project repeats them; the drift plan cannot see them.
   `project-checks` drift check reports. The project unit records the deletion in
   code (`google_project_default_service_accounts`, see
   [Project identity](project-identity.md)).
+- **The Firebase service agent's edit of the Web OAuth client** (2026-12-07
+  21:03 UTC). Creating `google_firebase_web_app.home` through OpenTofu made
+  Firebase's service agent enable `fcmregistrations`, `firebaseappdistribution`
+  and `firebaseinstallations` (adopted into `project_services`,
+  [#434](https://github.com/matabar/matabar/pull/434)) and update the console
+  Web OAuth client (`UpdateClientWithMask`). No API reads that client, so the
+  change is not visible; the client stays the
+  [console exception](console-exception.md), and its settings are checked there
+  if Google sign-in breaks.
 - **The billing account** `01840C-61ACE5-5FE73D` was created by hand in the
   Google Cloud console, before this repository. The Cloud Billing API cannot
   create a billing account for a personal Google account (creating one is
   limited to reseller subaccounts), so there is nothing to adopt. The project
-  unit links the project to it, and `bootstrap/github-wif` grants the CI
-  identities their roles on it (see
+  unit links the project to it, `bootstrap/github-wif` grants the CI identities
+  their roles on it, and the [`billing-budget`](billing-budget.md) unit keeps a
+  budget on it (see
   [GitHub Actions identity](github-actions-identity.md#billing-roles),
   [#491](https://github.com/matabar/matabar/issues/491)); the role that linking
   needs is in [Bootstrap and cutover](bootstrap.md) ("What cannot be done in
@@ -130,6 +140,61 @@ Rebuilding the project repeats them; the drift plan cannot see them.
   The member is an email address, which this public repository does not hold. It
   is the break-glass access to everything else. Decided 2026-12-03: it stays the
   creator grant, outside code.
+
+## Re-check ([#493](https://github.com/matabar/matabar/issues/493))
+
+The owner's `gh` and `gcloud` ran the same read-only inventory again on
+2026-12-18, for both repositories and the project, with the Admin Activity audit
+log since 2026-12-03. Every resource and binding found is in code, a resource or
+binding Google manages (service agents, the system Workload Identity pools, the
+legacy bucket roles), or already listed on this page, except the label below;
+the audit log shows no change by a person outside OpenTofu. Findings:
+
+- The `docs-context` label on `matabar/matabar` had been made by hand; it is now
+  in `issue_labels` (see [GitHub repositories](github-repositories.md)).
+- The Firebase service agent's edit of the Web OAuth client (above).
+- `billingbudgets.googleapis.com` was in `project_services` but not yet enabled;
+  the owner's apply of the project unit after
+  [#494](https://github.com/matabar/matabar/pull/494) enabled it, for the
+  [Billing budget](billing-budget.md) unit.
+- Identity Platform tenants could not be listed (the request returned 400), so
+  their absence is unconfirmed. Nothing here uses multi-tenancy: the code
+  creates no tenant, and sign-in uses the project-level configuration, so a
+  tenant would serve nothing. No decision is needed.
+
+The full results are on the issue.
+
+## Third-party GitHub Apps ([#492](https://github.com/matabar/matabar/issues/492))
+
+GitHub has no API or provider resource that installs an App on a personal
+account's repositories, so these installations are not in code and the drift
+plan cannot see them. They are recorded here from the owner's installed Apps
+page (read on 2026-12-18; the owner's `gh` token cannot list them, because
+`GET /user/installations` accepts only a user token issued through a GitHub
+App). The owner installed each one. Three of them have **all repositories**
+selected, so they reach `matabar/matabar` and
+`matabar/terraform-provider-github` and every future repository; the two Apps
+this repository owns are on `matabar/matabar` only (above), and Scalr is on
+`matabar/yapi` only.
+
+| App    | Installed  | Repositories     | Permissions                                                                                                                                                                                | Why it is there                          | Decision                                           |
+| ------ | ---------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | -------------------------------------------------- |
+| Claude | 2026-11-16 | All repositories | Read: Dependabot alerts, administration, commit statuses, merge queues, metadata. Write: actions, checks, code, discussions, issues, pull requests, repository creation, hooks, workflows. | Claude Code sessions and project threads | Kept: the agents open the pull requests through it |
+| Cursor | 2025-07-09 | All repositories | Read: actions, commit statuses, deployments, metadata, packages, pages. Write: checks, code, discussions, issues, pull requests, workflows. A permission update is waiting for review.     | Cursor background agents                 | Kept (decided 2026-12-19)                          |
+| Linear | 2026-04-05 | All repositories | Read: checks, metadata. Write: issues, pull requests.                                                                                                                                      | Linear's issue and pull request links    | Kept (decided 2026-12-19)                          |
+| Scalr  | 2024-06-26 | `matabar/yapi`   | Read: code, metadata. Write: commit statuses, pull requests, hooks. A permission update is waiting for review.                                                                             | A different repository                   | Out of scope: neither repository here is selected  |
+
+The owner uninstalled GitHub Learning Lab on 2026-12-19 (it had write access to
+administration and code on all repositories) and decided to keep the others.
+Narrowing a selection or uninstalling an App is done on the App's page under
+`https://github.com/settings/installations` ("Configure"); it is not code.
+
+To check the list again, open that page and compare each App's repository
+selection and permissions with the table. A new installation, a widened
+selection or an accepted permission update is added here in the same change that
+needs it. No scheduled job compares the installations with this list: it would
+need a user token issued through a GitHub App, which no workflow holds today, so
+the check stays manual.
 
 ## Decisions ([#100](https://github.com/matabar/matabar/issues/100))
 
