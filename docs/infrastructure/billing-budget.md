@@ -37,6 +37,10 @@ and are bootstrap-tier, applied by the owner:
   for the apply identity on the billing account
   ([GitHub Actions identity](github-actions-identity.md#billing-roles)).
 
+A plan that only creates the budget calls no Budgets API, so it passes even
+without these. Deploy's first apply is what proves them; once the budget exists,
+every plan reads it and needs the plan identity's role.
+
 The unit lists `project` and `bootstrap/github-wif` in `dependencies` for
 ordering only, and takes the billing account and the project number from
 `infra/live/prod/env.hcl`. The budget filter names the project by number,
