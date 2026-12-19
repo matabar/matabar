@@ -2271,7 +2271,7 @@ export function logLine(
   return `${JSON.stringify({
     time: new Date().toISOString(),
     decision,
-    reason,
+    reason: redact(reason),
     input: input === null ? null : rest,
     command: redact(command),
     env: vars,

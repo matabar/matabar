@@ -820,6 +820,22 @@ describe('decision log', () => {
     expect(lines[1].input.agent_type).toBe('reviewer');
     expect(lines[1].input.agent_id).toBe('a1');
   });
+  test('keeps no clear secret anywhere in the line', () => {
+    const root = fakeCheckout();
+    const token = `ghp_${'c'.repeat(36)}`;
+    run(root, "tofu apply -var 'db_password=hunter2'");
+    run(
+      root,
+      `gh api -X POST -H 'Authorization: token ${token}' repos/matabar/matabar/actions/runs/1/rerun`,
+    );
+    const lines = logLines(root);
+    expect(lines.map(l => l.decision)).toEqual(['ask', 'ask']);
+    for (const l of lines) {
+      expect(l.reason).toContain('[redacted]');
+      expect(JSON.stringify(l)).not.toContain('hunter2');
+      expect(JSON.stringify(l)).not.toContain(token);
+    }
+  });
   test('writes nothing for a command it does not gate', () => {
     const root = fakeCheckout();
     expect(run(root, 'git status').stdout.toString()).toBe('');
