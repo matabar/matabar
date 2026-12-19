@@ -61,6 +61,8 @@ GEMINI.md
 # Next.js
 .next/
 next-env.d.ts
+# Fumadocs MDX's temporary evaluation bundles under Bun (apps/home/.source/)
+.source/
 *.tsbuildinfo
 
 # The dev shell's environment and Nix GC root, written by

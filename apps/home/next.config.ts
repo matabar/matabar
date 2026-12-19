@@ -68,7 +68,8 @@ const nextConfig: NextConfig = {
 
 // Fumadocs MDX compiles the docs/ Markdown for the /docs pages: the bundler
 // expands the defineDocs macro in lib/docs-source.ts, with the global options
-// of source.config.ts. Nothing is generated outside .next/.
+// of source.config.ts. Under Bun it writes temporary evaluation bundles to
+// .source/ while it builds (ignored by Git, Prettier, ESLint and Docker).
 const withMDX = createMDX();
 
 export default withMDX(nextConfig);

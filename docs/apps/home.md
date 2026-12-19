@@ -861,9 +861,11 @@ the same on GitHub and on the site; how the docs share the site's theme is
   `GET /api/search?query=`.
 - `app/globals.css` imports Fumadocs' `shadcn.css` and `preset.css`, so the docs
   take the site's shadcn tokens.
-- `fumadocs-mdx` generates no files: the collection exists only in the bundle,
-  so `typecheck` needs no generation step. An old `apps/home/.source/` from
-  `fumadocs-mdx` 15 is unused and can be deleted.
+- `fumadocs-mdx` generates no index: the collection exists only in the bundle,
+  so `typecheck` needs no generation step. Under Bun, `next dev` and
+  `next build` write temporary evaluation bundles to `.source/` and delete each
+  one when done; the folder stays ignored by Git, Prettier, ESLint and Docker,
+  so a bundle left by a killed build is never checked or committed.
 - The `lint`, `typecheck`, `test`, `build` and `image` targets take `docs/**` as
   an input, so a docs change affects `home`, runs the `image` check (which
   requests a `/docs` page and `/api/search`) and redeploys the site. The
