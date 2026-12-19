@@ -18,20 +18,23 @@ the hook refuses the command with the same reason: run it yourself in a terminal
 like every Nx target), or switch the session to a mode that prompts and let the
 agent retry.
 
-**Under Remote Control.** There is no separate gate dialog, on the Mac or
-anywhere else. The gate's `ask` is Claude Code's ordinary permission prompt, and
-in a session driven over Remote Control the same prompt is shown in the remote
-client (claude.ai or the mobile app) as well as on the Mac. Approving it in any
-of them is the owner's approval of that exact command, so it counts like a
-terminal approval. Before approving, read the command (the whole line, not only
-its start) and check that it is the one you mean to run now. Whether the remote
-client also shows the `Approval gate:` reason is not yet confirmed (#509); do
-not rely on seeing it, and judge by the command. An agent never sees the reason
-of a prompt the owner approved, so it cannot tell from the outcome whether the
-gate fired: a gated command that ran after an ordinary-looking permission prompt
-was answered went through the gate. Agents must not report "the gate did not
-block" for it, and must not describe the gate to the owner as a dialog on the
-Mac.
+**Under Remote Control.** The gate is not known to stop a gated command in a
+session driven over Remote Control. On 2026-12-19 a gated command
+(`terragrunt --working-dir /nonexistent apply`) ran in such a session while the
+owner saw no permission prompt at all, in the remote client or on the Mac. The
+hook answers `ask` for that command in the modes that prompt, so the gap is not
+in its analysis: a pending `ask` was resolved as "allow" by something other than
+the owner, or never reached the owner. The cause is open (#523, #524). Until it
+is fixed:
+
+- The owner runs gated commands in a terminal (for example
+  `bun --bun nx run infra:bootstrap-apply` from the repository root), not
+  through a Remote Control session, and agents do not start one for them.
+- An agent whose gated command ran without a refusal reports "it ran", which may
+  be a gate gap, and asks the owner whether they saw and answered a prompt. It
+  does not report that the gate approved or held the command, and does not
+  report "the gate did not block" as a finding either, because it cannot see the
+  prompt or its answer.
 
 ## Gated commands
 
@@ -182,6 +185,9 @@ not a sandbox. It does not see:
   example written to a file first and then run);
 - commands run outside the `Bash` tool: the owner's own terminal, the desktop
   app's terminal panel, MCP tools, a cloud session;
+- a session driven over Remote Control: a gated command ran there with no prompt
+  shown to the owner (2026-12-19, #523, #524; "Approval route", "Under Remote
+  Control");
 - input fed to a shell through another file descriptor (`exec 3< <(...)` then
   `bash <&3`);
 - a wrapper the hook does not know (a tool manager's `exec`, a task runner): it
@@ -227,13 +233,13 @@ twice:
   `-i%` and `--repl=`). Parse a wrapper's options as its own getopt does
   (grouped short options, attached and optional values, long-option prefixes)
   and test each form.
-- Agents driving a Remote Control session reported "the gate did not block
-  either apply run" (#509) because they saw no dialog they recognised as the
-  gate. The gate's prompt is the ordinary permission prompt (see "Approval
-  route", "Under Remote Control"), and an agent does not see the reason of an
-  approved `ask`, so a prompt the owner answered is the gate's approval, not a
-  gap. Brief agents that the gate prompts through Claude Code's permission
-  prompt, never as a separate dialog on the Mac.
+- #509 first read a Remote Control run of a gated command as the owner's
+  approval of the gate's ordinary prompt, and #522 wrote that into these pages.
+  The #509 check disproved it: the command ran and no prompt was shown to the
+  owner. An agent never sees a prompt or its answer, so it cannot tell from the
+  outcome that the gate held. Report "it ran" as a possible gate gap, ask the
+  owner whether a prompt was shown and answered, and do not run gated commands
+  through Remote Control until #523 and #524 are fixed.
 
 ## Testing the hook
 
