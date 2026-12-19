@@ -35,7 +35,8 @@ transcript and the desktop app's log) show what happened:
 - Two minutes later the app logged that request as aborted, not answered on the
   Mac (an answer there logs `respondToToolPermission`), and the transcript
   records the command as accepted once with `source: user_temporary`: the prompt
-  was answered from the Remote Control side, by something other than the owner.
+  was answered from the Remote Control side, not on the Mac. The records do not
+  show by whom, and the owner saw no prompt.
 - No allow rule in the user, local or managed settings matches the command, and
   the decision's source is a user answer, not the auto-mode classifier. So of
   the three causes #524 listed, the remote answer is the one the records show;
@@ -164,12 +165,12 @@ In a session where the prompt may not reach the owner (Remote Control, the
 desktop app, an unknown entry point; see "Under Remote Control"), the hook
 answers `deny` in every mode. Elsewhere:
 
-| Mode                             | What happens to a gated command                                                                                                                                                                                         |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `default`, `acceptEdits`, `plan` | The hook answers `ask`: the permission prompt shows the reason and the owner decides.                                                                                                                                   |
-| `auto`                           | The hook answers `ask`. The docs say a hook's `ask` goes to the prompt and the auto-mode classifier does not decide it.                                                                                                 |
-| `bypassPermissions`, `dontAsk`   | The hook answers `deny` with the reason. `dontAsk` turns every prompt into a refusal, and the docs do not promise a prompt for a hook's `ask` under `bypassPermissions`, so the hook refuses instead of relying on one. |
-| `claude -p` (non-interactive)    | An `ask` nobody can answer is refused; Claude reads the reason.                                                                                                                                                         |
+| Mode                             | What happens to a gated command                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `default`, `acceptEdits`, `plan` | The hook answers `ask`: the permission prompt shows the reason and the owner decides.                                                                                                                                                                                                                                                                       |
+| `auto`                           | The hook answers `ask`. The docs say a hook's `ask` goes to the prompt and the auto-mode classifier does not decide it.                                                                                                                                                                                                                                     |
+| `bypassPermissions`, `dontAsk`   | The hook answers `deny` with the reason. `dontAsk` turns every prompt into a refusal, and the docs do not promise a prompt for a hook's `ask` under `bypassPermissions`, so the hook refuses instead of relying on one. The reason says to switch to a mode that prompts, or, where the prompt may not reach the owner, to run the command from a terminal. |
+| `claude -p` (non-interactive)    | An `ask` nobody can answer is refused; Claude reads the reason.                                                                                                                                                                                                                                                                                             |
 
 The reviewer subagent's issue filing is the exception: the hook answers `allow`
 for it in every mode. Subagents run the same hooks. Deny and ask permission
@@ -336,10 +337,13 @@ bun test ./.claude/hooks/approval-gate.test.ts
 The tests run the hook in throwaway checkouts under the system temporary
 directory, deleted afterwards, so they never write to your own decision log.
 
-One command by hand (no output means "no decision"):
+One command by hand (no output means "no decision"). The hook reads
+`CLAUDE_CODE_ENTRYPOINT`, which a plain shell does not set, so set it to `cli`
+to see what a terminal `claude` session gets (without it the hook answers
+`deny`):
 
 ```bash
-echo '{"cwd":"'"$PWD"'","tool_name":"Bash","permission_mode":"default","tool_input":{"command":"bun --bun nx run infra:bootstrap-apply"}}' | bun .claude/hooks/approval-gate.ts
+echo '{"cwd":"'"$PWD"'","tool_name":"Bash","permission_mode":"default","tool_input":{"command":"bun --bun nx run infra:bootstrap-apply"}}' | CLAUDE_CODE_ENTRYPOINT=cli bun .claude/hooks/approval-gate.ts
 ```
 
 A change to the hook or to the gated set adds its cases to that file (at least

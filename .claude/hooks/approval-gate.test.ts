@@ -797,6 +797,24 @@ describe('approval gate', () => {
     ).hookSpecificOutput.permissionDecisionReason;
     expect(reason).toContain('Remote Control');
     expect(reason).toContain('in a terminal');
+    // In a mode without prompts the reason gives the terminal route too, not
+    // a mode switch that would be refused again.
+    const bypass = JSON.parse(
+      run(
+        ROOT,
+        gated,
+        'bypassPermissions',
+        null,
+        remoteControl,
+      ).stdout.toString(),
+    ).hookSpecificOutput;
+    expect(bypass.permissionDecision).toBe('deny');
+    expect(bypass.permissionDecisionReason).toContain('in a terminal');
+    expect(bypass.permissionDecisionReason).not.toContain('switch the session');
+    expect(
+      JSON.parse(run(ROOT, gated, 'dontAsk').stdout.toString())
+        .hookSpecificOutput.permissionDecisionReason,
+    ).toContain('switch the session');
     // Where the prompt shows on the owner's screen, it still asks.
     for (const entry of ['cli', 'claude-vscode'])
       expect(decideIn({CLAUDE_CODE_ENTRYPOINT: entry}, gated, 'auto')).toBe(

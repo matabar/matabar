@@ -2368,18 +2368,21 @@ if (import.meta.main) {
         const mode =
           (input as {permission_mode?: string}).permission_mode ?? 'default';
         const unseen = unseenPrompt(process.env);
+        const terminal =
+          'the owner runs the command in a terminal (for example `bun --bun nx run infra:bootstrap-apply` from the repository root), or in a `claude` session started in a terminal, and approves the prompt there.';
         if (mode === 'bypassPermissions' || mode === 'dontAsk') {
           answer(
             'deny',
             `${reason} This session runs in ${mode} mode, where no approval prompt is shown, so the hook refuses it: ` +
-              'ask the owner to run the command, or to switch the session to a mode that prompts (default, acceptEdits, plan or auto) and approve it there.',
+              (unseen === null
+                ? 'ask the owner to run the command, or to switch the session to a mode that prompts (default, acceptEdits, plan or auto) and approve it there.'
+                : `it also ${unseen}, where a prompt may be answered without the owner seeing it, so ${terminal}`),
             kind,
           );
         } else if (unseen !== null) {
           answer(
             'deny',
-            `${reason} This session ${unseen}, where the permission prompt can be answered without the owner seeing it, so the hook refuses it: ` +
-              'the owner runs the command in a terminal (for example `bun --bun nx run infra:bootstrap-apply` from the repository root), or in a `claude` session started in a terminal, and approves the prompt there.',
+            `${reason} This session ${unseen}, where the permission prompt can be answered without the owner seeing it, so the hook refuses it: ${terminal}`,
             kind,
           );
         } else {
