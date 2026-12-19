@@ -168,6 +168,53 @@ of this repository; the hook script itself uses no network and answers in about
 10 ms (the launcher may download the shell in the background on a cold call, as
 above).
 
+## Decision log
+
+The hook keeps a local record of what it decided, so a run can be checked
+afterwards from the repository side: whether the gate ran, what it answered, in
+which permission mode, and how the session was started (#523). Every `ask`,
+`deny` and `allow` it answers, and every call it blocks with exit 2 (`block`:
+unreadable input, or an error in its analysis of a command that mentions a gated
+tool), appends one JSON line to `.claude/logs/approval-gate.jsonl` in the
+checkout the session works in (the project directory's checkout, else the
+working directory's; a worktree has its own). A command the hook does not gate
+writes nothing.
+
+- **Local and gitignored**: `.gitignore` lists `.claude/logs/`, so the log is
+  never committed. The file is created owner-only (`0600`, its directory
+  `0700`), grows by one short line per gated command, and is never rotated or
+  sent anywhere; delete it whenever you like.
+- **What a line holds**: `time` (UTC, ISO 8601), `decision` (`ask`, `deny`,
+  `allow` or `block`), the `reason` the hook gave, `input` (every field of the
+  hook input except `tool_input`: `session_id`, `transcript_path`, `cwd`,
+  `permission_mode`, `hook_event_name`, `tool_name`, `tool_use_id`, and
+  `agent_id` and `agent_type` inside a subagent; `null` when the input could not
+  be read), `command` (the Bash command), and `env`, the values of an explicit
+  allowlist of environment variables that tell how the session was started
+  (`LOG_ENV` in the hook: `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_REMOTE`,
+  `CLAUDE_CODE_SESSION_ID`, `CLAUDE_PROJECT_DIR`, `TERM_PROGRAM` and the like),
+  never the whole environment.
+- **No secrets**: no variable outside the allowlist is read into the log, and
+  none on it holds a token. Token-shaped text in the command (values of
+  `*TOKEN*`, `*SECRET*`, `*KEY*`, `*PASSWORD*`, `*CREDENTIAL*` or `*AUTH*`
+  assignments and options, `Authorization:` headers, GitHub and Google OAuth
+  tokens) is replaced with `[redacted]`, and a command over 8,000 characters is
+  cut.
+- **Never changes a decision**: a failure to build or write the line (a
+  read-only checkout, a full disk) is reported on the hook's stderr and the
+  answer stands; a command the hook does not gate is never affected.
+
+To read it after a run, from the checkout's root:
+
+```bash
+tail -n 5 .claude/logs/approval-gate.jsonl | jq '{time, decision, mode: .input.permission_mode, entry: .env.CLAUDE_CODE_ENTRYPOINT, command}'
+```
+
+A line shows what the hook answered, not what happened next: an `ask` line
+followed by the command running means the permission prompt was answered or
+resolved by something; the session's transcript (`input.transcript_path`)
+records that permission decision.
+
 ## Known bypasses
 
 The gate is a guardrail against an agent running a changing command by mistake,
@@ -245,6 +292,9 @@ dot-directories unless given the path):
 ```bash
 bun test ./.claude/hooks/approval-gate.test.ts
 ```
+
+The tests run the hook in throwaway checkouts under the system temporary
+directory, so they never write to your own decision log.
 
 One command by hand (no output means "no decision"):
 

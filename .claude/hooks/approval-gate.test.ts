@@ -4,30 +4,65 @@
 // must give no decision; "P": it must allow (only the reviewer subagent's
 // issue filing, #232). Run from the repository root:
 //   bun test .claude/hooks/
-// Nothing here runs the commands themselves.
+// Nothing here runs the commands themselves. The hook runs in a throwaway
+// checkout (the three marker files repoRoot looks for) under the system
+// temporary directory, so its decision log is written there, not here.
 import {describe, expect, test} from 'bun:test';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {LOG_PATH, redact} from './approval-gate';
 
 const HOOK = join(import.meta.dir, 'approval-gate.ts');
-const ROOT = join(import.meta.dir, '..', '..');
+
+// A new empty checkout of this repository, as far as the hook can tell.
+function fakeCheckout(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'approval-gate-'));
+  mkdirSync(join(dir, 'infra'));
+  for (const f of ['nx.json', 'AGENTS.md', join('infra', 'root.hcl')])
+    writeFileSync(join(dir, f), '');
+  return dir;
+}
+
+const ROOT = fakeCheckout();
+
+function run(
+  root: string,
+  command: string,
+  mode = 'default',
+  agent: string | null = null,
+  env: Record<string, string> = {},
+) {
+  const input = JSON.stringify({
+    session_id: 's1',
+    transcript_path: join(root, 't.jsonl'),
+    cwd: root,
+    hook_event_name: 'PreToolUse',
+    tool_name: 'Bash',
+    tool_use_id: 'toolu_1',
+    permission_mode: mode,
+    ...(agent === null ? {} : {agent_id: 'a1', agent_type: agent}),
+    tool_input: {command, description: 'x'},
+  });
+  return Bun.spawnSync(['bun', HOOK], {
+    stdin: Buffer.from(input),
+    env: {...process.env, CLAUDE_PROJECT_DIR: root, ...env},
+  });
+}
 
 function decide(
   command: string,
   mode = 'default',
   agent: string | null = null,
 ): string {
-  const input = JSON.stringify({
-    cwd: ROOT,
-    hook_event_name: 'PreToolUse',
-    tool_name: 'Bash',
-    permission_mode: mode,
-    ...(agent === null ? {} : {agent_id: 'a1', agent_type: agent}),
-    tool_input: {command},
-  });
-  const p = Bun.spawnSync(['bun', HOOK], {
-    stdin: Buffer.from(input),
-    env: {...process.env, CLAUDE_PROJECT_DIR: ROOT},
-  });
+  const p = run(ROOT, command, mode, agent);
   const out = p.stdout.toString();
   return out === ''
     ? 'none'
@@ -715,5 +750,113 @@ describe('approval gate', () => {
   test('blocks on unreadable input', () => {
     const p = Bun.spawnSync(['bun', HOOK], {stdin: Buffer.from('not json')});
     expect(p.exitCode).toBe(2);
+  });
+});
+
+// The decision log (docs/infrastructure/approval-gate.md, "Decision log").
+function logLines(root: string): Array<Record<string, any>> {
+  const path = join(root, LOG_PATH);
+  if (!existsSync(path)) return [];
+  return readFileSync(path, 'utf8')
+    .trimEnd()
+    .split('\n')
+    .map(l => JSON.parse(l));
+}
+
+describe('decision log', () => {
+  test('writes one line per answer with the input, mode and session start', () => {
+    const root = fakeCheckout();
+    const p = run(root, 'terragrunt apply', 'auto', null, {
+      CLAUDE_CODE_ENTRYPOINT: 'remote-control',
+      CLAUDE_CODE_REMOTE: 'true',
+      GH_TOKEN: 'not-logged',
+    });
+    expect(JSON.parse(p.stdout.toString()).hookSpecificOutput.permissionDecision).toBe('ask');
+    const lines = logLines(root);
+    expect(lines.length).toBe(1);
+    const [l] = lines;
+    expect(l.decision).toBe('ask');
+    expect(l.reason).toStartWith('Approval gate: this runs');
+    expect(Number.isNaN(Date.parse(l.time))).toBe(false);
+    expect(l.command).toBe('terragrunt apply');
+    expect(l.input).toEqual({
+      session_id: 's1',
+      transcript_path: join(root, 't.jsonl'),
+      cwd: root,
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Bash',
+      tool_use_id: 'toolu_1',
+      permission_mode: 'auto',
+    });
+    expect(l.env.CLAUDE_CODE_ENTRYPOINT).toBe('remote-control');
+    expect(l.env.CLAUDE_CODE_REMOTE).toBe('true');
+    expect(l.env.CLAUDE_PROJECT_DIR).toBe(root);
+    expect(l.env.GH_TOKEN).toBeUndefined();
+    expect(JSON.stringify(l)).not.toContain('not-logged');
+    expect(statSync(join(root, LOG_PATH)).mode & 0o077).toBe(0);
+  });
+  test('logs deny, the reviewer allow and the agent type', () => {
+    const root = fakeCheckout();
+    run(root, 'tofu destroy', 'dontAsk');
+    run(
+      root,
+      "gh api -X POST repos/matabar/matabar/issues -f title=x -f body='y'",
+      'bypassPermissions',
+      'reviewer',
+    );
+    const lines = logLines(root);
+    expect(lines.map(l => l.decision)).toEqual(['deny', 'allow']);
+    expect(lines[0].input.permission_mode).toBe('dontAsk');
+    expect(lines[1].input.agent_type).toBe('reviewer');
+    expect(lines[1].input.agent_id).toBe('a1');
+  });
+  test('writes nothing for a command it does not gate', () => {
+    const root = fakeCheckout();
+    expect(run(root, 'git status').stdout.toString()).toBe('');
+    expect(existsSync(join(root, LOG_PATH))).toBe(false);
+  });
+  test('a log that cannot be written leaves the decision unchanged', () => {
+    const root = fakeCheckout();
+    // `.claude/logs` is a file, so the log directory cannot be made.
+    mkdirSync(join(root, '.claude'));
+    writeFileSync(join(root, '.claude', 'logs'), '');
+    for (const [mode, want] of [
+      ['default', 'ask'],
+      ['dontAsk', 'deny'],
+    ]) {
+      const p = run(root, 'terragrunt apply', mode);
+      expect(p.exitCode).toBe(0);
+      expect(JSON.parse(p.stdout.toString()).hookSpecificOutput.permissionDecision).toBe(want);
+      expect(p.stderr.toString()).toContain('could not write its decision log');
+    }
+    const plain = run(root, 'git status');
+    expect(plain.exitCode).toBe(0);
+    expect(plain.stdout.toString()).toBe('');
+  });
+  test('logs a block on unreadable input', () => {
+    const root = fakeCheckout();
+    const p = Bun.spawnSync(['bun', HOOK], {
+      stdin: Buffer.from('not json'),
+      cwd: root,
+      env: {...process.env, CLAUDE_PROJECT_DIR: root},
+    });
+    expect(p.exitCode).toBe(2);
+    const [l] = logLines(root);
+    expect(l.decision).toBe('block');
+    expect(l.input).toBeNull();
+  });
+  test('redacts secrets carried in the command', () => {
+    expect(
+      redact(
+        "GH_TOKEN=ghp_abc GOOGLE_OAUTH_ACCESS_TOKEN='x y' gh api --token=t1 -H 'Authorization: Bearer abc.def' x",
+      ),
+    ).toBe(
+      "GH_TOKEN=[redacted] GOOGLE_OAUTH_ACCESS_TOKEN=[redacted] gh api --token=[redacted] -H 'Authorization: [redacted]' x",
+    );
+    expect(redact(`echo ghp_${'a'.repeat(36)} ya29.abc-def`)).toBe(
+      'echo [redacted] [redacted]',
+    );
+    expect(redact('terragrunt apply')).toBe('terragrunt apply');
+    expect(redact('x'.repeat(9000))).toEndWith('[cut 1000 characters]');
   });
 });

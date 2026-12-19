@@ -47,6 +47,8 @@ node_modules/
 
 .claude/worktrees
 .claude/settings.local.json
+# The approval gate's local decision log (docs/infrastructure/approval-gate.md).
+.claude/logs/
 
 # AI tools other than Claude Code are not configured here (AGENTS.md, Nx Agent
 # Support): keep what `nx configure-ai-agents` writes for them out of git.
