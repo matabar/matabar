@@ -90,6 +90,7 @@ Start with the [overview](infrastructure/index.md).
 - [Cloud Run foundation](infrastructure/cloud-run-foundation.md)
 - [Sign-in foundation](infrastructure/sign-in-foundation.md)
 - [Firestore](infrastructure/firestore.md)
+- [Billing budget](infrastructure/billing-budget.md)
 - [Firebase service account and Hosting permissions](infrastructure/firebase-service-account.md)
 - [Cloud Run service](infrastructure/cloud-run-service.md)
 - [The one console exception](infrastructure/console-exception.md)
