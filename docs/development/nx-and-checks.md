@@ -238,7 +238,8 @@ with the reason for each; a new script or step outside Nx is added here.
   `check-commit-message.sh` runs).
 - The hook launcher `dev-shell.sh`: it runs the pre-commit formatter and the
   Claude Code hooks with the dev shell's tools when they start outside it,
-  through `nix develop`, so it must not run Nx itself.
+  through the environment `nix print-dev-env` saves, so it must not run Nx
+  itself.
 - The Claude Code hook scripts under `.claude/hooks/`: agent glue that must
   answer in milliseconds; the formatting hook still formats through
   `infra:fmt-fix`.

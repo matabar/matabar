@@ -8,11 +8,11 @@ paths below that start with `infra/` are relative to the repository root.
 
 This directory creates the GCP project, the remote state bucket, Cloud DNS for
 `matabar.online`, the Cloud Run service and domain mappings, sign-in (Identity
-Platform), the Firestore database, and the GitHub settings of this very
-repository (branch rules, the `production` environment). It does not run a
-virtual machine. It replaces the former `matabar/personal-infra` and
-`matabar/matabar.online` repositories. The site lives in
-[`apps/home`](../apps/home.md), a Next.js app that runs on Cloud Run.
+Platform), the Firestore database, the project's monthly billing budget, and the
+GitHub settings of this very repository (branch rules, the `production`
+environment). It does not run a virtual machine. It replaces the former
+`matabar/personal-infra` and `matabar/matabar.online` repositories. The site
+lives in [`apps/home`](../apps/home.md), a Next.js app that runs on Cloud Run.
 
 This repository is public. Its history was rewritten on 2026-11-27 to drop
 author email addresses and the retired VM stack's SSH allowlist IPs. The former
@@ -48,6 +48,8 @@ repositories, including the private archive, have been deleted.
   - `infra/modules/gcp/firestore`: Firestore Native database with point-in-time
     recovery and delete protection, TTL policies, and a deny-all security rules
     release
+  - `infra/modules/gcp/billing-budget`: monthly billing budget for one project,
+    with alerts at fractions of actual and forecast spend
   - `infra/modules/github/repos`: This repository: vulnerability alerts, branch
     rules, and the `production` and `github-plan` environments
   - `infra/modules/github/fork`: a fork of another repository under the
@@ -81,6 +83,9 @@ repositories, including the private archive, have been deleted.
     with the other project-wide units)
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/firestore/`: the
     Firestore `(default)` database of Accounts
+  - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/billing-budget/`:
+    the project's monthly budget on the billing account (see
+    [Billing budget](billing-budget.md))
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/artifact-registry/`:
     Docker repository `home`
   - `infra/live/prod/gcp/europe-west4/projects/matabar-prod/cloud-run/home/`:

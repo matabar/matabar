@@ -104,27 +104,38 @@ refreshing the generated files). Each is one Bun script under
 Node and never inline shell in the settings.
 
 - **Behaviour**: hooks are fast and file-scoped, use no network (the scripts
-  themselves; the `dev-shell.sh` launcher may download the dev shell on a cold
-  call), read only their input and the file being edited (never a secret file's
-  contents), and fail open: a crash exits 1, which Claude Code reports but does
-  not block on, so a broken hook never stops legitimate work (the
-  `permissions.deny` rules stay the backstop for secrets). The one exception is
-  the approval gate, which fails safe: its settings entry has
+  themselves; the `dev-shell.sh` launcher may download the dev shell in the
+  background on a cold call), read only their input and the file being edited
+  (never a secret file's contents), and fail open: a crash exits 1, which Claude
+  Code reports but does not block on, so a broken hook never stops legitimate
+  work (the `permissions.deny` rules stay the backstop for secrets). The one
+  exception is the approval gate, which fails safe: its settings entry has
   `"onFailure": "block"`, so a crash, a timeout or a missing Bun blocks the
   `Bash` call, and an error in its own analysis blocks a command that mentions a
   gated tool.
 - **Launcher**: the settings start each hook as
-  `.github/scripts/dev-shell.sh bun <script>`. Inside the dev shell
-  (`MATABAR_DEV_SHELL`, set by `flake.nix`, also under direnv) it runs the dev
-  shell's `bun` directly. Outside it, with `nix` on the PATH, it enters
-  `nix develop` first (about 0.2 s, about 1 s on the first call after tracked
-  files change; Nix with flakes turned off fails there), so a session started
-  outside the dev shell needs no global Bun and gets the pinned tools. After a
-  fresh clone or a `flake.lock` bump, run `nix develop` once first: building the
-  shell can outlast a hook's 10 s timeout, and the approval gate then blocks
-  that call. With neither, it falls back to whatever `bun` the PATH has, and
-  without one every edit shows a hook error and the hooks are off (the approval
-  gate then blocks every `Bash` call).
+  `.github/scripts/dev-shell.sh bun <script>` (the approval gate with
+  `--block`). Inside the dev shell (`MATABAR_DEV_SHELL`, set by `flake.nix`,
+  also under direnv) it runs the dev shell's `bun` directly. Outside it, with
+  `nix` on the PATH, it runs the command in the dev shell's environment as
+  `nix print-dev-env` saved it in `.dev-shell/` (gitignored) in the checkout,
+  with no Nix evaluation (about 0.1 s), so a session started outside the dev
+  shell needs no global Bun and gets the pinned tools. `.dev-shell/profile` is a
+  Nix GC root, so a garbage collection keeps the tools. When `.dev-shell/` is
+  missing (a fresh clone) or was built from a different `flake.nix` or
+  `flake.lock`, the launcher builds it in the background, in its own process
+  group, logging to `.dev-shell/build.log`, one build at a time (two overlapping
+  after a dead build's lock is cleared are harmless): the build outlives the
+  hook that started it, so a build longer than a hook's 10 s timeout no longer
+  starts over on every call (#503). Meanwhile a call runs on the previous build
+  if there is one; with none, it waits up to 5 s and then fails with a message
+  to retry (the approval gate blocks the call, `--block` makes it exit 2 so
+  Claude reads the message; the other hooks fail open). The first call after the
+  build ends runs normally, so nothing needs a terminal. Nix with flakes turned
+  off makes the build fail; the message then points to the log. With no `nix`
+  either, it falls back to whatever `bun` the PATH has, and without one every
+  edit shows a hook error and the hooks are off (the approval gate then blocks
+  every `Bash` call).
 - **Scope**: a checkout is recognised by `nx.json`, `AGENTS.md` and
   `infra/root.hcl` together, so other repositories on disk are not affected.
 - **`protect-files.ts`** (`PreToolUse` on `Edit`, `MultiEdit`, `Write`,

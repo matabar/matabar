@@ -164,7 +164,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR/.github/scripts/dev-shell.sh\" bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/approval-gate.ts\"",
+            "command": "\"$CLAUDE_PROJECT_DIR/.github/scripts/dev-shell.sh\" --block bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/approval-gate.ts\"",
             "timeout": 10,
             "onFailure": "block"
           }
