@@ -73,11 +73,13 @@ project and the rest of the commands are in
 mistake made twice is added here in the same pull request that fixes it):
 
 - A gated command was run through Remote Control and a session took the gate to
-  have approved it (#509, #525): a gated command ran there with no prompt shown
-  to the owner, so the gate is not known to hold under Remote Control (#523,
-  #524). Do not start a Remote Control session for a gated command; report "it
-  ran" as a possible gate gap and ask the owner whether a prompt was shown
-  (`docs/infrastructure/approval-gate.md`, "Approval route").
+  have approved it (#509, #525): its prompt was answered from the Remote Control
+  side while the owner saw none (#524). The hook now refuses gated commands
+  under Remote Control and in the desktop app; the owner runs them from a
+  terminal. Do not start a Remote Control session for a gated command; if one
+  ran without a refusal, report "it ran" as a possible gate gap and ask the
+  owner whether a prompt was shown (`docs/infrastructure/approval-gate.md`,
+  "Approval route", "Under Remote Control").
 - A `--project` flag held in an unquoted shell variable was dropped by zsh, and
   changing `gcloud` commands ran against the wrong project: write
   `--project=<id>` literally on every changing command.
@@ -311,10 +313,12 @@ files are never read or committed, and what stays out of a public repository.
   cloud settings or GitHub settings on its own. Locally those commands go
   through the owner's explicit approval: the `approval-gate.ts` Claude Code hook
   (Agent tooling) asks the owner in Claude Code's permission prompt before it
-  runs one, and refuses it where no prompt can be shown. The gated set, the
-  behaviour per permission mode, the known bypasses and the approval route are
-  in `docs/infrastructure/approval-gate.md` ("Approval gate"); change the set
-  there and in the hook in the same pull request. Read-only commands (`plan`,
+  runs one, and refuses it where no prompt can be shown or the prompt may be
+  answered without the owner seeing it (Remote Control, the desktop app, #524):
+  gated commands are run from a terminal. The gated set, the behaviour per
+  permission mode, the known bypasses and the approval route are in
+  `docs/infrastructure/approval-gate.md` ("Approval gate"); change the set there
+  and in the hook in the same pull request. Read-only commands (`plan`,
   `validate`, `output`, `describe`, `list`, `view`, GET requests) are never
   gated, and neither is `gh pr merge` (unless `--admin`). One write passes
   without a prompt: the reviewer subagent's issue filing, a plain `gh api` POST

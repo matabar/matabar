@@ -164,15 +164,16 @@ Node and never inline shell in the settings.
   whose forms are too many to parse, it checks every command the line could run
   instead and asks when the line names a gated tool and a changing verb. It
   answers `ask` for a gated command, `deny` in `bypassPermissions` and `dontAsk`
-  mode, and `allow` in every mode for one exact command only, the reviewer's
-  issue filing, checked on the raw line before the parse and only inside the
-  `reviewer` subagent. When part of a command cannot be parsed or the program is
-  computed, it asks if the command mentions a gated tool. Apart from the three
-  repository scripts (`terragrunt-bootstrap.sh`, `terragrunt-local.sh`,
-  `terragrunt-ci.sh`) and aliases or functions defined in the same line, it does
-  not follow scripts, aliases or programs the command runs. The gated set, the
-  modes and the known bypasses are in
-  [Approval gate](../infrastructure/approval-gate.md).
+  mode and wherever the prompt may not reach the owner (Remote Control, the
+  desktop app, an entry point other than a terminal `claude` or VS Code), and
+  `allow` in every mode for one exact command only, the reviewer's issue filing,
+  checked on the raw line before the parse and only inside the `reviewer`
+  subagent. When part of a command cannot be parsed or the program is computed,
+  it asks if the command mentions a gated tool. Apart from the three repository
+  scripts (`terragrunt-bootstrap.sh`, `terragrunt-local.sh`, `terragrunt-ci.sh`)
+  and aliases or functions defined in the same line, it does not follow scripts,
+  aliases or programs the command runs. The gated set, the modes and the known
+  bypasses are in [Approval gate](../infrastructure/approval-gate.md).
 - **Limits**: the other hooks see only Claude Code's file tools: a file written
   through `Bash` is not checked, and no hook sees commands run outside the
   `Bash` tool (the user's own terminal, MCP tools). A hook is not a permission
