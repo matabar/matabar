@@ -9,8 +9,8 @@
 // an unknown entry point; see unseenPrompt), it answers "deny" with the same
 // reason. One exact command, the reviewer's issue filing (isIssueFiling), gets
 // "allow" in every mode when the reviewer subagent runs it (`agent_type` in
-// the hook input). Every other command gets no
-// answer, so the normal permission flow applies unchanged.
+// the hook input). Every other command gets no answer, so the normal
+// permission flow applies unchanged.
 //
 // The command is parsed as shell: chains (`;`, `&&`, `||`, `|`, newlines),
 // subshells, `$(...)` and backticks (also inside double quotes and unquoted
