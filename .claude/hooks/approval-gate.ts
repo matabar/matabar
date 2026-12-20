@@ -1,14 +1,15 @@
 // PreToolUse hook for Bash (registered in .claude/settings.json). It puts the
 // commands that change cloud, state or GitHub settings behind the owner's
 // explicit approval (AGENTS.md, "Approval gate"; the gated set is listed in
-// docs/infrastructure/approval-gate.md, "Approval gate"). For such a command it answers "ask", so
-// Claude Code shows its normal permission prompt with the reason; in the
-// modes where no prompt can be shown (bypassPermissions, dontAsk), and in
-// sessions where the prompt may be answered without the owner seeing it
-// (Remote Control, the desktop app, an unknown entry point; see
-// unseenPrompt), it answers "deny" with the same reason. One exact command, the reviewer's issue filing
-// (isIssueFiling), gets "allow" in every mode when the reviewer subagent runs
-// it (`agent_type` in the hook input). Every other command gets no
+// docs/infrastructure/approval-gate.md, "Approval gate"). For such a command
+// it answers "ask", so Claude Code shows its normal permission prompt with the
+// reason; in the modes where no prompt can be shown (bypassPermissions,
+// dontAsk), and in sessions where the prompt may be answered without the
+// owner seeing it (Remote Control, the desktop app, `claude -p` and the SDKs,
+// an unknown entry point; see unseenPrompt), it answers "deny" with the same
+// reason. One exact command, the reviewer's issue filing (isIssueFiling), gets
+// "allow" in every mode when the reviewer subagent runs it (`agent_type` in
+// the hook input). Every other command gets no
 // answer, so the normal permission flow applies unchanged.
 //
 // The command is parsed as shell: chains (`;`, `&&`, `||`, `|`, newlines),

@@ -162,15 +162,15 @@ hook ask, never let another command through. The cases are in the test file (the
 ## Behaviour per permission mode
 
 In a session where the prompt may not reach the owner (Remote Control, the
-desktop app, an unknown entry point; see "Under Remote Control"), the hook
-answers `deny` in every mode. Elsewhere:
+desktop app, `claude -p` and the SDKs, whose entry point is not `cli`, an
+unknown entry point; see "Under Remote Control"), the hook answers `deny` in
+every mode, and Claude reads the reason. Elsewhere:
 
 | Mode                             | What happens to a gated command                                                                                                                                                                                                                                                                                                                             |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `default`, `acceptEdits`, `plan` | The hook answers `ask`: the permission prompt shows the reason and the owner decides.                                                                                                                                                                                                                                                                       |
 | `auto`                           | The hook answers `ask`. The docs say a hook's `ask` goes to the prompt and the auto-mode classifier does not decide it.                                                                                                                                                                                                                                     |
 | `bypassPermissions`, `dontAsk`   | The hook answers `deny` with the reason. `dontAsk` turns every prompt into a refusal, and the docs do not promise a prompt for a hook's `ask` under `bypassPermissions`, so the hook refuses instead of relying on one. The reason says to switch to a mode that prompts, or, where the prompt may not reach the owner, to run the command from a terminal. |
-| `claude -p` (non-interactive)    | An `ask` nobody can answer is refused; Claude reads the reason.                                                                                                                                                                                                                                                                                             |
 
 The reviewer subagent's issue filing is the exception: the hook answers `allow`
 for it in every mode. Subagents run the same hooks. Deny and ask permission
